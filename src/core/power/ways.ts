@@ -5,7 +5,10 @@ import type { CircuitDocument, CircuitPartInstance } from '../../types';
 
 const GND = 'NET_GND';
 
-/** A change-over switch or a relay (by the ID of the part) and the position it has to stand in. */
+/**
+ * A part that opens and closes (by its ID) and the position it has to stand in, as `closedIn` in `part-paths.ts` counts them: 1 is a
+ * relay that is on, a transistor that conducts or a button somebody presses. A signal pin of the board (by the ID of its net) is one, too: 1 is HIGH.
+ */
 export interface Position {
   readonly partId: string;
   readonly at: 0 | 1;
@@ -15,7 +18,7 @@ export interface Position {
 export interface Step<S> {
   readonly to: string | undefined;
   readonly stage: S;
-  /** Only for a contact of a part that closes one contact and opens another. */
+  /** Only for a part that opens and closes. */
   readonly needs?: Position;
 }
 
@@ -36,7 +39,8 @@ export interface Way<S, T> {
 /** Whether two ways are open at the same time: no part has to stand in both of its positions for that. */
 export const areOpenTogether = (a: Positions, b: Positions): boolean => [...a].every(([partId, at]) => (b.get(partId) ?? at) === at);
 
-const isPartOf = (a: Positions, b: Positions): boolean => [...a].every(([partId, at]) => b.get(partId) === at);
+/** Whether everything that is open to the current in `a` is so in `b`, too. */
+export const isPartOf = (a: Positions, b: Positions): boolean => [...a].every(([partId, at]) => b.get(partId) === at);
 
 /** All steps the current can take from a net. */
 export function stepsFrom<S>(circuit: CircuitDocument, steps: StepTable<S>, net: string): Array<Step<S> & { readonly to: string }> {

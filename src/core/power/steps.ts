@@ -16,7 +16,7 @@ export const fixedRegulatorV = (part: CircuitPartInstance): number | null => (pa
 
 type StageOf<S> = (part: CircuitPartInstance) => S;
 type StepsOf<S> = StepTable<S>[string];
-/** Two pins the current passes between, and the position of the part in which it can, when it has two of them. */
+/** Two pins the current passes between, and the position of the part in which it can, when it opens and closes. */
 type Contact = readonly [from: string, to: string, at?: 0 | 1];
 
 const oneWay = <S>(stageOf: StageOf<S>, ...[from, to, at]: Contact): StepsOf<S> => (part, net) =>
@@ -60,10 +60,10 @@ const passing: StageOf<null> = () => null;
 const LOAD_STEPS: LoadSteps = {
   ...LEAD_STEPS,
   lm317: oneWay(passing, 'IN', 'OUT'),
-  nmos: oneWay(switching, 'D', 'S'),
-  npn: oneWay(switching, 'C', 'E'),
-  pnp: oneWay(switching, 'E', 'C'),
-  button: bothWays(switching, ['1', '2']),
+  nmos: oneWay(switching, 'D', 'S', 1),
+  npn: oneWay(switching, 'C', 'E', 1),
+  pnp: oneWay(switching, 'E', 'C', 1),
+  button: bothWays(switching, ['1', '2', 1]),
   inductor: bothWays(passing, ['1', '2']),
   relay: bothWays(switching, ...RELAY_CONTACTS)
 };

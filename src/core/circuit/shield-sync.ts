@@ -200,12 +200,12 @@ function mergeNets(
   parts: ReadonlyArray<PlacedShieldPart>,
   own: CircuitDocument | null,
   circuit: CircuitDocument | null,
-  supplied: ReadonlyMap<string, OwnSupplyNet>
+  supplied: ReadonlyMap<string, OwnSupplyNet>,
+  loads: ReadonlyMap<string, number>
 ): ShieldNetDef[] {
   const netMap = new Map(before.map((n) => [n.id, n]));
   const onPads = new Set(parts.flatMap((p) => Object.values(p.padNets)));
   const onShield = new Set(circuit?.nets.map((n) => n.id));
-  const loads = own ? listLoadCurrents(own) : new Map<string, number>();
   for (const n of own?.nets ?? []) {
     // A net that only a servo and its battery share is not in the circuit of the Shield, but its pad is.
     if (onShield.has(n.id) || (n.scope !== 'board' && onPads.has(n.id))) netMap.set(n.id, toShieldNet(n, netMap.get(n.id), supplied.get(n.id), loads.get(n.id)));
@@ -275,12 +275,14 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): { readon
   }
   renameModules(nextParts, newParts, baseDoc);
 
-  const supplied = own ? listOwnSupplyNets(board, own, listModuleLoads(activeModules, (id) => compById.get(id))) : new Map<string, OwnSupplyNet>();
+  const moduleLoads = listModuleLoads(activeModules, (id) => compById.get(id));
+  const supplied = own ? listOwnSupplyNets(board, own, moduleLoads) : new Map<string, OwnSupplyNet>();
+  const loads = own ? listLoadCurrents(own, moduleLoads) : new Map<string, number>();
   return {
     doc: {
       ...baseDoc,
       parts: placeNewParts(nextParts, newParts, { board, doc: baseDoc, area: placementArea }),
-      nets: mergeNets(baseDoc.nets, nextParts, own, circuit, supplied)
+      nets: mergeNets(baseDoc.nets, nextParts, own, circuit, supplied, loads)
     }
   };
 }

@@ -31,6 +31,7 @@ describe('the pins a load hangs on', () => {
     ['home to the minus of a battery', [battery('BAT', 'BACK'), terminal({ '1': 'D5', '2': 'BACK' }, 300)], ['D5: J1 = 300']],
     ['between two pins', [terminal({ '1': 'D5', '2': 'D6' }, 300)], ['D5: J1 = 300', 'D6: J1 = 300']],
     ['behind a button and a small resistor', [['button', { '1': 'D5', '2': 'S' }], resistor('S', 'M', 10), terminal({ '1': 'M', '2': 'GND' }, 60)], ['D5: J1 = 60']],
+    ['behind a button to another pin', [['button', { '1': 'D5', '2': 'D6' }], terminal({ '1': 'D6', '2': 'GND' }, 60)], ['D5: J1 = 60', 'D6: J1 = 60']],
     ['home over a button', [terminal({ '1': 'D5', '2': 'M' }, 300), ['button', { '1': 'M', '2': 'GND' }]], ['D5: J1 = 300']],
     ['at a pin that also stands on a header', [['pin-header', { '1': 'D5', '2': 'GND' }], terminal({ '1': 'D5', '2': 'GND' }, 300)], ['D5: J2 = 300']],
     ['through a transistor that another pin switches', [terminal({ '1': 'D6', '2': 'M' }, 300), ['nmos', { G: 'D5', D: 'M', S: 'GND' }]], ['D6: J1 = 300']]

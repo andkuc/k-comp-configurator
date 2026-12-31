@@ -50,6 +50,16 @@ describe('a battery that feeds only a motor at a connector', () => {
     expect(statusesOf(adapter('VMOT'), ...motor('VMOT', 'M', 300))[0].report).toMatchObject({ runtime: null, findings: [], cleanShare: 1 });
   });
 
+  it('knows the lead of a lamp although a relay beside the fuse is the shorter way: the relay does not switch it off', () => {
+    const [status] = statusesOf(battery('BAT'), relay('BAT', 'OUT'), fuse('BAT', 'F'), fuse('F', 'OUT'), terminal({ '1': 'OUT', '2': 'GND' }, 300));
+    expect([status.report!.connectorLoads[0].isSwitched, status.leadRefs]).toEqual([false, ['F1', 'F2']]);
+  });
+
+  it('a small resistor across the battery is no short circuit, and no way for a lamp with an open wire', () => {
+    expect(loadsOf(statusesOf(battery('BAT'), resistor('BAT', 'GND', 10), terminal({ '1': 'BAT', '2': 'GND' }, 300))[0])).toEqual(['J1 300']);
+    expect(statusesOf(battery('BAT'), resistor('BAT', 'GND', 10), terminal({ '1': 'BAT', '2': 'X' }, 300))[0].state).toBe('open');
+  });
+
   it('counts a lamp that a signal pin switches to GND: the pin is its switch', () => {
     const [status] = statusesOf(battery('BAT'), terminal({ '1': 'BAT', '2': 'D5' }, 30));
     expect([status.state, status.leadRefs, loadsOf(status), idsOf(status.report)]).toEqual(['connected', [], ['J1 30'], []]);

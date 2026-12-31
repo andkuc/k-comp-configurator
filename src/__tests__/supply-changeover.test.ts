@@ -99,6 +99,18 @@ describe('the way through more than one contact', () => {
     expect(fedBy(battery('A'), slide('A', 'M1', 'X'), lamp('A', 300, 'M1'))).toEqual(['BT1 open']);
   });
 
+  it('a slide switch at plus or, over a relay, at GND: the lamp there runs from either end', () => {
+    const either = [battery('A'), slide('A', 'COM', 'R'), relay('R', 'GND')];
+    expect(fedBy(...either, lamp('COM', 300))).toEqual(['BT1 connected 300']);
+    expect(fedBy(...either, lamp('A', 300, 'COM'))).toEqual(['BT1 connected 300']);
+  });
+
+  it('no load is fed over two transistors that short the battery', () => {
+    // A bridge at the first battery. The lamp behind the relay belongs to the second one, and both have the same minus
+    const bridge: Placed[] = [['pnp', { B: 'D5', E: 'A', C: 'H' }], ['npn', { B: 'D6', C: 'H', E: 'BACK' }], lamp('H', 400, 'BACK')];
+    expect(fedBy(battery('A', 'BACK'), battery('B', 'BACK'), ...bridge, relay('OUT', 'B', 'BACK'), lamp('OUT', 300, 'BACK'))).toEqual(['BT1 connected 400', 'BT2 connected 300']);
+  });
+
   it('a longer way counts when the shortest one needs the switch in the wrong position', () => {
     const detour = [slide('A', 'M', 'OUT'), fuse('A', 'F'), fuse('F', 'M')];
     expect(fedBy(battery('A'), ...detour, lamp('OUT', 300))).toEqual(['BT1 connected 300']);
