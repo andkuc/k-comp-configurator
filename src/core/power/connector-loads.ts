@@ -5,7 +5,7 @@ import type { CircuitDocument, CircuitPartInstance, SupplyStage } from '../../ty
 import { isConnector } from './connectors';
 import { isSourcePart } from './source';
 import { LEAD_STEPS, loadSteps } from './steps';
-import { findWay, type StepTable } from './ways';
+import { areOpenTogether, listWays, type Positions, type StepTable } from './ways';
 
 const GND = 'NET_GND';
 
@@ -16,29 +16,49 @@ export const LOAD_FIELD = { key: 'loadMa', max: 10_000 } as const;
 export const loadMaOf = ({ params }: Pick<CircuitPartInstance, 'params'>): number =>
   Math.min(LOAD_FIELD.max, Math.max(0, Math.round(Number(params[LOAD_FIELD.key])) || 0));
 
+/** A net where the current for a load comes in or goes home, and what lies between there and the source. */
+export interface Terminal {
+  readonly net: string;
+  readonly stages: ReadonlyArray<SupplyStage>;
+  readonly positions: Positions;
+  /** The source does not reach this net: the wire for the common ground is missing. */
+  readonly isStray?: true;
+}
+
+/** Nets at which a way begins or ends: with what lies behind them, or just the nets. */
+export type Terminals = ReadonlyArray<string | Terminal>;
+
+const terminalAt = (at: string | Terminal): Terminal => (typeof at === 'string' ? { net: at, stages: [], positions: new Map() } : at);
+
 /** A way with the net it starts at. The stage of a part that only lets the current pass is `null`. */
 export interface NetWay {
+  readonly from: Terminal;
+  readonly to: Terminal;
   readonly nets: ReadonlyArray<string>;
   readonly stages: ReadonlyArray<SupplyStage | null>;
+  /** Of all switches and relays from the source to the end of the way, or from there back to it. */
+  readonly positions: Positions;
 }
 
-/** The shortest way from one of `starts` to one of `ends`. */
-function shortestWay(circuit: CircuitDocument, starts: ReadonlyArray<string>, steps: StepTable<SupplyStage | null>, ends: ReadonlyArray<string>): NetWay | null {
-  const ways = starts.flatMap((start): NetWay[] => {
-    const way = findWay(circuit, start, steps, (net) => ends.includes(net) || undefined);
-    return way ? [{ nets: [start, ...way.nets], stages: way.stages }] : [];
-  });
-  return ways.sort((a, b) => a.nets.length - b.nets.length)[0] ?? null;
+/** The ways from one of `starts` to one of `ends`, the shortest first. */
+function waysBetween(circuit: CircuitDocument, starts: Terminals, steps: StepTable<SupplyStage | null>, ends: Terminals): NetWay[] {
+  const goals = ends.map(terminalAt);
+  const ways = starts.map(terminalAt).flatMap((from) =>
+    listWays(circuit, from.net, steps, from.positions).flatMap(({ end, stages, nets, positions }) =>
+      goals
+        .filter((to) => to.net === end && areOpenTogether(positions, to.positions))
+        .map((to): NetWay => ({ from, to, nets: [from.net, ...nets], stages, positions: new Map([...positions, ...to.positions]) }))));
+  return ways.sort((a, b) => a.nets.length - b.nets.length);
 }
 
-/** One net of a connector: the way from a feed to it, and from it home. */
+/** One net of a connector: the ways from a feed to it, and from it home, each with the shortest first. */
 export interface PoleWays {
   readonly net: string;
-  readonly plus: NetWay | null;
-  readonly minus: NetWay | null;
+  readonly plus: ReadonlyArray<NetWay>;
+  readonly minus: ReadonlyArray<NetWay>;
 }
 
-const polesOf = ({ pinNets }: CircuitPartInstance): string[] => [...new Set(Object.values(pinNets))].filter((net) => net !== GND);
+const polesOf = ({ pinNets }: CircuitPartInstance): string[] => [...new Set(Object.values(pinNets))];
 
 /**
  * Where the current for a connector can come from, the surest first: a battery, an adapter or the board, then a connector with
@@ -62,38 +82,38 @@ export const listHomes = (circuit: CircuitDocument): string[] =>
   [GND, ...circuit.parts.filter(isSourcePart).flatMap((p) => p.pinNets['-'] ?? [])];
 
 /** Whether the current of the load can come from one of these nets. */
-export const isFedFrom = (circuit: CircuitDocument, connector: CircuitPartInstance, feeds: ReadonlyArray<string>): boolean =>
-  shortestWay(circuit, feeds, loadSteps(loadMaOf(connector)), polesOf(connector)) !== null;
+export const isFedFrom = (circuit: CircuitDocument, connector: CircuitPartInstance, feeds: Terminals): boolean =>
+  waysBetween(circuit, feeds, loadSteps(loadMaOf(connector)), polesOf(connector).filter((net) => net !== GND)).length > 0;
 
 /**
- * The ways of the current of a load, from `feeds` to each pole of its connector but GND, and from there to `homes`. A pole
- * that is not switched is plus or minus for good. Only one behind a transistor or a relay can be both, to turn a motor round.
+ * The ways of the current of a load, from `feeds` to each pole of its connector, and from there to `homes`. What a pole is without
+ * a transistor or a relay, that it is for good: plus or minus, or either of them at a slide switch. Only when it is nothing without
+ * them, one may lie on its way, as when a relay turns a motor round. GND is never plus.
  */
-export function listPoleWays(circuit: CircuitDocument, connector: CircuitPartInstance, feeds: ReadonlyArray<string>, homes: ReadonlyArray<string>): PoleWays[] {
-  const steps = loadSteps(loadMaOf(connector));
+export function listPoleWays(circuit: CircuitDocument, connector: CircuitPartInstance, feeds: Terminals, homes: Terminals): PoleWays[] {
   return polesOf(connector).map((net) => {
-    const plus = shortestWay(circuit, feeds, LEAD_STEPS, [net]);
-    if (plus) return { net, plus, minus: null };
-    const minus = shortestWay(circuit, [net], LEAD_STEPS, homes);
-    if (minus) return { net, plus: null, minus };
-    return { net, plus: shortestWay(circuit, feeds, steps, [net]), minus: shortestWay(circuit, [net], steps, homes) };
+    const through = (steps: StepTable<SupplyStage | null>): PoleWays =>
+      ({ net, plus: net === GND ? [] : waysBetween(circuit, feeds, steps, [net]), minus: waysBetween(circuit, [net], steps, homes) });
+    const lead = through(LEAD_STEPS);
+    return lead.plus.length + lead.minus.length > 0 ? lead : through(loadSteps(loadMaOf(connector)));
   });
 }
 
 /** True when something on the way can take the load off the source, by hand or by the board. */
 export const canSwitchOff = (stages: ReadonlyArray<SupplyStage | null>): boolean => stages.some((s) => s?.kind === 'switch' || s?.kind === 'load-switch');
 
-/** A closed circuit: from a feed to one pole of the connector, and from another pole home. */
+/** A closed circuit: from a feed to one pole of the connector, and from another pole home, with every switch in one position. */
 export interface LoadCircuit {
   readonly plus: NetWay;
   readonly minus: NetWay;
 }
 
-/** The circuit of a load between `feeds` and `homes`, `null` while it is not closed. GND is always a home. */
-export function findLoadCircuit(circuit: CircuitDocument, connector: CircuitPartInstance, feeds: ReadonlyArray<string>, homes: ReadonlyArray<string>): LoadCircuit | null {
-  const isAtGnd = Object.values(connector.pinNets).includes(GND);
-  const poles: PoleWays[] = [...listPoleWays(circuit, connector, feeds, homes), ...(isAtGnd ? [{ net: GND, plus: null, minus: { nets: [GND], stages: [] } }] : [])];
-  const closed = poles.flatMap(({ net, plus }) => (plus ? poles.flatMap((p) => (p.minus && p.net !== net ? [{ plus, minus: p.minus }] : [])) : []));
+/** The circuit of a load between `feeds` and `homes`, `null` while it is not closed. */
+export function findLoadCircuit(circuit: CircuitDocument, connector: CircuitPartInstance, feeds: Terminals, homes: Terminals): LoadCircuit | null {
+  const poles = listPoleWays(circuit, connector, feeds, homes);
+  const minusBeside = (net: string): NetWay[] => poles.filter((other) => other.net !== net).flatMap(({ minus }) => minus);
+  const closed = poles.flatMap(({ net, plus: ways }) => ways.flatMap((plus) =>
+    minusBeside(net).filter((minus) => areOpenTogether(plus.positions, minus.positions)).map((minus): LoadCircuit => ({ plus, minus }))));
   const lengthOf = ({ plus, minus }: LoadCircuit): number => plus.nets.length + minus.nets.length;
   return closed.sort((a, b) => lengthOf(a) - lengthOf(b))[0] ?? null;
 }

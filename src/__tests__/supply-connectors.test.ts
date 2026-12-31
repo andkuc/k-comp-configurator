@@ -63,6 +63,8 @@ describe('a battery that feeds only a motor at a connector', () => {
     const [status] = statusesOf(battery('BAT', 'BACK'), terminal({ '1': 'BAT', '2': 'D5' }, 30));
     expect([status.state, idsOf(status.report)]).toEqual(['no-gnd', ['SUP-07']]);
     expect(textsOf(status)[0]).toMatch(/^J1 and the board have no common GND: .* Connect minus of BT1 to GND\.$/);
+    const [fused] = statusesOf(battery('BAT', 'BACK'), fuse('BACK', 'GND'), terminal({ '1': 'BAT', '2': 'D5' }, 30));
+    expect([fused.state, fused.leadRefs]).toEqual(['connected', ['F1']]);
     // An LED strip with a data line at the same pin has its own way home
     const strip = terminal({ '1': 'BAT', '2': 'D5', '3': 'BACK' }, 1500);
     expect(statusesOf(battery('BAT', 'BACK'), strip, terminal({ '1': '5V', '2': 'D5' }, 30))[0].state).toBe('connected');

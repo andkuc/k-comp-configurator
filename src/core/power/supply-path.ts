@@ -3,12 +3,12 @@
 // Follows the wires from a source through fuses, switches, diodes and regulators to the board and to the modules it feeds (100% DOM-Free)
 import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, ConnectorLoad, SupplyLeadState, SupplyLoad, SupplyStage } from '../../types';
 import { FIXED_RAIL_IDS, resolveBoardNet } from '../board-nets';
-import { canSwitchOff, findLoadCircuit, loadMaOf, type LoadCircuit } from './connector-loads';
+import { canSwitchOff, findLoadCircuit, loadMaOf, type LoadCircuit, type Terminal } from './connector-loads';
 import { findSourceConnector, LOAD_CONNECTORS } from './connectors';
 import { listPinLoads, pinsOfLoad, type PinLoad } from './pin-loads';
 import { isSourcePart } from './source';
 import { LEAD_STEPS, TWO_WAY } from './steps';
-import { findWay, stepsFrom, type Way } from './ways';
+import { findWay, stepsFrom, walk, type Way } from './ways';
 
 const GND = 'NET_GND';
 
@@ -45,62 +45,60 @@ export interface SupplyLead {
   readonly plusWay: ReadonlyArray<{ readonly stage: SupplyStage; readonly net: string }>;
 }
 
-/** All nets the minus wire reaches, through switches and fuses and through the modules whose ground pins are one point. */
-function groundReach(circuit: CircuitDocument, minus: string | undefined, loads: ReadonlyArray<SupplyLoad>): Map<string, SupplyStage[]> {
-  const reached = new Map<string, SupplyStage[]>();
-  const queue: Array<{ net: string; stages: SupplyStage[] }> = minus ? [{ net: minus, stages: [] }] : [];
-  for (let here = queue.shift(); here; here = queue.shift()) {
-    const { net, stages } = here;
-    if (reached.has(net)) continue;
-    reached.set(net, stages);
-    for (const load of loads) if (load.groundNets.includes(net)) queue.push(...load.groundNets.map((to) => ({ net: to, stages })));
-    for (const { to, stage } of stepsFrom(circuit, TWO_WAY, net)) queue.push({ net: to, stages: [...stages, stage] });
-  }
-  return reached;
+/** The ways of the minus wire to every net it reaches: through switches and fuses, and through the modules whose ground pins are one point. */
+function groundReach(circuit: CircuitDocument, minus: string | undefined, loads: ReadonlyArray<SupplyLoad>): Terminal[] {
+  const throughModules = (net: string): Array<{ to: string; stage: null }> =>
+    loads.filter((load) => load.groundNets.includes(net)).flatMap((load) => load.groundNets.map((to) => ({ to, stage: null })));
+  const ways = walk<SupplyStage | null>(minus, (net) => [...throughModules(net), ...stepsFrom(circuit, TWO_WAY, net)]);
+  return ways.map(({ end, stages, positions }) => ({ net: end, stages: stages.filter((stage) => stage !== null), positions }));
 }
 
 const NO_LEAD = { stages: [], loads: [], connectors: [], hasCommonGnd: true, plusWay: [] } as const;
 
 const toPlusWay = (way: Way<SupplyStage, unknown>): SupplyLead['plusWay'] => way.stages.map((stage, i) => ({ stage, net: way.nets[i] }));
 
-/** What stands between a source and the loads at connectors: the nets its current comes from and goes back to, with the parts up to there. */
-interface Terminals {
-  readonly feeds: ReadonlyMap<string, ReadonlyArray<SupplyStage>>;
-  readonly homes: ReadonlyMap<string, ReadonlyArray<SupplyStage>>;
+/** What stands between a source and the loads at connectors. */
+interface SourceEnds {
+  readonly feeds: ReadonlyArray<Terminal | string>;
+  readonly homes: ReadonlyArray<Terminal>;
   /** The loads that have no way home but over a signal pin of the board, which leads to GND. */
   readonly pinLoads: ReadonlyArray<PinLoad>;
 }
 
+/** Where the current of a source goes home. The GND of the board always counts: when the source does not reach it, the common ground is missing. */
+function homesOf(reach: ReadonlyArray<Terminal>): Terminal[] {
+  return reach.some(({ net }) => net === GND) ? [...reach] : [...reach, { net: GND, stages: [], positions: new Map(), isStray: true }];
+}
+
+/** A signal pin that leads home is a switch to GND, inside the chip. */
+const homesAtPins = ({ homes, pinLoads }: SourceEnds, connector: CircuitPartInstance): Terminal[] =>
+  pinLoads.filter(({ parts }) => parts.includes(connector)).flatMap(({ net }) =>
+    homes.filter((home) => home.net === GND).map((gnd) => ({ ...gnd, net: net.id, stages: [{ kind: 'load-switch', ref: net.label } as const, ...gnd.stages] })));
+
 /** The circuit of a load, unless it hangs on a rail of the board: then its current is that of the board. */
-function circuitFrom({ feeds, homes, pinLoads }: Terminals, circuit: CircuitDocument, connector: CircuitPartInstance): LoadCircuit | null {
-  const found = findLoadCircuit(circuit, connector, [...feeds.keys()], [GND, ...homes.keys(), ...pinsOfLoad(pinLoads, connector)]);
+function circuitFrom(ends: SourceEnds, circuit: CircuitDocument, connector: CircuitPartInstance): LoadCircuit | null {
+  const found = findLoadCircuit(circuit, connector, ends.feeds, [...ends.homes, ...homesAtPins(ends, connector)]);
   return found && !found.plus.nets.some((net) => FIXED_RAIL_IDS.includes(net)) ? found : null;
 }
 
-function listConnectorLeads(circuit: CircuitDocument, ends: Terminals): ConnectorLead[] {
+function listConnectorLeads(circuit: CircuitDocument, ends: SourceEnds): ConnectorLead[] {
   return circuit.parts.flatMap((part): ConnectorLead[] => {
     const currentMa = loadMaOf(part);
     const found = currentMa > 0 ? circuitFrom(ends, circuit, part) : null;
     if (!found) return [];
     const { plus, minus } = found;
-    const before = ends.feeds.get(plus.nets[0]) ?? [];
-    const end = minus.nets[minus.nets.length - 1];
-    const pin = ends.pinLoads.find(({ net, parts }) => net.id === end && parts.includes(part));
-    const behind = ends.homes.get(pin ? GND : end);
-    // A pin that leads home is a switch to GND, inside the chip.
-    const throughPin: SupplyStage[] = pin ? [{ kind: 'load-switch', ref: pin.net.label }] : [];
-    const stages = [...before, ...plus.stages, ...minus.stages, ...throughPin, ...(behind ?? [])].filter((s) => s !== null);
+    const stages = [...plus.from.stages, ...plus.stages, ...minus.stages, ...minus.to.stages].filter((s) => s !== null);
     return [{
       load: { partId: part.id, ref: part.refDes, currentMa, isSwitched: canSwitchOff(stages) },
       stages,
       plusWay: plus.stages.flatMap((stage, i) => (stage && stage.kind !== 'load-switch' ? [{ stage, net: plus.nets[i + 1] }] : [])),
-      hasWayBack: behind !== undefined
+      hasWayBack: !minus.to.isStray
     }];
   });
 }
 
 /** A connector the source leads to, but not the one it is plugged in at. */
-function findSilentConnector(circuit: CircuitDocument, source: CircuitPartInstance, ends: Terminals): string | undefined {
+function findSilentConnector(circuit: CircuitDocument, source: CircuitPartInstance, ends: SourceEnds): string | undefined {
   const own = findSourceConnector(circuit, source);
   return circuit.parts.find((p) => p !== own && LOAD_CONNECTORS.includes(p.partDefId) && loadMaOf(p) === 0 && circuitFrom(ends, circuit, p))?.refDes;
 }
@@ -129,24 +127,24 @@ export function traceSupplyLead(
   const isReversed = (): boolean => {
     if (!minus || !findWay(circuit, plus, TWO_WAY, gndAt)) return false;
     return findWay(circuit, minus, TWO_WAY, (net) => inputAt(net) ?? loadAt(net)) !== null
-      || listConnectorLeads(circuit, { feeds: new Map([[minus, []]]), homes: new Map(), pinLoads: [] }).length > 0;
+      || listConnectorLeads(circuit, { feeds: [minus], homes: homesOf([]), pinLoads: [] }).length > 0;
   };
   if (isReversed()) return { ...NO_LEAD, state: 'reversed' };
   const reach = groundReach(circuit, minus, loads);
-  const back = reach.get(GND);
+  const back = reach.find(({ net }) => net === GND);
   const atGnd = groundReach(circuit, GND, loads);
   const fed = loads.flatMap((load): LoadLead[] => {
     const way = findWay(circuit, plus, LEAD_STEPS, (net) => (net === load.netId ? true : undefined));
     if (!way) return [];
-    const home = load.groundNets.map((net) => reach.get(net)).find((stages) => stages !== undefined);
+    const home = load.groundNets.map((net) => reach.find((r) => r.net === net)).find((r) => r !== undefined);
     // A ground pin without any wire is an open pin, and that is reported for the module.
-    const hasWayBack = load.groundNets.length === 0 || load.groundNets.some((net) => reach.has(net) || atGnd.has(net));
-    return [{ load, stages: [...way.stages, ...(home ?? [])], plusWay: toPlusWay(way), hasWayBack }];
+    const hasWayBack = load.groundNets.length === 0 || home !== undefined || atGnd.some(({ net }) => load.groundNets.includes(net));
+    return [{ load, stages: [...way.stages, ...(home?.stages ?? [])], plusWay: toPlusWay(way), hasWayBack }];
   });
   const way = findWay(circuit, plus, LEAD_STEPS, inputAt);
-  const ends: Terminals = {
-    feeds: new Map([...(way ? netsBehindInput(board, way.end).map((net) => [net, way.stages] as const) : []), ...(plus ? [[plus, []] as const] : [])]),
-    homes: reach,
+  const ends: SourceEnds = {
+    feeds: [...(way ? netsBehindInput(board, way.end).map((net) => ({ net, stages: way.stages, positions: way.positions })) : []), ...(plus ? [plus] : [])],
+    homes: homesOf(reach),
     pinLoads: listPinLoads(board, circuit)
   };
   const connectors = listConnectorLeads(circuit, ends);
@@ -154,7 +152,7 @@ export function traceSupplyLead(
   const hasCommonGnd = (back !== undefined || !(way || fed.length > 0)) && connectors.every((c) => c.hasWayBack);
   const lead = { stages: [], loads: fed, connectors, hasCommonGnd, state: hasCommonGnd && fed.every((l) => l.hasWayBack) ? 'connected' : 'no-gnd' } as const;
 
-  if (way) return { ...lead, plusWay: toPlusWay(way), ...(back ? { input: way.end, stages: [...way.stages, ...back] } : {}) };
+  if (way) return { ...lead, plusWay: toPlusWay(way), ...(back ? { input: way.end, stages: [...way.stages, ...back.stages] } : {}) };
   const [first] = [...fed, ...connectors];
   if (first) return { ...lead, plusWay: first.plusWay };
   const waitsFor = findSilentConnector(circuit, part, ends);

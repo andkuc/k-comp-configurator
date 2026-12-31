@@ -22,7 +22,7 @@ export function loadAt(active: ReadonlyArray<ModuleInstance>, getDef: ModuleLook
 }
 
 /** Where a module can join a source, and what lies in the lead up to there. No net: the plus wire of the source is still open. */
-type Place = Way<SupplyStage, string | undefined>;
+type Place = Pick<Way<SupplyStage, string | undefined>, 'end' | 'stages'>;
 
 /** Every net the plus wire of a source reaches. A switch can lead to GND as well, but that is no place for a plus pin. */
 const listPlaces = (circuit: CircuitDocument, source: CircuitPartInstance): Array<Way<SupplyStage, string>> =>
@@ -42,7 +42,7 @@ function placesBesideModules(circuit: CircuitDocument, source: CircuitPartInstan
 /** The far end of a plus wire that feeds nothing: it is open, or only the parts of a lead and connectors hang on it. */
 function placeAtFreeEnd(circuit: CircuitDocument, source: CircuitPartInstance, { report }: SupplyStatus): Place[] {
   if (report) return [];
-  if (!source.pinNets['+']) return [{ end: undefined, stages: [], nets: [] }];
+  if (!source.pinNets['+']) return [{ end: undefined, stages: [] }];
   const places = listPlaces(circuit, source);
   const nets = places.map(({ end }) => end);
   const isInLead = (part: CircuitPartInstance): boolean => nets.some((net) => (LEAD_STEPS[part.partDefId]?.(part, net) ?? []).length > 0);

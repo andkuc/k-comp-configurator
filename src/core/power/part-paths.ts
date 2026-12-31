@@ -52,7 +52,9 @@ const DIODE_OHM = 12;
 const COIL_OHM = 100;
 const [LED_V, DIODE_V, GATE_V] = [2.0, 0.7, 1.8];
 
-/** The contacts of a relay with one or two of them, and the position in which each is closed. */
+/** The contacts of a slide switch, and the position in which each is closed. */
+export const SLIDE_CONTACTS = [['2', '1', 0], ['2', '3', 1]] as const;
+/** The same for a relay with one or two contacts. */
 export const RELAY_CONTACTS = [['COM', 'NO', 1], ['COM', 'NC', 0], ['COM1', 'NO1', 1], ['COM1', 'NC1', 0], ['COM2', 'NO2', 1], ['COM2', 'NC2', 0]] as const;
 
 export const contactPath = (from: string, to: string): CurrentPath => ({ from, to, ohm: CONTACT_OHM, dropV: 0 });
@@ -98,7 +100,7 @@ const PART_PATHS: Partial<Record<string, (part: WiredPart) => PartPath[]>> = {
     gate: { plus: part.net('G'), minus: part.net('S'), volts: gateVoltageOf(part) }
   }],
   'switch-momentary': ({ net }) => [switched(net('1'), net('2'), 1)],
-  'switch-spdt': ({ net }) => [switched(net('2'), net('1'), 0), switched(net('2'), net('3'), 1)],
+  'switch-spdt': ({ net }) => SLIDE_CONTACTS.map(([a, b, closedIn]) => switched(net(a), net(b), closedIn)),
   fuse: ({ net }) => [contactPath(net('1'), net('2'))],
   buzzer: ({ net }) => [coil(net('1'), net('2'))],
   relay: ({ net }) => [coil(net('COIL1'), net('COIL2')), ...RELAY_CONTACTS.map(([a, b, closedIn]) => switched(net(a), net(b), closedIn))]

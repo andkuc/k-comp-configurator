@@ -63,6 +63,16 @@ describe('the nets on the way of a load', () => {
     expect(currents(battery('VMOT', 'BACK'), ...braked('OUT1', 'BACK', 400), ...braked('OUT2', 'BACK', 1500))).toEqual({ VMOT: 1900, OUT1: 400, OUT2: 1500, BACK: 1900 });
   });
 
+  it('the current of a motor does not run through the bridge of another one, which could join plus and GND', () => {
+    const bridge: Placed[] = [['pnp', { B: 'D5', E: 'VMOT', C: 'A' }], ['npn', { B: 'D6', C: 'A', E: 'GND' }], terminal({ '1': 'A', '2': 'GND' }, 400)];
+    expect(currents(battery('VMOT'), ...bridge, ...motor('VMOT', 'M', 1500))).toEqual({ VMOT: 1900, A: 400, M: 1500 });
+  });
+
+  it('GND is never the plus of a load, not even when the other contact of a switch shorts the battery', () => {
+    const short: Placed[] = [['switch', { '1': 'OUT', '2': 'BAT', '3': 'S' }], ['fuse', { '1': 'S', '2': 'GND' }]];
+    expect(currents(battery('BAT'), ...short, terminal({ '1': 'OUT', '2': 'GND' }, 300))).toEqual({ BAT: 300, OUT: 300 });
+  });
+
   it('a shunt is on the way, the data line of an LED strip is not', () => {
     expect(currents(battery('VMOT'), ...motor('VMOT', 'M', 1500, 'SHUNT'), resistor('SHUNT', 'GND', 1), resistor('SHUNT', 'D6', 1000)))
       .toEqual({ VMOT: 1500, M: 1500, SHUNT: 1500 });

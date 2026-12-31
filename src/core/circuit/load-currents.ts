@@ -7,7 +7,7 @@ import { isFedFrom, listFeeds, listHomes, listPoleWays, loadMaOf } from '../powe
 /** The nets the current of a load passes, from the supply to its connector and from there to GND. */
 function netsOnTheWay(circuit: CircuitDocument, connector: CircuitPartInstance): Set<string> {
   const feeds = listFeeds(circuit, connector).find((nets) => isFedFrom(circuit, connector, nets)) ?? [];
-  return new Set(listPoleWays(circuit, connector, feeds, listHomes(circuit)).flatMap(({ plus, minus }) => [...(plus?.nets ?? []), ...(minus?.nets ?? [])]));
+  return new Set(listPoleWays(circuit, connector, feeds, listHomes(circuit)).flatMap(({ plus, minus }) => [...(plus[0]?.nets ?? []), ...(minus[0]?.nets ?? [])]));
 }
 
 /**
