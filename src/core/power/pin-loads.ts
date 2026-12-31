@@ -2,45 +2,59 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Motors and lamps whose current leads through a signal pin of the board, because the circuit has no other way for it (100% DOM-Free)
 import type { BoardProfile, CircuitDocument, CircuitNetDef, CircuitPartInstance } from '../../types';
-import { findLoadCircuit, loadMaOf, pinTerminal, type Terminal } from './connector-loads';
-import { listHomes, listSupplies, type LoadSupply } from './load-supplies';
+import { findLoadCircuit, listLoadCircuits, loadAtConnector, loadMaOf, pinTerminal, type Terminal } from './connector-loads';
+import { pickPeak, totalMaOf, type LoadRuns } from './load-peak';
+import { listHomes, listSupplies } from './load-supplies';
+import type { Positions } from './ways';
 
-/** A signal pin of the board with the connectors whose loads it carries, and their current together. */
+/** A signal pin of the board that has to carry loads. */
 export interface PinLoad {
   readonly net: CircuitNetDef;
-  readonly parts: ReadonlyArray<CircuitPartInstance>;
-  /** Those of them the pin feeds itself, when it is HIGH: their current is that of the board. */
-  readonly fed: ReadonlyArray<CircuitPartInstance>;
+  /** Every connector whose load it can carry, with the positions in which it does. Its own position is among them: 1 is HIGH. */
+  readonly loads: ReadonlyArray<LoadRuns>;
+  /** Those of them that draw the most at the same time, and their current together. */
+  readonly peak: ReadonlyArray<CircuitPartInstance>;
   readonly currentMa: number;
 }
 
 export const isSignalNet = ({ scope, kind }: CircuitNetDef): boolean => scope === 'board' && kind !== 'power' && kind !== 'gnd';
 
 /**
- * Every signal pin that is an end of the circuit of a load: switched to HIGH it is the plus, switched to LOW it is the way home.
- * A load whose circuit is closed without a pin, like one behind a transistor, does not count: there the pin only controls or measures.
+ * The loads that run only over signal pins: switched to HIGH a pin is the plus, switched to LOW it is the way home. A load whose
+ * circuit is closed without a pin, like one behind a transistor, does not count: there the pin only controls or measures.
  */
+function listRunsOverPins(circuit: CircuitDocument, signals: ReadonlyArray<CircuitNetDef>): LoadRuns[] {
+  const lows = signals.map((net) => pinTerminal(net, 0));
+  const homes = [...listHomes(circuit), ...lows];
+  return circuit.parts.filter((part) => loadMaOf(part) > 0).flatMap((part): LoadRuns[] => {
+    const { drawn, guesses } = listSupplies(circuit, [], part);
+    const supplies = [...drawn, ...guesses.flat()].filter(({ plus }) => !signals.some(({ id }) => id === plus));
+    if (supplies.some((supply) => findLoadCircuit(circuit, part, [supply.plus], supply.homes))) return [];
+    const load = loadAtConnector(part);
+    const circuits = [
+      ...signals.flatMap((net) => listLoadCircuits(circuit, load, [pinTerminal(net, 1)], homes)),
+      ...supplies.flatMap(({ plus }) => listLoadCircuits(circuit, load, [plus], lows))
+    ];
+    return [{ part, runs: circuits.map(({ positions }) => positions) }];
+  });
+}
+
+/** Every signal pin that has to carry a load, and the most it carries at the same time. */
 export function listPinLoads(board: BoardProfile, circuit: CircuitDocument | null | undefined): PinLoad[] {
   if (!circuit || circuit.boardId !== board.id) return [];
   const signals = circuit.nets.filter(isSignalNet);
-  /** Everything but the pins that can feed a load. */
-  const suppliesOf = (part: CircuitPartInstance): LoadSupply[] => {
-    const { drawn, guesses } = listSupplies(circuit, [], part);
-    return [...drawn, ...guesses.flat()].filter(({ plus }) => !signals.some(({ id }) => id === plus));
-  };
-  const loads = circuit.parts
-    .filter((part) => loadMaOf(part) > 0)
-    .map((part) => ({ part, supplies: suppliesOf(part) }))
-    .filter(({ part, supplies }) => !supplies.some(({ plus, homes }) => findLoadCircuit(circuit, part, [plus], homes)));
+  const overPins = listRunsOverPins(circuit, signals);
   return signals.flatMap((net): PinLoad[] => {
-    const homes = [...listHomes(circuit), ...signals.filter((other) => other !== net).map((other) => pinTerminal(other, 0))];
-    const fed = loads.map(({ part }) => part).filter((part) => findLoadCircuit(circuit, part, [pinTerminal(net, 1)], homes));
-    const isLedHome = ({ part, supplies }: (typeof loads)[number]): boolean => supplies.some(({ plus }) => findLoadCircuit(circuit, part, [plus], [pinTerminal(net, 0)]));
-    const parts = loads.filter((load) => fed.includes(load.part) || isLedHome(load)).map(({ part }) => part);
-    return parts.length > 0 ? [{ net, parts, fed, currentMa: parts.reduce((sum, part) => sum + loadMaOf(part), 0) }] : [];
+    const loads = overPins.map(({ part, runs }) => ({ part, runs: runs.filter((run) => run.has(net.id)) })).filter(({ runs }) => runs.length > 0);
+    const peak = pickPeak(loads);
+    return loads.length > 0 ? [{ net, loads, peak: peak.map(({ part }) => part), currentMa: totalMaOf(peak) }] : [];
   });
 }
 
 /** The signal pins that can lead the current of this load home. */
 export const homesAtPins = (pinLoads: ReadonlyArray<PinLoad>, connector: CircuitPartInstance): Terminal[] =>
-  pinLoads.filter(({ parts }) => parts.includes(connector)).map(({ net }) => pinTerminal(net, 0));
+  pinLoads.filter(({ loads }) => loads.some(({ part }) => part === connector)).map(({ net }) => pinTerminal(net, 0));
+
+/** The positions in which signal pins feed this load themselves: its current is that of the board. */
+export const runsFedByPins = (pinLoads: ReadonlyArray<PinLoad>, connector: CircuitPartInstance): Positions[] =>
+  pinLoads.flatMap(({ net, loads }) => loads.filter(({ part }) => part === connector).flatMap(({ runs }) => runs.filter((run) => run.get(net.id) === 1)));

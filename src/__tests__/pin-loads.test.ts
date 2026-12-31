@@ -14,9 +14,9 @@ import { battery, circuitOf, motor, relay, resistor, terminal, type Placed } fro
 
 const BOARD = BOARDS['kcomp-v2'];
 
-/** `D5: J1 J2 = 50`: the pin, the connectors whose loads it carries, and their current. */
+/** `D5: J1 J2 = 50`: the pin, the connectors whose loads it carries at the same time, and their current. */
 const pinLoads = (...placed: ReadonlyArray<Placed>): string[] =>
-  listPinLoads(BOARD, circuitOf(...placed)).map(({ net, parts, currentMa }) => `${net.label}: ${parts.map((p) => p.refDes).join(' ')} = ${currentMa}`);
+  listPinLoads(BOARD, circuitOf(...placed)).map(({ net, peak, currentMa }) => `${net.label}: ${peak.map((p) => p.refDes).join(' ')} = ${currentMa}`);
 const warningsAt = (boardId: string, ...placed: ReadonlyArray<Placed>): WarningItem[] =>
   warningsOf(designWith(boardId, { circuit: { ...circuitOf(...placed), boardId } }), [pinCurrentRule]);
 
@@ -40,13 +40,35 @@ describe('the pins a load hangs on', () => {
   });
 
   it('several loads at one pin add up, each pin on its own', () => {
-    expect(pinLoads(terminal({ '1': 'D5', '2': 'GND' }, 20), terminal({ '1': 'D6', '2': 'GND' }, 15), terminal({ '1': '5V', '2': 'D5' }, 30)))
+    expect(pinLoads(terminal({ '1': 'D5', '2': 'GND' }, 20), terminal({ '1': 'D6', '2': 'GND' }, 15), terminal({ '1': 'D5', '2': 'GND' }, 30)))
       .toEqual(['D5: J1 J3 = 50', 'D6: J2 = 15']);
   });
 
-  it('says which of them the pin feeds itself', () => {
+  it.each([
+    ['HIGH and LOW, more at HIGH', [terminal({ '1': 'D5', '2': 'GND' }, 30), terminal({ '1': '5V', '2': 'D5' }, 20)], ['D5: J1 = 30']],
+    ['HIGH and LOW, more at LOW', [terminal({ '1': 'D5', '2': 'GND' }, 30), terminal({ '1': '5V', '2': 'D5' }, 20), terminal({ '1': '5V', '2': 'D5' }, 25)], ['D5: J2 J3 = 45']],
+    ['LOW from a battery', [battery('BAT'), terminal({ '1': 'BAT', '2': 'D5' }, 30), terminal({ '1': 'D5', '2': 'GND' }, 20)], ['D5: J1 = 30']],
+    ['at the two sides of a relay', [relay('D5', 'A', 'B'), terminal({ '1': 'A', '2': 'GND' }, 30), terminal({ '1': 'B', '2': 'GND' }, 20)], ['D5: J1 = 30']]
+  ] satisfies ReadonlyArray<[string, Placed[], string[]]>)('two that never run at the same time do not add up: %s (#256)', (_, placed, expected) => {
+    expect(pinLoads(...placed)).toEqual(expected);
+  });
+
+  it('a load between two pins runs with those at HIGH and with those at LOW', () => {
+    const between = terminal({ '1': 'D5', '2': 'D6' }, 25);
+    expect(pinLoads(between, terminal({ '1': 'D5', '2': 'GND' }, 20))).toEqual(['D5: J1 J2 = 45', 'D6: J1 = 25']);
+    expect(pinLoads(between, terminal({ '1': '5V', '2': 'D5' }, 20))).toEqual(['D5: J1 J2 = 45', 'D6: J1 = 25']);
+    expect(pinLoads(between, terminal({ '1': '5V', '2': 'D5' }, 20), terminal({ '1': 'D5', '2': 'GND' }, 15))).toEqual(['D5: J1 J2 = 45', 'D6: J1 = 25']);
+  });
+
+  it('knows every load at the pin, also those that do not run with the others', () => {
     const [pin] = listPinLoads(BOARD, circuitOf(terminal({ '1': 'D5', '2': 'GND' }, 20), terminal({ '1': '5V', '2': 'D5' }, 30)));
-    expect([pin.parts, pin.fed].map((parts) => parts.map((p) => p.refDes))).toEqual([['J1', 'J2'], ['J1']]);
+    expect(pin.loads.map(({ part, runs }) => `${part.refDes} at ${runs.map((run) => run.get('NET_D5')).join()}`)).toEqual(['J1 at 1', 'J2 at 0']);
+  });
+
+  it('with more switches than it can try, all loads count: rather too much than too little', () => {
+    const sides = (count: number): Placed[] => Array.from({ length: count }, (_, i): Placed[] =>
+      [['switch', { '2': 'D5', '1': `A${i}`, '3': `B${i}` }], terminal({ '1': `A${i}`, '2': 'GND' }, 1), terminal({ '1': `B${i}`, '2': 'GND' }, 2)]).flat();
+    expect([10, 11].map((count) => listPinLoads(BOARD, circuitOf(...sides(count)))[0].currentMa)).toEqual([20, 33]);
   });
 
   it.each([
@@ -74,6 +96,14 @@ describe('the warning', () => {
       critical: true,
       text: 'Pin D5 carries 40 mA at most, but the load at J1, J2 draws up to 50 mA through it. That can damage the chip. Let a transistor switch the load, then the pin only controls it.'
     }]);
+  });
+
+  it('names only what runs at the same time, and is silent when that is little enough (#256)', () => {
+    const [low] = warningsAt(BOARD.id, terminal({ '1': 'D5', '2': 'GND' }, 25), terminal({ '1': '5V', '2': 'D5' }, 60));
+    expect(low.text).toContain('the load at J2 draws up to 60 mA');
+    expect(low.target).toMatchObject({ circuitPartId: expect.stringContaining('_j2_') });
+    expect(warningsAt(BOARD.id, terminal({ '1': 'D5', '2': 'GND' }, 25), terminal({ '1': '5V', '2': 'D5' }, 25))).toEqual([]);
+    expect(warningsAt('esp32-s3-devkit', terminal({ '1': 'D5', '2': 'GND' }, 15), terminal({ '1': '5V', '2': 'D5' }, 15))).toEqual([]);
   });
 
   it.each([['kcomp-v2', 40], ['tinyarcbuddy', 40], ['esp32-s3-devkit', 20]])('%s: silent up to %i mA', (boardId, max) => {

@@ -9,10 +9,10 @@ export const pinCurrentRule: HardwareConstraintRule = {
   id: 'pin-current',
   evaluate({ board, pinLoads }: HardwareRuleContext): WarningItem[] {
     const max = board.mcu.pinMaxMa;
-    return pinLoads.filter(({ currentMa }) => currentMa > max).map(({ net, parts, currentMa }): WarningItem => ({
+    return pinLoads.filter(({ currentMa }) => currentMa > max).map(({ net, peak, currentMa }): WarningItem => ({
       critical: true,
-      text: t('warn.pinCurrent', { pin: net.boardPinIds[0] ?? net.label, max, refs: parts.map((p) => p.refDes).join(', '), ma: currentMa }),
-      target: { pinId: net.boardPinIds[0], circuitPartId: parts[0].id, panIfOffscreen: true }
+      text: t('warn.pinCurrent', { pin: net.boardPinIds[0] ?? net.label, max, refs: peak.map((p) => p.refDes).join(', '), ma: currentMa }),
+      target: { pinId: net.boardPinIds[0], circuitPartId: peak[0].id, panIfOffscreen: true }
     }));
   }
 };

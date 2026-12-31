@@ -3,13 +3,14 @@
 // Follows the wires from a source through fuses, switches, diodes and regulators to the board and to the modules it feeds (100% DOM-Free)
 import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, ConnectorLoad, SupplyLeadState, SupplyLoad, SupplyStage } from '../../types';
 import { FIXED_RAIL_IDS, resolveBoardNet } from '../board-nets';
-import { canSwitchOff, findLoadCircuit, loadMaOf, type LoadCircuit, type Terminal } from './connector-loads';
+import { canSwitchOff, findLoadCircuit, listLoadCircuits, loadAtConnector, loadMaOf, pinTerminal, type LoadCircuit, type Terminal } from './connector-loads';
 import { findSourceConnector, LOAD_CONNECTORS } from './connectors';
+import { pickPeak, type LoadRuns } from './load-peak';
 import { groundReach, homesOf } from './load-supplies';
-import { homesAtPins, listPinLoads, type PinLoad } from './pin-loads';
+import { homesAtPins, isSignalNet, listPinLoads, runsFedByPins, type PinLoad } from './pin-loads';
 import { isSourcePart } from './source';
 import { LEAD_STEPS, TWO_WAY } from './steps';
-import { findWay, type Way } from './ways';
+import { findWay, type Positions, type Way } from './ways';
 
 const GND = 'NET_GND';
 
@@ -148,14 +149,20 @@ export function traceSupplyLead(
 }
 
 /**
- * The connectors whose load hangs on 5 V, 3.3 V or a signal pin of the board, so that its current is that of the board. A load
- * a source can feed as well, through a relay for instance, belongs to the source: it never counts twice.
+ * The connectors whose load hangs on 5 V, 3.3 V or a signal pin of the board, so that its current is that of the board: those that
+ * draw the most at the same time. A load a source can feed as well, through a relay for instance, belongs to the source: it never counts twice.
  */
 export function listBoardLoads(board: BoardProfile, circuit: CircuitDocument | null | undefined, loads: ReadonlyArray<SupplyLoad>): CircuitPartInstance[] {
   if (!circuit || circuit.boardId !== board.id) return [];
   const ofSources = circuit.parts.filter(isSourcePart).flatMap((source) => traceSupplyLead(board, circuit, source, loads).connectors);
   const pinLoads = listPinLoads(board, circuit);
-  const isOnBoard = (part: CircuitPartInstance): boolean => pinLoads.some(({ fed }) => fed.includes(part))
-    || findLoadCircuit(circuit, part, FIXED_RAIL_IDS, [GND, ...homesAtPins(pinLoads, part)]) !== null;
-  return circuit.parts.filter((part) => loadMaOf(part) > 0 && !ofSources.some(({ load }) => load.partId === part.id) && isOnBoard(part));
+  const pinsAt = (level: 0 | 1): Terminal[] => circuit.nets.filter(isSignalNet).map((net) => pinTerminal(net, level));
+  const onBoard = circuit.parts.filter((part) => loadMaOf(part) > 0 && !ofSources.some(({ load }) => load.partId === part.id)).map((part): LoadRuns => {
+    const runsFrom = (feeds: ReadonlyArray<string | Terminal>): Positions[] =>
+      listLoadCircuits(circuit, loadAtConnector(part), feeds, [GND, ...pinsAt(0)]).map(({ positions }) => positions);
+    const atRails = runsFrom(FIXED_RAIL_IDS);
+    // What only a pin joins to the board, like the data line of an LED strip with a supply of its own, is no load of the board.
+    return { part, runs: atRails.length > 0 ? [...atRails, ...runsFrom(pinsAt(1))] : runsFedByPins(pinLoads, part) };
+  });
+  return pickPeak(onBoard).map(({ part }) => part);
 }

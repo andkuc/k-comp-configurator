@@ -27,6 +27,11 @@ describe('the current of the board', () => {
     expect(usbCurrent.total).toBe(BASE_MA + 380);
   });
 
+  it('has no line for a load that does not run at the same time as the others (#256)', () => {
+    const { usbCurrent } = derive(terminal({ '1': 'D5', '2': 'GND' }, 30), terminal({ '1': '5V', '2': 'D5' }, 20), terminal({ '1': '3V3', '2': 'GND' }, 5));
+    expect(usbCurrent.lines.slice(1).map((l) => `${l.label}: ${l.amount}`)).toEqual(['Load at J1: 30', 'Load at J3: 5']);
+  });
+
   it('counts nothing while the circuit is open, and nothing that hangs on another supply', () => {
     expect(added(terminal({ '1': '5V', '2': 'M' }, 300))).toBe(0);
     expect(added(terminal({ '1': '5V', '2': 'GND' }))).toBe(0);
@@ -53,7 +58,12 @@ describe('the current of the board', () => {
     ['a pin that is LOW, from 5 V', [terminal({ '1': '5V', '2': 'D5' }, 30)], 30],
     ['two pins, once', [terminal({ '1': 'D5', '2': 'D6' }, 30)], 30],
     ['a pin and 5 V, whichever way the relay turns it', [relay('M', '5V', 'GND'), terminal({ '1': 'D5', '2': 'M' }, 30)], 30],
-    ['a pin with two of them', [terminal({ '1': 'D5', '2': 'GND' }, 30), terminal({ '1': '5V', '2': 'D5' }, 20)], 50]
+    ['a pin with two of them, one at a time', [terminal({ '1': 'D5', '2': 'GND' }, 30), terminal({ '1': '5V', '2': 'D5' }, 20)], 30],
+    ['5 V beside another one that a pin leads home', [terminal({ '1': '5V', '2': 'GND' }, 30), terminal({ '1': '5V', '2': 'D5' }, 20)], 50],
+    ['two pins in a row with two others, all at the same time', [terminal({ '1': '5V', '2': 'D5' }, 10), terminal({ '1': 'D6', '2': 'D5' }, 20), terminal({ '1': 'D6', '2': 'GND' }, 30)], 60],
+    ['each side of a relay, one at a time', [relay('5V', 'A', 'B'), terminal({ '1': 'A', '2': 'GND' }, 200), terminal({ '1': 'B', '2': 'GND' }, 300)], 300],
+    ['a pin or a switch that leads it home, beside one at the other side of the switch', [['switch', { '1': 'A', '2': 'D5', '3': 'GND' }], terminal({ '1': '5V', '2': 'D5' }, 10), terminal({ '1': 'D6', '2': 'A' }, 20)], 30],
+    ['a pin or a relay that feeds it, beside one at the other side of the relay', [relay('D5', '5V', 'A'), terminal({ '1': 'D5', '2': 'GND' }, 10), terminal({ '1': 'A', '2': 'GND' }, 20)], 30]
   ] satisfies ReadonlyArray<[string, Placed[], number]>)('counts a load at %s', (_, placed, ma) => {
     expect(added(...placed)).toBe(ma);
   });
