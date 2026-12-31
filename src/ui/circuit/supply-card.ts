@@ -5,7 +5,7 @@ import { boardOf } from '../../boards';
 import { canConnectToJack, canMeasureBattery, listShieldConnectors, type LeadPartKind } from '../../core/circuit';
 import {
   formatHours, formatNumber, formatVolts, getCompDef, getDisplayLabel, heaviestOnBoard, inputLabel, monitorText, pickBatteryPin, railLabel, sourceLabel,
-  supplyFindingText
+  shortCircuitText, supplyFindingText
 } from '../../core/hardware';
 import { html, type Html } from '../../core/html';
 import { batteryWarnV } from '../../core/patterns';
@@ -38,6 +38,8 @@ const STATE_TEXT = { open: 'supply.open', 'no-gnd': 'supply.noGnd', reversed: 's
 
 function summarize(board: BoardProfile, status: SupplyStatus): { readonly light: Light; readonly text: string } {
   const r = status.report;
+  const short = shortCircuitText(status);
+  if (short) return { light: 'bad', text: short };
   // Without a common ground there is a report as well, and its first finding says so.
   if (!r || (status.state !== 'connected' && !r.findings.some((f) => f.id === 'SUP-07'))) {
     const state = status.state === 'connected' ? 'open' : status.state;
@@ -142,7 +144,7 @@ function renderDetailsHtml(board: BoardProfile, status: SupplyStatus, r: SupplyR
     ${monitorLine ? html`<p data-supply-monitor>${monitorLine}</p>` : ''}
     ${heat}
     ${renderStepsHtml(r)}
-    ${problems.length > 1 ? html`<ul class="supply-findings">${findings}</ul>` : ''}`;
+    ${problems.length > (status.short ? 0 : 1) ? html`<ul class="supply-findings">${findings}</ul>` : ''}`;
 }
 
 const INSERT_TEXT = { diode: 'supply.insertDiode', switch: 'supply.insertSwitch', fuse: 'supply.insertFuse' } as const;
@@ -166,12 +168,15 @@ export function renderSupplyCardHtml(design: Design, doc: CircuitDocument, statu
   if (!status) return null;
   const board = boardOf(design);
   const { light, text } = summarize(board, status);
+  const summary = html`<span class="supply-light" aria-hidden="true"></span><span>${text}</span>`;
+  const frame = (content: Html): Html => html`<section class="supply-card${light === 'off' ? '' : ` is-${light}`}" aria-label="${t('supply.cardTitle')}">${content}</section>`;
+  // Shorted all the time: no run time comes true, and nothing is worth adding to the lead
+  if (status.short?.isClosed) return frame(html`<div>${summary}</div>`);
   const hint = status.report?.findings.find((f) => f.severity === 'hint');
   const hintHtml = status.report && hint ? html`<p data-supply-hint>${supplyFindingText(board, status, status.report, hint)}</p>` : '';
   const monitor = getMonitorState(design, doc, status);
   // Too much current for the source: a servo with a battery of its own takes the load off it.
   const heavy = status.report?.input && !status.report.loadLimitRef && status.report.findings.some((f) => f.id === 'SUP-05') ? heaviestOnBoard(design.active) : null;
-  const summary = html`<span class="supply-light" aria-hidden="true"></span><span>${text}</span>`;
   const buttons = [
     canConnectToJack(doc, board, status.partId)
       ? html`<button type="button" class="btn btn-xs btn-primary" data-supply-jack="${status.partId}">${t('supply.toJack')}</button>`
@@ -188,7 +193,7 @@ export function renderSupplyCardHtml(design: Design, doc: CircuitDocument, statu
   const body = status.report
     ? html`<details class="supply-details" ${isOpen ? 'open' : ''}><summary>${summary}</summary>${renderDetailsHtml(board, status, status.report, monitor.text, showExpert)}</details>`
     : html`<div>${summary}</div>`;
-  return html`<section class="supply-card${light === 'off' ? '' : ` is-${light}`}" aria-label="${t('supply.cardTitle')}">${body}${renderShortCircuitNote(status.report)}${hintHtml}${buttons.length > 0 && html`<div class="supply-actions">${buttons}</div>`}${renderShieldWayHtml(board, doc, status)}</section>`;
+  return frame(html`${body}${renderShortCircuitNote(status.report)}${hintHtml}${buttons.length > 0 && html`<div class="supply-actions">${buttons}</div>`}${renderShieldWayHtml(board, doc, status)}`);
 }
 
 export function bindSupplyCardEvents(host: HTMLElement, cb: SupplyCardCallbacks): void {

@@ -1,0 +1,18 @@
+// SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Whether plus and minus of a source are joined, and by which parts (100% DOM-Free)
+import type { CircuitDocument, SupplyShort } from '../../types';
+import { listShorts, type Short, type Terminal, type Terminals } from './connector-loads';
+
+/**
+ * The short circuit of a source between `feeds` and `homes`, first one that is closed all the time. A slide switch stays where somebody
+ * left it, so every position of it counts. A button, a transistor or a relay counts when it closes the way alone. Two of them at once
+ * are what every half of a motor bridge could do: there the program has to take care, and the wiring is right.
+ */
+export function findShort(circuit: CircuitDocument, feeds: Terminals, homes: ReadonlyArray<Terminal>): SupplyShort | null {
+  const slides = new Set(circuit.parts.filter((p) => p.partDefId === 'switch').map((p) => p.id));
+  const isMistake = ({ positions }: Short): boolean => [...positions.keys()].filter((id) => !slides.has(id)).length < 2;
+  const [first] = listShorts(circuit, feeds, homes).filter(isMistake)
+    .sort((a, b) => a.positions.size - b.positions.size || a.refs.length - b.refs.length);
+  return first ? { refs: first.refs, isClosed: first.positions.size === 0 } : null;
+}

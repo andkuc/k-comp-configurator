@@ -343,7 +343,9 @@ export function computeSupplyStatuses(
     const lead = traceSupplyLead(board, circuit, part, loads);
     // A transistor or a relay switches the load, but is no part of the lead.
     const inLead = [lead, ...lead.loads, ...lead.connectors].flatMap((l) => l.stages).filter((s) => s.kind !== 'load-switch');
-    const base = { partId: part.id, refDes: part.refDes, source, state: lead.state, leadRefs: [...new Set(inLead.map((s) => s.ref))] };
+    const base = {
+      partId: part.id, refDes: part.refDes, source, state: lead.state, leadRefs: [...new Set(inLead.map((s) => s.ref))], ...(lead.short ? { short: lead.short } : {})
+    };
     if (!lead.input && lead.loads.length === 0 && lead.connectors.length === 0) {
       out.push({ ...base, ...(lead.waitsFor ? { waitsFor: lead.waitsFor } : {}) });
       continue;

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // A load at a connector or at a module pin: its largest current, and every closed circuit in which that current can flow (100% DOM-Free)
 import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, SupplyLoad, SupplyStage } from '../../types';
-import { loadSteps } from './steps';
+import { loadSteps, SHORT_STEPS } from './steps';
 import { areOpenTogether, isPartOf, listWays, type Positions, type StepTable } from './ways';
 
 const GND = 'NET_GND';
@@ -52,23 +52,23 @@ export const pinTerminal = ({ id, label }: CircuitNetDef, level: 0 | 1): Termina
   ({ net: id, stages: [{ kind: 'load-switch', ref: label }], nets: [], positions: new Map([[id, level]]) });
 
 /** A way with the net it starts at. The stage of a part that only lets the current pass is `null`. */
-export interface NetWay {
+export interface NetWay<S = SupplyStage | null> {
   readonly from: Terminal;
   readonly to: Terminal;
   readonly nets: ReadonlyArray<string>;
-  readonly stages: ReadonlyArray<SupplyStage | null>;
+  readonly stages: ReadonlyArray<S>;
   /** Of all parts that open and close, from the source to the end of the way, or from there back to it. */
   readonly positions: Positions;
 }
 
 /** The ways from one of `starts` to one of `ends`. */
-function waysBetween(circuit: CircuitDocument, starts: Terminals, steps: StepTable<SupplyStage | null>, ends: Terminals): NetWay[] {
+function waysBetween<S>(circuit: CircuitDocument, starts: Terminals, steps: StepTable<S>, ends: Terminals): Array<NetWay<S>> {
   const goals = ends.map(terminalAt);
   return starts.map(terminalAt).flatMap((from) =>
     listWays(circuit, from.net, steps, from.positions).flatMap(({ end, stages, nets, positions }) =>
       goals
         .filter((to) => to.net === end && areOpenTogether(positions, to.positions))
-        .map((to): NetWay => ({ from, to, nets: [from.net, ...nets], stages, positions: new Map([...positions, ...to.positions]) }))));
+        .map((to): NetWay<S> => ({ from, to, nets: [from.net, ...nets], stages, positions: new Map([...positions, ...to.positions]) }))));
 }
 
 /** The ways to a load. */
@@ -78,6 +78,19 @@ export const listWaysTo = (circuit: CircuitDocument, { ma, plusNets }: Load, fee
 /** The ways from a load home. */
 export const listWaysHome = (circuit: CircuitDocument, { ma, minusNets }: Load, homes: Terminals): NetWay[] =>
   waysBetween(circuit, minusNets, loadSteps(ma), homes);
+
+/** A way from a feed home on which nothing draws current: while it is closed, the supply is shorted. */
+export interface Short {
+  /** The parts on it, from the feed on. */
+  readonly refs: ReadonlyArray<string>;
+  readonly positions: Positions;
+}
+
+export const listShorts = (circuit: CircuitDocument, feeds: Terminals, homes: Terminals): Short[] =>
+  waysBetween(circuit, feeds, SHORT_STEPS, homes).map(({ from, stages, to, positions }) => {
+    const refsOf = (at: Terminal): string[] => at.stages.map(({ ref }) => ref);
+    return { refs: [...refsOf(from), ...stages, ...refsOf(to).reverse()], positions };
+  });
 
 /** True when something on the way can take the load off the source, by hand or by the board. */
 export const canSwitchOff = (stages: ReadonlyArray<SupplyStage | null>): boolean => stages.some((s) => s?.kind === 'switch' || s?.kind === 'load-switch');
@@ -112,8 +125,7 @@ export function listLoadCircuits(circuit: CircuitDocument, load: Load, feeds: Te
   const closed = listWaysTo(circuit, load, feeds).flatMap((plus) => waysHome
     .filter((minus) => minus.from.net !== plus.to.net && areOpenTogether(plus.positions, minus.positions))
     .map((minus): LoadCircuit => ({ plus, minus, poles: `${plus.to.net} ${minus.from.net}`, positions: new Map([...plus.positions, ...minus.positions]) })));
-  const shorts = waysBetween(circuit, feeds, loadSteps(0), homes);
-  return dropSpare(closed.sort(bySurest), shorts);
+  return dropSpare(closed.sort(bySurest), listShorts(circuit, feeds, homes));
 }
 
 /** The surest circuit of the load at a connector between `feeds` and `homes`, `null` while none is closed. */

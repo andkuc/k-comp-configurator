@@ -62,9 +62,9 @@ export interface SupplyChoice {
   readonly plusNet?: string;
 }
 
-/** The source a module can join: one that feeds other modules already, or one that feeds nothing yet. The voltage that arrives there has to fit. */
+/** The source a module can join: one that feeds other modules already, or one that feeds nothing yet. The voltage that arrives there has to fit, and none may be shorted. */
 export function pickOwnSupply(circuit: CircuitDocument | null | undefined, supplies: ReadonlyArray<SupplyStatus>, load: SupplyLoad): SupplyChoice | null {
-  const choices = (placesOf: typeof placeAtFreeEnd): SupplyChoice[] => supplies.flatMap((supply) => {
+  const choices = (placesOf: typeof placeAtFreeEnd): SupplyChoice[] => supplies.filter(({ short }) => !short).flatMap((supply) => {
     const source = circuit?.parts.find((p) => p.id === supply.partId);
     const places = circuit && source ? placesOf(circuit, source, supply) : [];
     return places.filter(({ stages }) => hasRightVoltage(supply.source, load, stages)).map(({ end }) => ({ supply, plusNet: end }));

@@ -268,6 +268,14 @@ export interface BatteryMonitor extends MonitorDivider {
   readonly presentV: number;
 }
 
+/** A way from plus to minus of a source on which nothing draws current. */
+export interface SupplyShort {
+  /** Reference designators of the parts on it, from plus to minus. None when both hang on the same net. */
+  readonly refs: ReadonlyArray<string>;
+  /** False when a switch, a button, a transistor or a relay on it can open it. */
+  readonly isClosed: boolean;
+}
+
 /** One source of the circuit and what became of it. */
 export interface SupplyStatus {
   readonly partId: string;
@@ -278,6 +286,8 @@ export interface SupplyStatus {
   readonly leadRefs: ReadonlyArray<string>;
   /** Present when the source feeds the board, a module or a load at a connector. */
   readonly report?: SupplyReport;
+  /** Present when plus and minus are joined (`SUP-10`). While that is so all the time, nothing in the report comes true. */
+  readonly short?: SupplyShort;
   /** The connector it leads to instead, while nobody has said how much hangs there. */
   readonly waitsFor?: string;
   /** Present when a divider leads from this battery to an analog pin. */

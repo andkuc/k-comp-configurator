@@ -56,17 +56,18 @@ const MAX_RESISTOR_V = 5;
 const switching: StageOf<SupplyStage> = ({ refDes }) => ({ kind: 'load-switch', ref: refDes });
 const passing: StageOf<null> = () => null;
 
-/** Everything a load can hang on: the parts of a lead, and those that switch it. */
-const LOAD_STEPS: LoadSteps = {
+/** What the current passes without being used: the parts of a lead, and those that switch a load. */
+const JOINING_STEPS: LoadSteps = {
   ...LEAD_STEPS,
   lm317: oneWay(passing, 'IN', 'OUT'),
   nmos: oneWay(switching, 'D', 'S', 1),
   npn: oneWay(switching, 'C', 'E', 1),
   pnp: oneWay(switching, 'E', 'C', 1),
   button: bothWays(switching, ['1', '2', 1]),
-  inductor: bothWays(passing, ['1', '2']),
   relay: bothWays(switching, ...RELAY_CONTACTS)
 };
+/** Everything a load can hang on. */
+const LOAD_STEPS: LoadSteps = { ...JOINING_STEPS, inductor: bothWays(passing, ['1', '2']) };
 const throughResistor = bothWays(passing, ['1', '2']);
 
 /** What the current `ma` of a load can lead through. While it is not known (0), a resistor is no way. */
@@ -74,3 +75,10 @@ export const loadSteps = (ma: number): LoadSteps => ({
   ...LOAD_STEPS,
   resistor: (part, net) => (ma > 0 && (ma / 1000) * Number(part.params.resistanceOhm) <= MAX_RESISTOR_V ? throughResistor(part, net) : [])
 });
+
+/**
+ * What can join plus and minus, with the names of the parts. A coil is not among them: an electromagnet is a load itself, and the
+ * transistor behind the coil of a boost converter closes only for a moment.
+ */
+export const SHORT_STEPS: StepTable<string> = Object.fromEntries(Object.entries(JOINING_STEPS)
+  .map(([partDefId, stepsOf]) => [partDefId, (part, net) => stepsOf(part, net).map((step) => ({ ...step, stage: part.refDes }))]));

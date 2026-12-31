@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Follows the wires from a source through fuses, switches, diodes and regulators to the board and to the modules it feeds (100% DOM-Free)
-import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, ConnectorLoad, SupplyLeadState, SupplyLoad, SupplyStage } from '../../types';
+import type {
+  BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, ConnectorLoad, SupplyLeadState, SupplyLoad, SupplyShort, SupplyStage
+} from '../../types';
 import { FIXED_RAIL_IDS, resolveBoardNet } from '../board-nets';
 import { canSwitchOff, listLoadCircuits, loadAtConnector, loadMaOf, loadOfModule, pinTerminal, type Load, type LoadCircuit, type Terminal } from './connector-loads';
 import { findSourceConnector, LOAD_CONNECTORS } from './connectors';
@@ -9,6 +11,7 @@ import { pickPeak, type Draw } from './load-peak';
 import { groundReach, homesOf } from './load-supplies';
 import { homesAtPins, isSignalNet, listPinLoads, runsFedByPins, type LoadRuns, type PinLoad } from './pin-loads';
 import { isSourcePart } from './source';
+import { findShort } from './source-short';
 import { LEAD_STEPS, TWO_WAY } from './steps';
 import { findWay, type Positions, type Way } from './ways';
 
@@ -37,6 +40,7 @@ export interface ConnectorLead extends Runs {
 
 export interface SupplyLead {
   readonly state: SupplyLeadState;
+  readonly short?: SupplyShort;
   readonly input?: BoardPowerInput;
   /** Of the board at this input. */
   readonly runs?: Draw['runs'];
@@ -130,7 +134,6 @@ export function traceSupplyLead(
     return findWay(circuit, minus, TWO_WAY, (net) => inputAt(net) ?? loadAt(net)) !== null
       || listConnectorLeads(circuit, { feeds: [minus], homes: homesOf([]), pinLoads: [] }).length > 0;
   };
-  if (isReversed()) return { ...NO_LEAD, state: 'reversed' };
   const reach = groundReach(circuit, minus, loads);
   const back = reach.find(({ net }) => net === GND);
   const atGnd = groundReach(circuit, GND, loads);
@@ -140,6 +143,9 @@ export function traceSupplyLead(
     homes: homesOf(reach),
     pinLoads: listPinLoads(board, circuit)
   };
+  const short = findShort(circuit, ends.feeds, reach);
+  const noLead = { ...NO_LEAD, ...(short ? { short } : {}) };
+  if (isReversed()) return { ...noLead, state: 'reversed' };
   const fed = loads.flatMap((load): LoadLead[] => {
     const wayTo = findWay(circuit, plus, LEAD_STEPS, (net) => (net === load.netId ? true : undefined));
     if (!wayTo) return [];
@@ -151,7 +157,7 @@ export function traceSupplyLead(
   const connectors = listConnectorLeads(circuit, ends);
   // Board and modules need the ground of the board. A motor on a relay has a circuit of its own, and that only has to be closed.
   const hasCommonGnd = (back !== undefined || !(way || fed.length > 0)) && connectors.every((c) => c.hasWayBack);
-  const lead = { stages: [], loads: fed, connectors, hasCommonGnd, state: hasCommonGnd && fed.every((l) => l.hasWayBack) ? 'connected' : 'no-gnd' } as const;
+  const lead = { ...noLead, loads: fed, connectors, hasCommonGnd, state: hasCommonGnd && fed.every((l) => l.hasWayBack) ? 'connected' : 'no-gnd' } as const;
 
   if (way) {
     const toBoard = { ...lead, plusWay: toPlusWay(way) };
@@ -162,7 +168,7 @@ export function traceSupplyLead(
   const [first] = [...fed, ...connectors];
   if (first) return { ...lead, plusWay: first.plusWay };
   const waitsFor = findSilentConnector(circuit, part, ends);
-  return { ...NO_LEAD, state: 'open', ...(waitsFor ? { waitsFor } : {}) };
+  return { ...noLead, state: 'open', ...(waitsFor ? { waitsFor } : {}) };
 }
 
 /**

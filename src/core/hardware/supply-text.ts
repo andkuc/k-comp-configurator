@@ -62,6 +62,13 @@ export function loadNames({ consumers, connectorLoads }: Loads): string {
   return [...modules, ...connectorLoads.map((l) => l.ref)].join(', ');
 }
 
+/** A short circuit with the parts on it, `null` without one. */
+export function shortCircuitText({ refDes, short }: SupplyStatus): string | null {
+  if (!short) return null;
+  const key = !short.isClosed ? 'supply.sup10Switch' : short.refs.length > 0 ? 'supply.sup10' : 'supply.sup10Wire';
+  return t(key, { ref: refDes, parts: short.refs.join(', ') });
+}
+
 type LoadFindingId = Exclude<SupplyFinding['id'], 'SUP-04' | 'SUP-06' | 'SUP-09'>;
 
 /** The loads a finding names when it is not about a certain one. */
