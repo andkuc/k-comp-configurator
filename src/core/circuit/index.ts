@@ -5,6 +5,7 @@ export * from './resistor-color';
 export * from './parts-registry';
 export * from './power-parts';
 export * from './circuit-ops';
+export * from './circuit-wires';
 export * from './supply-ops';
 export * from './module-supply-ops';
 export * from './monitor-ops';

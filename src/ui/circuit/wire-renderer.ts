@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Manhattan Orthogonal Wire Router, Global Net Highlighting, Tooltips, Draggable Segments & Rewire End-Handles
 import { boardOf } from '../../boards';
-import { isSharedNetId, pickWireBoardPin, type SharedNetId } from '../../core/board-nets';
+import { isSharedNetId, type SharedNetId } from '../../core/board-nets';
+import { listCircuitWires, pinKey } from '../../core/circuit';
 import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import {
   attachManualWaypoints,
@@ -95,10 +96,11 @@ function midpointOfPolyline(pts: ReadonlyArray<Point2D>): Point2D {
   return { x: Math.round((a.x + b.x) / 2), y: Math.round((a.y + b.y) / 2) };
 }
 
+/** `pins`: where the pins of the parts lie, by `pinKey()`. */
 export function renderCircuitWiresLayer(
   wireLayer: SVGGElement,
   doc: CircuitDocument,
-  netPins: ReadonlyMap<string, ReadonlyArray<CircuitPinWorldRef>>,
+  pins: ReadonlyMap<string, CircuitPinWorldRef>,
   cb: CircuitWireRenderCallbacks
 ): void {
   wireLayer.innerHTML = '';
@@ -314,97 +316,88 @@ export function renderCircuitWiresLayer(
     wireLayer.appendChild(grp);
   };
 
-  let colorIdx = 0;
   let trackIdx = 0;
-  const board = boardOf(state);
-  const wiredPins = new Map(doc.nets.map((n) => [n.id, n.boardPinIds]));
+  const nextTrack = (): number => (trackIdx++ % 4) * 6;
+  const labelOf = (netId: string): string => netLabels.get(netId) || netId.replace(/^NET_/, '');
+  const board = boardOf(doc);
 
-  for (const [netId, pins] of netPins.entries()) {
-    const col = netWireColor(netId, colorIdx++);
-    const netLabel = netLabels.get(netId) || netId.replace(/^NET_/, '');
-    const boardPinOf = (ref: CircuitPinWorldRef): string | null =>
-      pickWireBoardPin(board, netId, wiredPins.get(netId) ?? [], Object.values(ref.part.pinNets));
+  const drawBoardWire = (netId: string, color: string, from: CircuitPinWorldRef, boardPinId: string): void => {
+    const { part, pinId, exitDir } = from;
+    const boardPin = board.pins[boardPinId];
+    const boardPt = boardToMaster(state, boardPin.x, boardPin.y);
+    const start = { x: from.x, y: from.y };
+    renderSingleWire({
+      wire: { kind: 'board', wireId: `bwire::${part.id}::${pinId}`, netId, netLabel: labelOf(netId), partId: part.id, pinId },
+      start,
+      startDir: exitDir,
+      end: boardPt,
+      endDir: getBoardPinApproach(board, boardPinId),
+      obstacles: [from.bounds],
+      color,
+      dashed: false,
+      onWaypoints: (wps) => cb.onCommitWaypoints(part.id, pinId, wps),
+      savedWaypoints: part.wireWaypoints?.[pinId],
+      trackOffset: nextTrack(),
+      tipTitle: `${part.refDes}:${from.pinName} → ${boardPin.label || boardPinId}`,
+      handle: {
+        at: boardPt,
+        pull: (press) => circuitWireDragHandlers(
+          press, doc, { partId: part.id, pinId, startPt: start, exitDir, color }, cb, pointerKind(press.pointerType) === 'mouse'
+        )
+      }
+    });
+  };
 
-    if (pins.some(boardPinOf)) {
-      for (const ref of pins) {
-        const bpId = boardPinOf(ref);
-        if (!bpId) continue;
-        const boardPin = board.pins[bpId];
-        const boardPt = boardToMaster(state, boardPin.x, boardPin.y);
-        const approach = getBoardPinApproach(board, bpId);
-        const bLbl = boardPin.label || bpId;
-        const wireId = `bwire::${ref.part.id}::${ref.pinId}`;
-        const start = { x: ref.x, y: ref.y };
-        renderSingleWire({
-          wire: { kind: 'board', wireId, netId, netLabel, partId: ref.part.id, pinId: ref.pinId },
-          start,
-          startDir: ref.exitDir,
-          end: boardPt,
-          endDir: approach,
-          obstacles: [ref.bounds],
-          color: col,
-          dashed: false,
-          onWaypoints: (wps) => cb.onCommitWaypoints(ref.part.id, ref.pinId, wps),
-          savedWaypoints: ref.part.wireWaypoints?.[ref.pinId],
-          trackOffset: (trackIdx++ % 4) * 6,
-          tipTitle: `${ref.part.refDes}:${ref.pinName} → ${bLbl}`,
-          handle: {
-            at: boardPt,
-            pull: (press) => circuitWireDragHandlers(
-              press,
-              doc,
-              { partId: ref.part.id, pinId: ref.pinId, startPt: start, exitDir: ref.exitDir, color: col },
-              cb,
-              pointerKind(press.pointerType) === 'mouse'
-            )
-          }
-        });
-      }
-    } else if (pins.length >= 2) {
-      for (let i = 1; i < pins.length; i++) {
-        const a = pins[i - 1];
-        const b = pins[i];
-        const wireKey = `node:${netId}:${i}`;
-        const wireId = `nwire::${netId}::${a.part.id}:${a.pinId}::${b.part.id}:${b.pinId}`;
-        renderSingleWire({
-          wire: {
-            kind: 'internal',
-            wireId,
-            netId,
-            netLabel,
-            partAId: a.part.id,
-            pinAId: a.pinId,
-            partBId: b.part.id,
-            pinBId: b.pinId
-          },
-          start: { x: a.x, y: a.y },
-          startDir: a.exitDir,
-          end: { x: b.x, y: b.y },
-          endDir: b.exitDir,
-          obstacles: a.part.id === b.part.id ? [a.bounds] : [a.bounds, b.bounds],
-          color: col,
-          dashed: true,
-          onWaypoints: (wps) => cb.onCommitWaypoints(b.part.id, wireKey, wps),
-          savedWaypoints: b.part.wireWaypoints?.[wireKey],
-          trackOffset: (trackIdx++ % 4) * 6,
-          tipTitle: `${a.part.refDes}:${a.pinName} ↔ ${b.part.refDes}:${b.pinName}`,
-          nodePillLabel: i === 1 ? netLabel : undefined
-        });
-      }
-    }
-  }
+  /** `n` counts the wires of the net. The first one carries the name of the net. */
+  const drawPartWire = (netId: string, color: string, a: CircuitPinWorldRef, b: CircuitPinWorldRef, n: number): void => {
+    const netLabel = labelOf(netId);
+    const wireKey = `node:${netId}:${n}`;
+    renderSingleWire({
+      wire: {
+        kind: 'internal',
+        wireId: `nwire::${netId}::${a.part.id}:${a.pinId}::${b.part.id}:${b.pinId}`,
+        netId,
+        netLabel,
+        partAId: a.part.id,
+        pinAId: a.pinId,
+        partBId: b.part.id,
+        pinBId: b.pinId
+      },
+      start: { x: a.x, y: a.y },
+      startDir: a.exitDir,
+      end: { x: b.x, y: b.y },
+      endDir: b.exitDir,
+      obstacles: a.part.id === b.part.id ? [a.bounds] : [a.bounds, b.bounds],
+      color,
+      dashed: true,
+      onWaypoints: (wps) => cb.onCommitWaypoints(b.part.id, wireKey, wps),
+      savedWaypoints: b.part.wireWaypoints?.[wireKey],
+      trackOffset: nextTrack(),
+      tipTitle: `${a.part.refDes}:${a.pinName} ↔ ${b.part.refDes}:${b.pinName}`,
+      nodePillLabel: n === 1 ? netLabel : undefined
+    });
+  };
+
+  [...listCircuitWires(doc)].forEach(([netId, wires], netIndex) => {
+    const color = netWireColor(netId, netIndex);
+    wires.forEach((wire, i) => {
+      const from = pins.get(pinKey(wire.from));
+      const to = wire.kind === 'internal' ? pins.get(pinKey(wire.to)) : undefined;
+      if (from && wire.kind === 'board') drawBoardWire(netId, color, from, wire.boardPinId);
+      else if (from && to) drawPartWire(netId, color, from, to, i + 1);
+    });
+  });
 
   // Modules with a supply of their own: from the module pin to the source, or to whatever lies nearest on that net
   for (const pin of listModulePins()) {
     const { netId, instanceId, pinId, exitDir } = pin;
-    const ref = netId ? nearestRef(netPins.get(netId) ?? [], pin) : null;
+    const ref = nearestRef([...pins.values()].filter((p) => p.part.pinNets[p.pinId] === netId), pin);
     if (!netId || !ref) continue;
     const start = { x: pin.x, y: pin.y };
     const color = isSharedNetId(netId) ? SHARED_NET_COLORS[netId] : MODULE_SUPPLY_COLOR;
     renderSingleWire({
       wire: {
-        kind: 'module', wireId: `mwire::${instanceId}::${pinId}`, netId, netLabel: netLabels.get(netId) || netId.replace(/^NET_/, ''),
-        instanceId, modulePinId: pinId
+        kind: 'module', wireId: `mwire::${instanceId}::${pinId}`, netId, netLabel: labelOf(netId), instanceId, modulePinId: pinId
       },
       start,
       startDir: exitDir,
@@ -415,7 +408,7 @@ export function renderCircuitWiresLayer(
       dashed: false,
       onWaypoints: (wps) => cb.onCommitModuleWaypoints(instanceId, pinId, wps),
       savedWaypoints: pin.waypoints,
-      trackOffset: (trackIdx++ % 4) * 6,
+      trackOffset: nextTrack(),
       tipTitle: `${pin.label} ↔ ${ref.part.refDes}:${ref.pinName}`,
       handle: {
         at: start,

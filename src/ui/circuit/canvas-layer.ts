@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive SVG Canvas Layer (#circuitLayer & #circuitWiresLayer) with Module-Grade Pin Hover, Tooltips, Drag-to-Wire & Net Highlight
 import { GRID_SNAP, SVG_NS } from '../../core/constants';
-import { getDiscretePartDef } from '../../core/circuit';
+import { getDiscretePartDef, pinKey } from '../../core/circuit';
 import { partBounds, placeOfPart } from '../../core/circuit-part-places';
 import type { Point2D } from '../../core/routing';
 import { html } from '../../core/html';
@@ -71,8 +71,8 @@ export function renderCircuitWorkbenchLayer(
 
   const wireCallbacks: CircuitWireRenderCallbacks = { ...cb, getPartPos };
 
-  const buildNetPinPoints = (draggingPartId?: string): Map<string, CircuitPinWorldRef[]> => {
-    const map = new Map<string, CircuitPinWorldRef[]>();
+  const locatePins = (draggingPartId?: string): Map<string, CircuitPinWorldRef> => {
+    const map = new Map<string, CircuitPinWorldRef>();
     const draggedPart = draggingPartId ? doc.parts.find((p) => p.id === draggingPartId) : null;
     const touchedNets = draggedPart ? new Set(Object.values(draggedPart.pinNets).filter(Boolean)) : null;
     doc.parts.forEach((p, idx) => {
@@ -85,15 +85,8 @@ export function renderCircuitWorkbenchLayer(
         : p;
       const worldPins = getWorldCircuitPartPins(def, pos, p.rotation || 0, p.params);
       const bounds = partBounds(pos, p.rotation);
-      for (const wp of worldPins) {
-        const nid = p.pinNets[wp.pinId];
-        if (!nid) continue;
-        let list = map.get(nid);
-        if (!list) {
-          list = [];
-          map.set(nid, list);
-        }
-        list.push({ part: effectivePart, pinId: wp.pinId, pinName: wp.pinName, x: wp.x, y: wp.y, exitDir: wp.exitDir, bounds });
+      for (const { pinId, pinName, x, y, exitDir } of worldPins) {
+        map.set(pinKey({ partId: p.id, pinId }), { part: effectivePart, pinId, pinName, x, y, exitDir, bounds });
       }
     });
     return map;
@@ -142,13 +135,13 @@ export function renderCircuitWorkbenchLayer(
           next = { x: rx, y: ry };
           showAt(next);
           // Live-rerender all connected wires smoothly while dragging (matching external module UX!)
-          renderCircuitWiresLayer(wireLayer, doc, buildNetPinPoints(part.id), wireCallbacks);
+          renderCircuitWiresLayer(wireLayer, doc, locatePins(part.id), wireCallbacks);
         },
         drop: () => cb.onMovePart(part.id, next.x, next.y),
         cancel() {
           if (next === pos) return;
           showAt(pos);
-          renderCircuitWiresLayer(wireLayer, doc, buildNetPinPoints(), wireCallbacks);
+          renderCircuitWiresLayer(wireLayer, doc, locatePins(), wireCallbacks);
         }
       };
     };
@@ -255,7 +248,7 @@ export function renderCircuitWorkbenchLayer(
     }
   }
 
-  const drawWires = (): void => renderCircuitWiresLayer(wireLayer, doc, buildNetPinPoints(), wireCallbacks);
+  const drawWires = (): void => renderCircuitWiresLayer(wireLayer, doc, locatePins(), wireCallbacks);
   drawWires();
   return drawWires;
 }
