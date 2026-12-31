@@ -78,8 +78,7 @@ export function setMobileView(view: string): void {
   if (view === 'board') {
     if (uiSessionStore.get().needsMobileFit) {
       uiSessionStore.patch({ needsMobileFit: false });
-      if (state.active.length) appBus.emit('viewport:resetFit');
-      else appBus.emit('viewport:zoomToBoard');
+      appBus.emit('viewport:resetFit');
     } else {
       appBus.emit('viewport:applyViewBox');
     }

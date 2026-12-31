@@ -52,6 +52,7 @@ export type { BreadboardHoleTarget, SmartWireJob } from './routing/corridors';
 export {
   routeCircuitWire,
   buildCircuitCurvedPathD,
+  CIRCUIT_CURVE_SWING,
   segmentHitsBox,
   stepOutFrom,
   type CircuitRouteOptions

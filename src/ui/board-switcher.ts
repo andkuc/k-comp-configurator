@@ -8,10 +8,8 @@ import { hasHardware, switchProjectBoard } from '../store/project';
 import { renderWorkspaceSwitcher } from '../workspaces';
 import { mountBoardArt } from './design-art';
 import { renderCategoryTabs } from './inspector';
-import { isMobileShell } from './layout/viewport';
 import { populatePresets } from './project-actions';
 import { syncBoardHeaderUI } from './topbar-chrome';
-import { zoomToBoard } from './workbench';
 
 /** Asks first when modules, circuit or Shield would be gone; undo brings them back all the same. */
 export async function chooseBoard(boardId: string): Promise<void> {
@@ -19,11 +17,8 @@ export async function chooseBoard(boardId: string): Promise<void> {
   if (!target) return;
   const isOther = target.id !== projectStore.getDerived().board.id;
   const mayGo = !isOther || !hasHardware() || window.confirm(t('board.switchConfirm', { board: target.name }));
-  if (mayGo && await switchProjectBoard(target.id)) {
-    if (isOther && isMobileShell()) zoomToBoard();
-  } else {
-    syncBoardHeaderUI(); // the list goes back to the board of the project
-  }
+  const isThere = mayGo && await switchProjectBoard(target.id);
+  if (!isThere) syncBoardHeaderUI(); // the list goes back to the board of the project
 }
 
 /** Everything around the canvas that depends on the board. The drawing of the project follows right after (`board:changed`). */

@@ -108,5 +108,16 @@ export default {
       await app.undo();
       expectSame(await app.design(), before);
     });
+
+    await step('Fit shows a part again that was dragged far out of the picture', async () => {
+      const inView = () => app.part().then(() => true, () => false);
+      for (let i = 0; i < 4; i++) await user.click('#btnZoomOut');
+      const at = await app.part();
+      await user.drag(at, moved(at, 0, 250));
+      await user.click('#btnZoomBoard');
+      assert.equal(await inView(), false, 'the part is so close to the board that this shows nothing');
+      await app.fit();
+      assert.equal(await inView(), true, 'the part is out of view');
+    });
   }
 };

@@ -8,7 +8,7 @@ import { bindMobileViewPolicy } from './ui/layout/mobile-view';
 import { appBus, projectStore, settingsStore } from './store';
 import type { DerivedWorkspace } from './types';
 import {
-  syncCarrierVisuals, applyViewBox, resetViewFit, zoomToBoard, updateResetPositionsVisibility, updateBoardSvgState,
+  syncCarrierVisuals, applyViewBox, fitAnew, updateResetPositionsVisibility, updateBoardSvgState,
   renderDockedComponentsAndWires, setHoveredNet, setHwHover, flashTarget, panToComponent
 } from './ui/workbench';
 import {
@@ -109,8 +109,7 @@ export function wireApp(): void {
   appBus.on('hover:net', ({ netId }) => setHoveredNet(netId));
   appBus.on('hover:hw', ({ hwId }) => setHwHover(hwId));
   appBus.on('viewport:applyViewBox', () => applyViewBox());
-  appBus.on('viewport:resetFit', () => resetViewFit());
-  appBus.on('viewport:zoomToBoard', () => zoomToBoard());
+  appBus.on('viewport:resetFit', () => fitAnew());
   appBus.on('viewport:panToComponent', ({ instanceId }) => panToComponent(instanceId));
   appBus.on('target:flash', (opts) => flashTarget(opts));
   appBus.on('preset:load', ({ presetId }) => { void loadPreset(presetId); });

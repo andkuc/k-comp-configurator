@@ -62,8 +62,8 @@ export interface AppEventMap {
   'preset:loaded': { presetId: string };
   'history:updateButtons': void;
   'viewport:applyViewBox': void;
+  /** The view of a fresh start: the whole design, or on a phone the board alone while there is nothing else. */
   'viewport:resetFit': void;
-  'viewport:zoomToBoard': void;
   /** The canvas got another shape (#97): fits again, unless the view was moved by hand. */
   'viewport:refit': void;
   'viewport:panToComponent': { instanceId: string };

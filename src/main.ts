@@ -12,11 +12,10 @@ import {
 import { bindCompactTopbar } from './ui/layout/compact-topbar';
 import { bindKeyboardLayout } from './ui/layout/keyboard';
 import { openDefaultPane } from './ui/layout/mobile-view';
-import { isMobileShell } from './ui/layout/viewport';
 import { settingsStore } from './store';
 import { startProject } from './store/project';
 import {
-  applyViewBox, zoomToBoard, bindViewportAndDragEvents, exportMasterSvg, setHoveredNet, setHwHover, flashTarget
+  applyViewBox, fitAnew, bindViewportAndDragEvents, exportMasterSvg, setHoveredNet, setHwHover, flashTarget
 } from './ui/workbench';
 import { bindPanelResizers, renderCategoryTabs } from './ui/inspector';
 import { bindCodeBlocksEvents } from './ui/code-blocks-panel';
@@ -124,10 +123,7 @@ async function init(): Promise<void> {
     initAutoSave();
     const shareLink = await openShareLink();
     const draft = shareLink.loaded ? NOT_OPENED : await openDraft();
-    if (!shareLink.loaded && !draft.loaded) {
-      if (isMobileShell()) zoomToBoard();
-      else applyViewBox();
-    }
+    if (!shareLink.loaded && !draft.loaded) fitAnew();
     announceStartupProject(shareLink, draft);
     followProject();
     updateHistoryButtons();

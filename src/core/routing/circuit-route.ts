@@ -135,13 +135,17 @@ export function routeCircuitWire(
   return simplifyOrthoPoints(chosen);
 }
 
+const CURVE_PULL = { least: 30, most: 160 };
+/** How far a curve leaves the box around its two ends at most: both ends pull the same way with all their strength. */
+export const CIRCUIT_CURVE_SWING = 0.75 * CURVE_PULL.most;
+
 /**
  * Cubic Bézier for curved wire mode whose tangents follow the pin exit and the target lead-out,
  * so a pin on a rotated part leaves in its real direction instead of sideways through the body.
  */
 export function buildCircuitCurvedPathD(start: Point2D, startDir: RoutingEdge, end: Point2D, endDir: RoutingEdge): string {
   const dist = Math.hypot(end.x - start.x, end.y - start.y);
-  const k = Math.max(30, Math.min(160, dist * 0.45));
+  const k = Math.max(CURVE_PULL.least, Math.min(CURVE_PULL.most, dist * 0.45));
   const c1 = stepOutFrom(start, startDir, k);
   const c2 = stepOutFrom(end, endDir, k);
   const f = (n: number): string => String(Math.round(n * 10) / 10);

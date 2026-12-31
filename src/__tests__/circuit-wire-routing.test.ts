@@ -8,6 +8,7 @@ import { partBounds } from '../core/circuit-part-places';
 import {
   boardToMaster,
   buildCircuitCurvedPathD,
+  CIRCUIT_CURVE_SWING,
   routeCircuitWire,
   segmentHitsBox,
   type BoundingBox,
@@ -22,6 +23,7 @@ import {
   getCircuitPartLocalPins,
   getWorldCircuitPartPins
 } from '../ui/circuit/part-svg';
+import { createDice } from './design-record/dice';
 import { state, useBoard } from './helpers/project-state';
 
 const ROTATIONS = [0, 90, 180, 270] as const;
@@ -170,6 +172,22 @@ describe('body-aware circuit wire routing (#74)', () => {
     expect(c1y).toBeLessThan(sy);
     expect(c2y).toBe(ey);
     expect(c2x).toBeGreaterThan(ex);
+  });
+
+  it('a curve never swings out of the box around its ends by more than CIRCUIT_CURVE_SWING, and that far it can', () => {
+    const dice = createDice(208);
+    const place = (): Point2D => ({ x: dice.below(900), y: dice.below(900) });
+    const edges: RoutingEdge[] = ['left', 'right', 'top', 'bottom'];
+    const swing = (a: Point2D, from: RoutingEdge, b: Point2D, to: RoutingEdge): number => {
+      const [x0, y0, x1, y1, x2, y2, x3, y3] = buildCircuitCurvedPathD(a, from, b, to).match(/-?[\d.]+/g)!.map(Number);
+      const at = (p0: number, p1: number, p2: number, p3: number, t: number): number =>
+        (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3;
+      const over = (p0: number, p1: number, p2: number, p3: number): number =>
+        Math.max(...Array.from({ length: 51 }, (_, i) => at(p0, p1, p2, p3, i / 50)).flatMap((v) => [Math.min(p0, p3) - v, v - Math.max(p0, p3)]));
+      return Math.max(over(x0, x1, x2, x3), over(y0, y1, y2, y3));
+    };
+    for (let n = 0; n < 2000; n++) expect(swing(place(), dice.pick(edges)!, place(), dice.pick(edges)!)).toBeLessThanOrEqual(CIRCUIT_CURVE_SWING + 0.1);
+    expect(swing({ x: 0, y: 0 }, 'top', { x: 600, y: 0 }, 'top')).toBeCloseTo(CIRCUIT_CURVE_SWING, 6);
   });
 });
 

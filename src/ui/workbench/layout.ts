@@ -7,7 +7,8 @@ import { $, showToast, syncWorkbenchToggles } from '../dom-utils';
 import { isMobileShell, usesTouchSizes } from '../layout/viewport';
 import { readHitScale, syncHitSizes } from './hit-size';
 import { getCompDef } from '../../core/hardware';
-import { getRotatedBoxBounds, boardToMaster, type BoundingBox } from '../../core/routing';
+import { listPartBounds } from '../../core/circuit-part-places';
+import { CIRCUIT_CURVE_SWING, getRotatedBoxBounds, boardToMaster, type BoundingBox } from '../../core/routing';
 import { boardOf, getBoardGeometry } from '../../boards';
 import { t } from '../../i18n/index';
 import { changeProject } from '../../store/project';
@@ -204,25 +205,53 @@ export function getPlacedCardBounds(): BoundingBox[] {
   return getCanvasDrawing().cards.filter((e) => !e.isBoardMounted).map((e) => getRotatedBoxBounds(e.box));
 }
 
-export function computeLayoutBounds() {
-  let minX = BASE_VB.x;
-  let minY = BASE_VB.y;
-  let maxX = BASE_VB.x + BASE_VB.w;
-  let maxY = BASE_VB.y + BASE_VB.h;
+/** There is only the board: no module, no part of a circuit. */
+const isCanvasEmpty = (): boolean => !state.active.length && !state.circuit?.parts.length;
 
-  const boxes = computePlacedBoxes();
-  for (const b of boxes) {
-    const rb = getRotatedBoxBounds(b);
-    minX = Math.min(minX, rb.minX - 34);
-    minY = Math.min(minY, rb.minY - 34);
-    maxX = Math.max(maxX, rb.maxX + 34);
-    maxY = Math.max(maxY, rb.maxY + 38);
+type Room = Readonly<Record<'left' | 'top' | 'right' | 'bottom', number>>;
+const allAround = (room: number): Room => ({ left: room, top: room, right: room, bottom: room });
+
+/** For the buttons of a card and the first bend of its wires. */
+const CARD_ROOM: Room = { left: 34, top: 34, right: 34, bottom: 38 };
+/** For the label of a part, and for a wire that leads up to 36 straight out of a pin with the name of its net in the middle. */
+const PART_ROOM = allAround(48);
+/** For the wires that leave the board. */
+const BOARD_ROOM: Room = { left: 0, top: 60, right: 0, bottom: 75 };
+/** For the name of the net on a wire that somebody laid by hand. */
+const CORNER_ROOM = allAround(20);
+
+const withRoom = (b: BoundingBox, room: Room): BoundingBox =>
+  ({ minX: b.minX - room.left, minY: b.minY - room.top, maxX: b.maxX + room.right, maxY: b.maxY + room.bottom });
+
+/** Everything the design puts on the canvas, with the room it needs. */
+function listTakenRoom(): BoundingBox[] {
+  if (isCanvasEmpty()) return [];
+  const { active, wireMode } = state;
+  const parts = state.circuit?.parts ?? [];
+  const cards = computePlacedBoxes().map((box) => ({ inst: box.inst, bounds: getRotatedBoxBounds(box) }));
+  const partBoxes = listPartBounds(parts);
+  const boxes = [
+    withRoom(getBoardBounds(), BOARD_ROOM),
+    ...cards.map(({ bounds }) => withRoom(bounds, CARD_ROOM)),
+    ...partBoxes.map((bounds) => withRoom(bounds, PART_ROOM))
+  ];
+  if (wireMode === 'curved') {
+    // Only the wires of the circuit swing out so far: at parts, and at modules that take their supply from one
+    const supplied = cards.filter(({ inst }) => inst.supplyNets).map(({ bounds }) => bounds);
+    return [...boxes, ...[...partBoxes, ...supplied].map((bounds) => withRoom(bounds, allAround(CIRCUIT_CURVE_SWING)))];
   }
-  if (boxes.length) {
-    const board = getBoardBounds();
-    minY = Math.min(minY, board.minY - 60);
-    maxY = Math.max(maxY, board.maxY + 75);
-  }
+  // Curved wires do not follow the corners that somebody gave them
+  const corners = [...active, ...parts].flatMap(({ wireWaypoints }) => Object.values(wireWaypoints ?? {}).flat());
+  return [...boxes, ...corners.map(({ x, y }) => withRoom({ minX: x, minY: y, maxX: x, maxY: y }, CORNER_ROOM))];
+}
+
+/** The part of the canvas that shows the whole design, in the shape of the canvas and never less than the empty one. */
+export function computeLayoutBounds(): ViewBoxRect {
+  const taken = [{ minX: BASE_VB.x, minY: BASE_VB.y, maxX: BASE_VB.x + BASE_VB.w, maxY: BASE_VB.y + BASE_VB.h }, ...listTakenRoom()];
+  let minX = Math.min(...taken.map((b) => b.minX));
+  let minY = Math.min(...taken.map((b) => b.minY));
+  const maxX = Math.max(...taken.map((b) => b.maxX));
+  const maxY = Math.max(...taken.map((b) => b.maxY));
 
   const rawW = maxX - minX;
   const rawH = maxY - minY;
@@ -256,17 +285,20 @@ export function zoomToBoard() {
   fitTo(true, { x: Math.round(g.left - 32), y: Math.round(g.top - 18), w: Math.round(g.width + 64), h: Math.round(g.height + 36) });
 }
 
+/** The view of a fresh start: an empty board fills a phone, everything else shows with its surroundings. */
+export function fitAnew(): void {
+  if (isCanvasEmpty() && isMobileShell()) zoomToBoard();
+  else resetViewFit();
+}
+
 /**
- * After a rotation or a new size class (#97, MF-18): an untouched view is fitted like a fresh start in the new layout, so
- * an empty board fills a phone and shows its surroundings on the desktop. A view moved by hand keeps its middle, because
- * the SVG centres its view box; so does "Board" with modules around it.
+ * After a rotation or a new size class (#97, MF-18): an untouched view is fitted like a fresh start in the new layout. A
+ * view moved by hand keeps its middle, because the SVG centres its view box; so does "Board" with something around it.
  */
 export function refitView(): void {
   const now = getViewBox();
   if ((['x', 'y', 'w', 'h'] as const).some((side) => now[side] !== lastFit.vb[side])) return;
-  const empty = !state.active.length && !state.circuit?.parts.length;
-  if (empty && isMobileShell()) zoomToBoard();
-  else if (empty || !lastFit.board) resetViewFit();
+  if (isCanvasEmpty() || !lastFit.board) fitAnew();
 }
 
 export function panToComponent(instanceId: string): void {
