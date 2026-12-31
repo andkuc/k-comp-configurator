@@ -9,7 +9,7 @@ import type {
 } from '../../types';
 import { computeCodeBlocksSramFromList } from '../code-blocks-sram';
 import { normalizeCodeProfile } from '../code-profiles';
-import { boardCurrentOf, computeSupplyStatuses, listLoadsOnRails, loadMaOf } from '../power';
+import { boardCurrentOf, computeSupplyStatuses, listBoardLoads, loadMaOf } from '../power';
 import { formatRam } from '../ram-format';
 import { getCompDef, getDisplayLabel, getModeLabel } from './catalog-queries';
 
@@ -57,7 +57,7 @@ export function computeSramBreakdown(design: Design): SramBreakdown {
   return { used: sum, total: sramBytes, lines, tip };
 }
 
-/** Everything that draws its current from 5 V or 3.3 V of the board. `supplyLoads` hang on a source of their own. */
+/** Everything that draws its current from 5 V, 3.3 V or a signal pin of the board. `supplyLoads` hang on a source of their own. */
 export function computeUsbCurrent(design: Design, supplyLoads: ReadonlyArray<SupplyLoad>): UsbCurrentEstimate {
   const board = boardOf(design);
   const { sum, lines } = addUp<CurrentLine>([
@@ -69,7 +69,7 @@ export function computeUsbCurrent(design: Design, supplyLoads: ReadonlyArray<Sup
       const def = getCompDef(inst.compId);
       return def ? [{ label: getDisplayLabel(def), amount: boardCurrentOf(def, inst), target: { instanceId: inst.instanceId } }] : [];
     }),
-    ...listLoadsOnRails(board, design.circuit, supplyLoads)
+    ...listBoardLoads(board, design.circuit, supplyLoads)
       .map((p) => ({ label: t('current.load', { ref: p.refDes }), amount: loadMaOf(p), target: { circuitPartId: p.id } }))
   ]);
   return { total: sum, lines };

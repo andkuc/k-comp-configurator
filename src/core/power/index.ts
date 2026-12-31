@@ -21,5 +21,5 @@ export { endOfMinusWire, followSupplyNets, loadAt, pickOwnSupply, PROPOSED_SOURC
 export { listOwnSupplyNets, type OwnSupplyNet } from './own-supply-nets';
 export { listPinLoads, type PinLoad } from './pin-loads';
 export { computeSupplyReport, computeSupplyStatuses, MOTOR_PACK, nominalVoltage } from './supply-report';
-export { listLoadsOnRails, traceSupplyLead } from './supply-path';
+export { listBoardLoads, traceSupplyLead } from './supply-path';
 export type { SupplySetup } from './supply-report';

@@ -43,6 +43,11 @@ describe('the pins a load hangs on', () => {
       .toEqual(['D5: J1 J3 = 50', 'D6: J2 = 15']);
   });
 
+  it('says which of them the pin feeds itself', () => {
+    const [pin] = listPinLoads(BOARD, circuitOf(terminal({ '1': 'D5', '2': 'GND' }, 20), terminal({ '1': '5V', '2': 'D5' }, 30)));
+    expect([pin.parts, pin.fed].map((parts) => parts.map((p) => p.refDes))).toEqual([['J1', 'J2'], ['J1']]);
+  });
+
   it.each([
     ['a motor behind a transistor', motor('5V', 'M', 1500)],
     ['a motor behind a relay', [relay('5V', 'M'), terminal({ '1': 'M', '2': 'GND' }, 1500)]],

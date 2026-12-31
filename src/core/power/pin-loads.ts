@@ -8,6 +8,8 @@ import { findLoadCircuit, listFeeds, listHomes, loadMaOf } from './connector-loa
 export interface PinLoad {
   readonly net: CircuitNetDef;
   readonly parts: ReadonlyArray<CircuitPartInstance>;
+  /** Those of them the pin feeds itself, when it is HIGH: their current is that of the board. */
+  readonly fed: ReadonlyArray<CircuitPartInstance>;
   readonly currentMa: number;
 }
 
@@ -27,9 +29,12 @@ export function listPinLoads(board: BoardProfile, circuit: CircuitDocument | nul
     .filter(({ part, feeds }) => findLoadCircuit(circuit, part, feeds, homes) === null);
   return circuit.nets.filter(isSignal).flatMap((net): PinLoad[] => {
     const others = pins.filter((id) => id !== net.id);
-    const parts = loads
-      .filter(({ part, feeds }) => findLoadCircuit(circuit, part, [net.id], [...homes, ...others]) ?? findLoadCircuit(circuit, part, feeds, [net.id]))
-      .map(({ part }) => part);
-    return parts.length > 0 ? [{ net, parts, currentMa: parts.reduce((sum, part) => sum + loadMaOf(part), 0) }] : [];
+    const fed = loads.map(({ part }) => part).filter((part) => findLoadCircuit(circuit, part, [net.id], [...homes, ...others]));
+    const parts = loads.filter(({ part, feeds }) => fed.includes(part) || findLoadCircuit(circuit, part, feeds, [net.id])).map(({ part }) => part);
+    return parts.length > 0 ? [{ net, parts, fed, currentMa: parts.reduce((sum, part) => sum + loadMaOf(part), 0) }] : [];
   });
 }
+
+/** The signal pins the current of this load can lead through. */
+export const pinsOfLoad = (pinLoads: ReadonlyArray<PinLoad>, connector: CircuitPartInstance): string[] =>
+  pinLoads.filter(({ parts }) => parts.includes(connector)).map(({ net }) => net.id);

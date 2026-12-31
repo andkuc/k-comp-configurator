@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #247 A motor or a lamp at a connector that hangs on 5 V or 3.3 V of the board draws its current from USB, or from what feeds the board
+// #247, #250 A motor or a lamp at a connector that hangs on 5 V, 3.3 V or a signal pin of the board draws its current from USB, or from what feeds the board
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { deriveWorkspace } from '../core/derive-workspace';
@@ -44,6 +44,27 @@ describe('the current of the board', () => {
     expect(usbCurrent.total).toBe(BASE_MA + 300);
     expect(supplies[0].report).toMatchObject({ loadMa: BASE_MA + 300, connectorLoads: [] });
     expect(currentBudget).toMatchObject({ total: BASE_MA + 300, ref: 'BT1' });
+    const atPin = derive(battery('BAT'), ['diode', { A: 'BAT', K: '5V' }], terminal({ '1': '5V', '2': 'D5' }, 30));
+    expect([atPin.usbCurrent.total, atPin.supplies[0].report!.loadMa, atPin.supplies[0].report!.connectorLoads]).toEqual([BASE_MA + 30, BASE_MA + 30, []]);
+  });
+
+  it.each([
+    ['a pin that is HIGH', [terminal({ '1': 'D5', '2': 'GND' }, 30)], 30],
+    ['a pin that is LOW, from 5 V', [terminal({ '1': '5V', '2': 'D5' }, 30)], 30],
+    ['two pins, once', [terminal({ '1': 'D5', '2': 'D6' }, 30)], 30],
+    ['a pin and 5 V, whichever way the relay turns it', [relay('M', '5V', 'GND'), terminal({ '1': 'D5', '2': 'M' }, 30)], 30],
+    ['a pin with two of them', [terminal({ '1': 'D5', '2': 'GND' }, 30), terminal({ '1': '5V', '2': 'D5' }, 20)], 50]
+  ] satisfies ReadonlyArray<[string, Placed[], number]>)('counts a load at %s', (_, placed, ma) => {
+    expect(added(...placed)).toBe(ma);
+  });
+
+  it.each([
+    ['a battery', [battery('BAT'), terminal({ '1': 'BAT', '2': 'D5' }, 30)]],
+    ['a power supply at a connector', [terminal({ '1': 'IN', '2': 'GND' }), terminal({ '1': 'IN', '2': 'D5' }, 30)]],
+    ['VIN', [terminal({ '1': 'VIN', '2': 'D5' }, 30)]],
+    ['a power supply outside, and only its data line is at the pin', [terminal({ '1': 'IN', '2': 'GND' }), terminal({ '1': 'IN', '2': 'D5', '3': 'GND' }, 1500)]]
+  ] satisfies ReadonlyArray<[string, Placed[]]>)('counts nothing at a pin when the current comes from %s', (_, placed) => {
+    expect(added(...placed)).toBe(0);
   });
 
   it('a circuit that was drawn for another board counts nothing', () => {

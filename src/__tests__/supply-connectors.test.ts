@@ -50,6 +50,24 @@ describe('a battery that feeds only a motor at a connector', () => {
     expect(statusesOf(adapter('VMOT'), ...motor('VMOT', 'M', 300))[0].report).toMatchObject({ runtime: null, findings: [], cleanShare: 1 });
   });
 
+  it('counts a lamp that a signal pin switches to GND: the pin is its switch', () => {
+    const [status] = statusesOf(battery('BAT'), terminal({ '1': 'BAT', '2': 'D5' }, 30));
+    expect([status.state, status.leadRefs, loadsOf(status), idsOf(status.report)]).toEqual(['connected', [], ['J1 30'], []]);
+    const [withMotor] = statusesOf(battery('BAT'), switchBetween('BAT', 'VMOT'), terminal({ '1': 'VMOT', '2': 'D5' }, 30), ...motor('VMOT', 'M', 300));
+    expect([withMotor.report!.loadMa, loadsOf(withMotor)]).toEqual([330, ['J1 30', 'J2 300']]);
+    // The jack of the board passes the current on to VIN
+    expect(loadsOf(statusesOf(['dc-adapter', { '+': 'DC_IN', '-': 'GND' }, { volts: 9, maxMa: 1000 }], terminal({ '1': 'VIN', '2': 'D5' }, 30))[0])).toEqual(['J1 30']);
+  });
+
+  it('the way home over a pin needs the GND of the board', () => {
+    const [status] = statusesOf(battery('BAT', 'BACK'), terminal({ '1': 'BAT', '2': 'D5' }, 30));
+    expect([status.state, idsOf(status.report)]).toEqual(['no-gnd', ['SUP-07']]);
+    expect(textsOf(status)[0]).toMatch(/^J1 and the board have no common GND: .* Connect minus of BT1 to GND\.$/);
+    // An LED strip with a data line at the same pin has its own way home
+    const strip = terminal({ '1': 'BAT', '2': 'D5', '3': 'BACK' }, 1500);
+    expect(statusesOf(battery('BAT', 'BACK'), strip, terminal({ '1': '5V', '2': 'D5' }, 30))[0].state).toBe('connected');
+  });
+
   it('two motors add up, and two batteries feed only their own', () => {
     expect(loadsOf(statusesOf(battery('VMOT'), ...motor('VMOT', 'M1', 300), ...motor('VMOT', 'M2', 400))[0])).toEqual(['J1 300', 'J2 400']);
     const two = statusesOf(battery('A'), battery('B'), ...motor('A', 'M1', 300), ...motor('B', 'M2', 400));
