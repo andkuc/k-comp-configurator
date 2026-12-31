@@ -24,6 +24,7 @@ import { adcLimitV, findMonitorDivider } from './battery-monitor';
 import { capacityAt, cellPackLabel, getCellModel, usedShareAt } from './cells';
 import { canSwitchOff } from './connector-loads';
 import { partsOf, splitCurrent, type Branch, type CurrentSplit } from './current-split';
+import { peakMaOf, totalMaOf } from './load-peak';
 import { readSupplySource } from './source';
 import { traceSupplyLead, type ConnectorLead, type LoadLead } from './supply-path';
 
@@ -45,9 +46,11 @@ export interface SupplySetup {
   readonly lead: ReadonlyArray<SupplyStage>;
   /** Without it the source feeds only `loads`: a second supply. */
   readonly input?: BoardPowerInput;
+  /** The positions of the switches in which the source feeds the board. Without them it always does. */
+  readonly boardRuns?: Branch['runs'];
   /** Servos and motors that hang on the source. */
-  readonly loads?: ReadonlyArray<Pick<LoadLead, 'load' | 'stages' | 'hasWayBack'>>;
-  readonly connectors?: ReadonlyArray<Pick<ConnectorLead, 'load' | 'stages'>>;
+  readonly loads?: ReadonlyArray<Pick<LoadLead, 'load' | 'stages' | 'hasWayBack' | 'runs'>>;
+  readonly connectors?: ReadonlyArray<Pick<ConnectorLead, 'load' | 'stages' | 'runs'>>;
   /** False when the minus wire is missing. */
   readonly hasCommonGnd?: boolean;
   /** Estimated current of board and modules. */
@@ -255,8 +258,8 @@ function judgeLoad(load: SupplyLoad, lead: ReadonlyArray<SupplyStage>, source: S
 function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
   const { source, input, lead, loads = [], connectors = [] } = setup;
   const stages: ReadonlyArray<SupplyStage> = [...lead, ...(input?.stages ?? [])];
-  const motors: ReadonlyArray<Branch> = [...loads, ...connectors].map((l) => ({ stages: l.stages, ma: l.load.currentMa }));
-  const branches: ReadonlyArray<Branch> = [...(input ? [{ stages, ma: setup.boardMa }] : []), ...motors];
+  const motors: ReadonlyArray<Branch> = [...loads, ...connectors].map(({ stages: own, load, runs }) => ({ stages: own, ma: load.currentMa, runs }));
+  const branches: ReadonlyArray<Branch> = [...(input ? [{ stages, ma: setup.boardMa, runs: setup.boardRuns }] : []), ...motors];
   const allParts = partsOf(branches);
   const { nominal, fresh } = sourceVoltages(source);
   const split = splitCurrent(branches, setup.measuredMa);
@@ -291,6 +294,8 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
     ownMa,
     ...findLoadLimit(source, allParts, split),
     loadMeasured: setup.measuredMa > 0,
+    takesTurns: peakMaOf(branches) < totalMaOf(branches),
+    stallMa: peakMaOf(loads.map(({ load, runs }) => ({ ma: load.stallMa, runs }))),
     cleanShare,
     runtime,
     heat: hottestRegulator(branches, fresh, split),
@@ -349,6 +354,7 @@ export function computeSupplyStatuses(
       source,
       lead: lead.stages,
       input: lead.input,
+      boardRuns: lead.runs,
       loads: lead.loads,
       connectors: lead.connectors,
       hasCommonGnd: lead.hasCommonGnd,

@@ -259,6 +259,7 @@ const locale: LocaleDefinition = {
     'supply.atConnector': '{ref}: deri në {ma} mA',
     'supply.limitLoad': 'Kufiri është {needed} V: nën të fuqia bie.',
     'supply.stall': 'Në nisje, ose kur diçka bllokohet, për pak kohë deri në {amps} A.',
+    'supply.takesTurns': 'Këtu nuk punon gjithçka njëkohësisht. Numërohet vetëm ajo që së bashku kërkon më shumë rrymë.',
     'supply.motorsIdle': 'E llogaritur për motorë pa ngarkesë. Me ngarkesë marrin më shumë dhe bateria zbrazet më shpejt.',
     'supply.largestCurrent': 'E llogaritur me rrymën maksimale të ngarkesës. Me më pak, bateria zgjat më shumë.',
     'supply.shortCircuit': 'Në një lidhje të shkurtër bateria jep disa amper dhe kabllot nxehen. Hiqe para se të ndryshosh lidhjet.',

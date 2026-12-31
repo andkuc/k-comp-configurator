@@ -148,6 +148,34 @@ describe('every position in which the current flows', () => {
   });
 });
 
+describe('loads that never run at the same time (#262)', () => {
+  const lead = [battery('BAT'), fuse('BAT', 'F')];
+
+  it('before a relay with two lamps flows the current of the larger one, behind it that of each', () => {
+    expect(currents(...lead, relay('F', 'A', 'B'), terminal({ '1': 'A', '2': 'GND' }, 300), terminal({ '1': 'B', '2': 'GND' }, 200)))
+      .toEqual({ BAT: 300, F: 300, A: 300, B: 200 });
+  });
+
+  it('what hangs before the relay runs with either of them', () => {
+    expect(currents(...lead, relay('F', 'A', 'B'), terminal({ '1': 'A', '2': 'GND' }, 300), terminal({ '1': 'B', '2': 'GND' }, 200), terminal({ '1': 'F', '2': 'GND' }, 50)))
+      .toMatchObject({ BAT: 350, F: 350, A: 300, B: 200 });
+  });
+
+  it('a net that only one of two ways of a lamp passes gets its current in that position only', () => {
+    // The lamp at M runs from A or from B. Beside it, the other lamp needs the switch at A
+    const either = [battery('BAT'), slide('A', 'BAT', 'B'), diode('A', 'M'), diode('B', 'M'), terminal({ '1': 'M', '2': 'GND' }, 300), terminal({ '1': 'A', '2': 'GND' }, 200)];
+    expect(currents(...either)).toEqual({ BAT: 500, A: 500, B: 300, M: 300 });
+  });
+
+  it('two servos at a slide switch take turns, a battery each and the same way home do not', () => {
+    const servo = (net: string, stallMa: number): SupplyLoad => ({ netId: `NET_${net}`, groundNets: ['NET_GND'], currentMa: 10, stallMa } as unknown as SupplyLoad);
+    const at = (...placed: ReadonlyArray<Placed>): Record<string, number> =>
+      Object.fromEntries([...listLoadCurrents(circuitOf(...placed), [servo('A', 600), servo('B', 700)])].map(([net, ma]) => [net.slice(4), ma]));
+    expect(at(battery('BAT', 'BACK'), slide('A', 'BAT', 'B'), fuse('BACK', 'GND'))).toEqual({ BAT: 700, A: 600, B: 700, BACK: 700 });
+    expect(at(battery('A', 'BACK'), battery('B', 'BACK'), fuse('BACK', 'GND'))).toEqual({ A: 600, B: 700, BACK: 1300 });
+  });
+});
+
 describe('the value at the connector', () => {
   const paramsWith = (loadMa: number | string): CircuitPartInstance['params'] => addDiscretePart(createEmptyCircuit(BOARD.id), 'terminal', { params: { loadMa } }).part.params;
 

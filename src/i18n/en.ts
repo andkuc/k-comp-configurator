@@ -258,6 +258,7 @@ const locale: LocaleDefinition = {
     'supply.atConnector': '{ref}: up to {ma} mA',
     'supply.limitLoad': 'The limit is {needed} V: below it the power fades.',
     'supply.stall': 'At the start, or when something is stuck, up to {amps} A for a short time.',
+    'supply.takesTurns': 'Not everything here runs at the same time. Only what draws the most together counts.',
     'supply.motorsIdle': 'Calculated for motors without load. With load they draw more, and the battery is empty sooner.',
     'supply.largestCurrent': 'Calculated with the largest current of the load. With less, the battery lasts longer.',
     'supply.shortCircuit': 'In a short circuit the battery delivers several amperes, and wires get hot. Take it off before you change the wiring.',

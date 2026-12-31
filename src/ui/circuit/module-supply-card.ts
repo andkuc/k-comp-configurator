@@ -31,11 +31,11 @@ export function renderModuleLoadsHtml(r: SupplyReport): Html | null {
   if (r.consumers.length + r.connectorLoads.length === 0) return null;
   const atConnectors = r.connectorLoads.map(({ ref, currentMa }) => t('supply.atConnector', { ref, ma: currentMa }));
   const lines = [...new Set([...r.consumers.flatMap(rangeLines), ...atConnectors])].map((l) => html`<li>${l}</li>`);
-  const stallMa = r.consumers.reduce((sum, c) => sum + c.stallMa, 0);
   const notes = [
     r.input || r.consumers.length === 0 ? '' : t('supply.limitLoad', { needed: formatVolts(r.requiredV) }),
-    stallMa > 0 ? t('supply.stall', { amps: formatNumber(stallMa / 1000, 1) }) : '',
+    r.stallMa > 0 ? t('supply.stall', { amps: formatNumber(r.stallMa / 1000, 1) }) : '',
     r.consumers.some((c) => c.motors) ? t('supply.motorsIdle') : '',
+    r.takesTurns && !r.loadMeasured ? t('supply.takesTurns') : '',
     atConnectors.length > 0 && r.runtime && !r.loadMeasured ? t('supply.largestCurrent') : ''
   ].filter(Boolean);
   return html`<ul class="supply-steps" data-supply-loads>${lines}</ul>${notes.map((n) => html`<p>${n}</p>`)}`;

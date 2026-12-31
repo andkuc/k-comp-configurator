@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #258 Random circuits: the nets that carry the current of a lamp or a servo, against a calculation of every position of the switches on its own
+// #258 #262 Random circuits: the nets that carry the current of lamps and servos, and how much of it, against a calculation of every position of the switches on its own
 import { expect, it } from 'vitest';
 import { listLoadCurrents } from '../core/circuit';
 import { currentMaInto, solveNetwork, type CurrentPath } from '../core/power/network';
@@ -20,16 +20,24 @@ const CONTACTS: Readonly<Record<string, { readonly rest?: string[]; readonly on?
   pnp: { on: ['E C'], oneWay: true }
 };
 const LOAD_OHM = 1000;
+/** The load alone draws 9 mA. */
+const SHORT_MA = 1000;
 
-/** The nets that carry current in any position, and those that carry all of it in one. Each battery feeds the load alone. */
-function calculate(placed: ReadonlyArray<Placed>, load: CurrentPath): { some: Set<string>; all: Set<string> } {
-  const out = { some: new Set<string>(), all: new Set<string>() };
+interface Carrying {
+  readonly some: Set<string>;
+  readonly all: Set<string>;
+}
+
+/** For every position the nets that carry current of the load, and those that carry all of it. Each battery feeds the load alone. */
+function calculate(placed: ReadonlyArray<Placed>, load: CurrentPath): { inPosition: Carrying[]; canShort: boolean } {
   const moving = placed.filter(([id]) => CONTACTS[id]?.on);
   // On its way from one contact to the other a switch joins nothing, so it has three positions
   const positions = moving.reduce<ReadonlyArray<ReadonlyArray<'rest' | 'on' | 'between'>>>(
     (all, [id]) => all.flatMap((before) => [[...before, 'rest'], [...before, 'on'], ...(CONTACTS[id].rest ? [[...before, 'between'] as const] : [])]), [[]]);
-  for (const [, source] of placed.filter(([id]) => id === 'battery')) {
-    for (const position of positions) {
+  let canShort = false;
+  const inPosition = positions.map((position): Carrying => {
+    const out = { some: new Set<string>(), all: new Set<string>() };
+    for (const [, source] of placed.filter(([id]) => id === 'battery')) {
       const paths: CurrentPath[] = placed.flatMap(([id, pins], i) => {
         const { always = [], oneWay, ...contacts } = CONTACTS[id] ?? {};
         const at = position[moving.indexOf(placed[i])];
@@ -44,21 +52,26 @@ function calculate(placed: ReadonlyArray<Placed>, load: CurrentPath): { some: Se
       if ('undecided' in solved) throw new Error('No transistor here has a gate');
       const into = (net: string, path: CurrentPath): number => (path.from === net || path.to === net ? currentMaInto(net, path, solved) : 0);
       const loadMa = Math.abs(into(load.to, load));
-      const isShorted = into(supply.to, supply) > 3 * loadMa;
-      if (loadMa < 0.5 * (9000 / LOAD_OHM) || isShorted) continue;
+      const supplyMa = into(supply.to, supply);
+      if (supplyMa > SHORT_MA) canShort = true;
+      if (loadMa < 0.5 * (9000 / LOAD_OHM) || supplyMa > 3 * loadMa) continue;
       for (const net of new Set(wires.flatMap(({ from, to }) => [from, to]))) {
         const through = wires.reduce((sum, path) => sum + Math.max(0, into(net, path)), 0);
         if (through > 0.01 * loadMa) out.some.add(net);
         if (through > 0.97 * loadMa) out.all.add(net);
       }
     }
-  }
-  return out;
+    return out;
+  });
+  return { inPosition, canShort };
 }
 
-it('a net counts when the whole current can lead through it, and none counts that never carries any', () => {
-  const dice = createDice(258);
-  const NETS = ['A', 'B', 'GND', 'X', 'Y', 'Z', 'W'];
+const NETS = ['A', 'B', 'GND', 'X', 'Y', 'Z', 'W'];
+const BACK: ReadonlyArray<Placed> = [battery('B', 'BACK'), ['fuse', { '1': 'BACK', '2': 'GND' }]];
+type Dice = ReturnType<typeof createDice>;
+
+/** Two to four switches, fuses and transistors between any of the nets. */
+function rollParts(dice: Dice): Placed[] {
   const pins = (...names: string[]): Pins => Object.fromEntries(names.map((name) => [name, dice.pick(NETS)!]));
   const PARTS: ReadonlyArray<() => Placed[]> = [
     () => [['switch', pins('1', '2', '3')]],
@@ -71,16 +84,40 @@ it('a net counts when the whole current can lead through it, and none counts tha
     // A bridge can short the battery
     () => [['pnp', { E: dice.pick(['A', 'B', 'X'])!, C: 'H' }], ['npn', { C: 'H', E: dice.pick(['GND', 'BACK'])! }]]
   ];
+  return Array.from({ length: 2 + dice.below(3) }, () => dice.pick(PARTS)!()).flat();
+}
+
+interface Rolled {
+  readonly lamps: ReadonlyArray<Placed>;
+  readonly servos: ReadonlyArray<SupplyLoad>;
+  readonly path: CurrentPath;
+  readonly ma: number;
+}
+
+/** A lamp at a connector works both ways round. A servo has a plus wire, and that never hangs on GND. */
+function rollLoad(dice: Dice, ma: number): Rolled {
+  const isServo = dice.onceIn(3);
+  const [from, to] = [dice.pick(isServo ? NETS.filter((net) => net !== 'GND') : [...NETS, 'BACK'])!, dice.pick(NETS)!];
+  return {
+    lamps: isServo ? [] : [terminal({ '1': from, '2': to }, ma)],
+    servos: isServo ? [{ netId: `NET_${from}`, groundNets: [`NET_${to}`], currentMa: 10, stallMa: ma } as unknown as SupplyLoad] : [],
+    path: { from, to, ohm: LOAD_OHM, dropV: 0, ...(isServo ? { oneWay: true } : {}) },
+    ma
+  };
+}
+
+const union = (sets: ReadonlyArray<Set<string>>): Set<string> => new Set(sets.flatMap((set) => [...set]));
+
+it('a net counts when the whole current can lead through it, and none counts that never carries any', () => {
+  const dice = createDice(258);
   let withCurrent = 0;
   for (let i = 0; i < 1500; i++) {
-    const back: Placed[] = [battery('B', 'BACK'), ['fuse', { '1': 'BACK', '2': 'GND' }]];
-    const parts = Array.from({ length: 2 + dice.below(3) }, () => dice.pick(PARTS)!()).flat();
-    // A lamp at a connector works both ways round. A servo has a plus wire, and that never hangs on GND
-    const isServo = dice.onceIn(3);
-    const [from, to] = [dice.pick(isServo ? NETS.filter((net) => net !== 'GND') : [...NETS, 'BACK'])!, dice.pick(NETS)!];
-    const placed: Placed[] = [battery('A'), ...back, ...parts, ...(isServo ? [] : [terminal({ '1': from, '2': to }, 100)])];
-    const servos = isServo ? [{ netId: `NET_${from}`, groundNets: [`NET_${to}`], currentMa: 10, stallMa: 100 } as unknown as SupplyLoad] : [];
-    const { some, all } = calculate(placed, { from, to, ohm: LOAD_OHM, dropV: 0, ...(isServo ? { oneWay: true } : {}) });
+    const parts = rollParts(dice);
+    const { lamps, servos, path } = rollLoad(dice, 100);
+    const { from, to } = path;
+    const placed: Placed[] = [battery('A'), ...BACK, ...parts, ...lamps];
+    const { inPosition } = calculate(placed, path);
+    const [some, all] = [union(inPosition.map((at) => at.some)), union(inPosition.map((at) => at.all))];
     // The circuit is not closed in any position. Then only the part of the way that is here counts, see load-currents.test.ts
     if (some.size === 0) continue;
     withCurrent++;
@@ -89,4 +126,32 @@ it('a net counts when the whole current can lead through it, and none counts tha
     expect([...all].filter((net) => net !== 'GND' && !counted.includes(net)), `missing from ${from} to ${to} in ${JSON.stringify(placed)}`).toEqual([]);
   }
   expect(withCurrent).toBeGreaterThan(250);
+});
+
+it('several loads: a net gets the most that flows there in one of the positions', () => {
+  const dice = createDice(262);
+  let [compared, below] = [0, 0];
+  for (let i = 0; i < 2000; i++) {
+    const wires: Placed[] = [battery('A'), ...BACK, ...rollParts(dice)];
+    // In a position that shorts a battery nothing runs. Which of the loads would, is not what this is about
+    if (calculate(wires, { from: 'A', to: 'GND', ohm: LOAD_OHM, dropV: 0 }).canShort) continue;
+    const loads = Array.from({ length: 5 }, () => rollLoad(dice, dice.pick([100, 200, 300])!))
+      .map((load) => ({ ...load, ...calculate(wires, load.path) }))
+      .filter(({ inPosition }) => inPosition.some(({ some }) => some.size > 0));
+    if (loads.length < 2) continue;
+    compared++;
+    const placed = [...wires, ...loads.flatMap(({ lamps }) => lamps)];
+    const counted = listLoadCurrents(circuitOf(...placed), loads.flatMap(({ servos }) => servos));
+    const most = (net: string, kind: keyof Carrying): number =>
+      Math.max(...loads[0].inPosition.map((_, at) => loads.reduce((sum, { inPosition, ma }) => sum + (inPosition[at][kind].has(net) ? ma : 0), 0)));
+    for (const net of union(loads.flatMap(({ inPosition }) => inPosition.map(({ some }) => some)))) {
+      if (net === 'GND') continue;
+      const ma = counted.get(`NET_${net}`) ?? 0;
+      const text = `${net} in ${JSON.stringify([placed, loads.map(({ path, ma: own }) => [path.from, path.to, own])])}`;
+      expect(ma, `too little at ${text}`).toBeGreaterThanOrEqual(most(net, 'all'));
+      expect(ma, `too much at ${text}`).toBeLessThanOrEqual(most(net, 'some'));
+      if (ma < loads.reduce((sum, load) => sum + (load.inPosition.some(({ all }) => all.has(net)) ? load.ma : 0), 0)) below++;
+    }
+  }
+  expect([compared > 200, below > 20], `${compared} ${below}`).toEqual([true, true]);
 });

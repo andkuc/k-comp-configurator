@@ -3,9 +3,14 @@
 // Motors and lamps whose current leads through a signal pin of the board, because the circuit has no other way for it (100% DOM-Free)
 import type { BoardProfile, CircuitDocument, CircuitNetDef, CircuitPartInstance } from '../../types';
 import { findLoadCircuit, listLoadCircuits, loadAtConnector, loadMaOf, pinTerminal, type Terminal } from './connector-loads';
-import { pickPeak, totalMaOf, type LoadRuns } from './load-peak';
+import { pickPeak, totalMaOf, type Draw } from './load-peak';
 import { listHomes, listSupplies } from './load-supplies';
 import type { Positions } from './ways';
+
+/** A connector with a load, and the positions in which its current flows. */
+export interface LoadRuns extends Required<Draw> {
+  readonly part: CircuitPartInstance;
+}
 
 /** A signal pin of the board that has to carry loads. */
 export interface PinLoad {
@@ -35,7 +40,7 @@ function listRunsOverPins(circuit: CircuitDocument, signals: ReadonlyArray<Circu
       ...signals.flatMap((net) => listLoadCircuits(circuit, load, [pinTerminal(net, 1)], homes)),
       ...supplies.flatMap(({ plus }) => listLoadCircuits(circuit, load, [plus], lows))
     ];
-    return [{ part, runs: circuits.map(({ positions }) => positions) }];
+    return [{ part, ma: load.ma, runs: circuits.map(({ positions }) => positions) }];
   });
 }
 
@@ -45,7 +50,7 @@ export function listPinLoads(board: BoardProfile, circuit: CircuitDocument | nul
   const signals = circuit.nets.filter(isSignalNet);
   const overPins = listRunsOverPins(circuit, signals);
   return signals.flatMap((net): PinLoad[] => {
-    const loads = overPins.map(({ part, runs }) => ({ part, runs: runs.filter((run) => run.has(net.id)) })).filter(({ runs }) => runs.length > 0);
+    const loads = overPins.map((load) => ({ ...load, runs: load.runs.filter((run) => run.has(net.id)) })).filter(({ runs }) => runs.length > 0);
     const peak = pickPeak(loads);
     return loads.length > 0 ? [{ net, loads, peak: peak.map(({ part }) => part), currentMa: totalMaOf(peak) }] : [];
   });

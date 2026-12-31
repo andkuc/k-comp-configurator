@@ -259,6 +259,7 @@ const locale: LocaleDefinition = {
     'supply.atConnector': '{ref}: bis zu {ma} mA',
     'supply.limitLoad': 'Die Grenze liegt bei {needed} V: Darunter lässt die Kraft nach.',
     'supply.stall': 'Beim Anlaufen, oder wenn etwas klemmt, kurz bis zu {amps} A.',
+    'supply.takesTurns': 'Hier läuft nicht alles gleichzeitig. Es zählt nur, was zusammen am meisten Strom braucht.',
     'supply.motorsIdle': 'Gerechnet für Motoren ohne Last. Mit Last ziehen sie mehr, und die Batterie ist früher leer.',
     'supply.largestCurrent': 'Gerechnet mit dem größten Strom des Verbrauchers. Mit weniger hält die Batterie länger.',
     'supply.shortCircuit': 'Bei einem Kurzschluss liefert die Batterie mehrere Ampere, und Kabel werden heiß. Nimm sie ab, bevor du umsteckst.',

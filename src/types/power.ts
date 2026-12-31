@@ -214,7 +214,7 @@ export interface SupplyReport {
   /** Highest voltage at the board pin, and the value it must stay below. */
   readonly pinV: number;
   readonly pinLimitV: number | null;
-  /** Current from the source, including what the regulators need for themselves. */
+  /** The most that flows from the source at the same time, including what the regulators need for themselves. */
   readonly loadMa: number;
   readonly ownMa: number;
   /** The weakest link: the fuse `loadLimitRef`, without it the source. `limitedMa` flows there, `loadLimitMa` is the most it can carry. */
@@ -222,6 +222,10 @@ export interface SupplyReport {
   readonly loadLimitMa: number;
   readonly loadLimitRef?: string;
   readonly loadMeasured: boolean;
+  /** True when board and loads never draw all at the same time, because a switch or a transistor gives only one of them current. */
+  readonly takesTurns: boolean;
+  /** The most the servos and motors draw together while they start or are blocked. */
+  readonly stallMa: number;
   /** Share of the capacity after which the rail loses its full voltage (0 to 1). */
   readonly cleanShare: number;
   /** Only for batteries, and only when something draws current. */
