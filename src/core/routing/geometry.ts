@@ -63,23 +63,19 @@ export function rotatePoint(x: number, y: number, cx: number, cy: number, deg: n
   return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
 }
 
+/** The upright rectangle around a box that is turned around its middle. */
 export function getRotatedBoxBounds(b: RoutableBox, rotOverride: number | null = null): BoundingBox {
-  const rot = rotOverride !== null ? rotOverride : (b.inst ? (b.inst.rotation || 0) : 0);
-  if (!rot) return { minX: b.x, minY: b.y, maxX: b.x + b.w, maxY: b.y + b.h };
+  const rot = rotOverride ?? b.inst?.rotation ?? 0;
+  if (rot % 360 === 0) return { minX: b.x, minY: b.y, maxX: b.x + b.w, maxY: b.y + b.h };
   const cx = b.x + b.w / 2;
   const cy = b.y + b.h / 2;
-  const corners = [
-    rotatePoint(b.x, b.y, cx, cy, rot),
-    rotatePoint(b.x + b.w, b.y, cx, cy, rot),
-    rotatePoint(b.x + b.w, b.y + b.h, cx, cy, rot),
-    rotatePoint(b.x, b.y + b.h, cx, cy, rot)
-  ];
-  return {
-    minX: Math.min(...corners.map((c) => c.x)),
-    minY: Math.min(...corners.map((c) => c.y)),
-    maxX: Math.max(...corners.map((c) => c.x)),
-    maxY: Math.max(...corners.map((c) => c.y))
-  };
+  const rad = (rot * Math.PI) / 180;
+  // Exact for steps of 90°, so that no edge overlaps by a rounding error
+  const cos = rot % 90 === 0 ? (rot % 180 === 0 ? 1 : 0) : Math.abs(Math.cos(rad));
+  const sin = rot % 90 === 0 ? 1 - cos : Math.abs(Math.sin(rad));
+  const halfW = (b.w * cos + b.h * sin) / 2;
+  const halfH = (b.w * sin + b.h * cos) / 2;
+  return { minX: cx - halfW, minY: cy - halfH, maxX: cx + halfW, maxY: cy + halfH };
 }
 
 /** From a place on the board, as in `board.json`, to the canvas. */

@@ -3,6 +3,7 @@
 // Click-to-Place Ghost Geometry (#70): suggested-slot snap, grid snap, blocked board zone and card overlap;
 // start and repeat positions without a pointer (touch, keyboard, #72).
 // Pure functions over SVG master coordinates, so the session logic stays unit-testable.
+import { getRotatedBoxBounds } from '../../../core/routing';
 
 export interface PlacementPoint {
   x: number;
@@ -56,19 +57,6 @@ export interface GhostPlacement {
   customPos: PlacementRect | null;
 }
 
-export function rotatedRectBounds(rect: PlacementRect, rotation: number): PlacementBounds {
-  const cx = rect.x + rect.w / 2;
-  const cy = rect.y + rect.h / 2;
-  const norm = ((rotation % 360) + 360) % 360;
-  const rad = (norm * Math.PI) / 180;
-  // Exact for the 90° steps of `R`, so a card edge never overlaps by a rounding error.
-  const cos = norm % 90 === 0 ? (norm % 180 === 0 ? 1 : 0) : Math.abs(Math.cos(rad));
-  const sin = norm % 90 === 0 ? (norm % 180 === 0 ? 0 : 1) : Math.abs(Math.sin(rad));
-  const halfW = (rect.w * cos + rect.h * sin) / 2;
-  const halfH = (rect.w * sin + rect.h * cos) / 2;
-  return { minX: cx - halfW, minY: cy - halfH, maxX: cx + halfW, maxY: cy + halfH };
-}
-
 export function boundsIntersect(a: PlacementBounds, b: PlacementBounds): boolean {
   return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
 }
@@ -99,7 +87,7 @@ export function resolveGhostPlacement(input: GhostPlacementInput): GhostPlacemen
     };
   }
 
-  const bounds = rotatedRectBounds(box, rotation);
+  const bounds = getRotatedBoxBounds(box, rotation);
   // The suggested slot is where today's immediate add puts the card, so it is never blocked.
   const blocked = !inSlot && boundsIntersect(bounds, input.board);
   const overlaps = !inSlot && input.others.some((other) => boundsIntersect(bounds, other));
@@ -126,7 +114,7 @@ export function freeStartPoint(
   rotation: number,
   board: PlacementBounds
 ): PlacementPoint {
-  const bounds = rotatedRectBounds(centredRect(centre, size), rotation);
+  const bounds = getRotatedBoxBounds(centredRect(centre, size), rotation);
   if (!boundsIntersect(bounds, board)) return { ...centre };
   const halfW = (bounds.maxX - bounds.minX) / 2;
   const left = board.minX - BESIDE_BOARD_GAP - halfW;
@@ -136,7 +124,7 @@ export function freeStartPoint(
 
 /** Shortest way off the board for a ghost that a turn pushed onto it (touch ↻, #95): its new centre beside, above or below. */
 export function stepOffBoard(box: PlacementRect, rotation: number, board: PlacementBounds): PlacementPoint {
-  const b = rotatedRectBounds(box, rotation);
+  const b = getRotatedBoxBounds(box, rotation);
   const centre = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
   if (!boundsIntersect(b, board)) return centre;
   const ways = [
@@ -185,7 +173,7 @@ function shifted(b: PlacementBounds, dx: number, dy: number): PlacementBounds {
  * sideways (away from the board), a lying part one row down — or the other way when that would touch the board.
  */
 export function nextRepeatPoint(box: PlacementRect, rotation: number, step: number, board: PlacementBounds): PlacementPoint {
-  const bounds = rotatedRectBounds(box, rotation);
+  const bounds = getRotatedBoxBounds(box, rotation);
   const advance = (len: number): number => Math.ceil((len + step) / step) * step;
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Wires between modules and circuit parts: connect, release and lay them, each in one undo step (second supply, #194)
 import { netForModulePin } from '../../core/circuit';
+import { placeOfPart } from '../../core/circuit-part-places';
 import {
   autoConnectPendingPins, clearSupplyNet, disconnectModuleFromSource, getCompDef, getDisplayLabel, getSupplyPin, setSupplyNet
 } from '../../core/hardware';
@@ -11,7 +12,6 @@ import { appBus } from '../../store/bus';
 import { editModule } from '../../store/project';
 import type { ActiveComponentInstance, BoardProfile, CircuitDocument } from '../../types';
 import { setModuleLinkHost } from '../workbench/wires/module-links';
-import { getCircuitPartWorkbenchPos } from './canvas-layer';
 import type { CommitCircuit } from './supply-actions';
 import { listModuleLinkTargets } from './wire-drag';
 
@@ -78,7 +78,7 @@ export function createModuleWires(deps: ModuleWireDeps): ModuleWires {
   setModuleLinkHost({
     listTargets() {
       const doc = deps.getCircuit();
-      return doc ? listModuleLinkTargets(doc, (id, idx) => getCircuitPartWorkbenchPos(doc.parts.find((p) => p.id === id) ?? doc.parts[idx], idx)) : [];
+      return doc ? listModuleLinkTargets(doc, (id, idx) => placeOfPart(doc.parts.find((p) => p.id === id) ?? doc.parts[idx], idx)) : [];
     },
     connect: (instanceId, modulePinId, target) => { wires.connect(target.partId, target.pinId, instanceId, modulePinId); },
     redraw: deps.redraw

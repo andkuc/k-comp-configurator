@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { getBoardGeometry, boardOf } from '../boards';
 import { GRID_SNAP } from '../core/constants';
 import { getCompDef, getDisplayLabel } from '../core/hardware';
+import { getRotatedBoxBounds } from '../core/routing';
 import { initI18n, t } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { getHistoryDepth } from '../store/project';
@@ -18,7 +19,7 @@ import { bindGlobalShortcuts } from '../ui/shortcuts';
 import { getCanvasPhase } from '../ui/workbench/canvas-drag';
 import { bindViewportAndDragEvents } from '../ui/workbench/events';
 import { getVisibleCanvasCentre } from '../ui/workbench/layout';
-import { boundsIntersect, freeStartPoint, nextRepeatPoint, rotatedRectBounds, stepOffBoard } from '../ui/workbench/placement/geometry';
+import { boundsIntersect, freeStartPoint, nextRepeatPoint, stepOffBoard } from '../ui/workbench/placement/geometry';
 import { placementInputFor, trackPlacementInput } from '../ui/workbench/placement/input';
 import {
   beginPlacementDrag,
@@ -52,7 +53,7 @@ describe('#72 start and repeat positions without a pointer', () => {
     // Rotated by 90° the footprint is 40 wide.
     expect(freeStartPoint({ x: 600, y: 300 }, size, 90, BOARD).x).toBe(400 - 24 - 20);
     const box = { x: left.x - 40, y: 280, w: 80, h: 40 };
-    expect(boundsIntersect(rotatedRectBounds(box, 0), BOARD)).toBe(false);
+    expect(boundsIntersect(getRotatedBoxBounds(box, 0), BOARD)).toBe(false);
   });
 
   it('advances one footprint plus a grid step across the narrow side, or the other way when it would touch the board', () => {

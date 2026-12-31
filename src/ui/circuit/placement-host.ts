@@ -5,15 +5,14 @@
 // New parts start turned per graphic kind (#72 follow-up): pin 1 on top, current flowing top to bottom.
 import { boardOf } from '../../boards';
 import { addDiscretePart, connectToJack, createEmptyCircuit, getDiscretePartDef, resolvePartChoice } from '../../core/circuit';
+import { CIRCUIT_PART_H, CIRCUIT_PART_W, listPartBounds } from '../../core/circuit-part-places';
 import { SVG_NS } from '../../core/constants';
 import { boardToMaster } from '../../core/routing';
 import type { AddDiscretePartOptions } from '../../core/circuit';
 import type { BoardSetup, CircuitDocument, DiscreteGraphicKind, DiscretePartDef } from '../../types';
 import { setHtml } from '../markup';
-import { rotatedRectBounds, type PlacementBounds } from '../workbench/placement/geometry';
 import type { DiscreteGhostPreview, DiscretePlacementHost } from '../workbench/placement/target-discrete';
-import { getCircuitPartWorkbenchPos } from './canvas-layer';
-import { CIRCUIT_PART_H, CIRCUIT_PART_W, renderFramelessCircuitPartSvg } from './part-svg';
+import { renderFramelessCircuitPartSvg } from './part-svg';
 
 export interface DiscretePlacementDeps {
   /** The circuit of the active board, or `null` when there is none yet (never created by a preview). */
@@ -92,13 +91,6 @@ function spotBesideJack(design: BoardSetup): { readonly x: number; readonly y: n
   return { x: Math.round(at.x - CIRCUIT_PART_W - JACK_LEAD_GAP), y: Math.round(at.y - CIRCUIT_PART_H / 2) };
 }
 
-function partBounds(doc: CircuitDocument): PlacementBounds[] {
-  return doc.parts.map((p, idx) => {
-    const pos = getCircuitPartWorkbenchPos(p, idx);
-    return rotatedRectBounds({ x: pos.x, y: pos.y, w: CIRCUIT_PART_W, h: CIRCUIT_PART_H }, p.rotation || 0);
-  });
-}
-
 export function createDiscretePlacementHost(deps: DiscretePlacementDeps): DiscretePlacementHost {
   /** The circuit a new part goes into: the project gets one with its first part. */
   const docToFill = (): CircuitDocument | null => {
@@ -131,7 +123,7 @@ export function createDiscretePlacementHost(deps: DiscretePlacementDeps): Discre
         refDes: part.refDes,
         size: { w: CIRCUIT_PART_W, h: CIRCUIT_PART_H },
         startRotation: getStartRotation(def),
-        obstacles: partBounds(doc),
+        obstacles: listPartBounds(doc.parts),
         renderGhost(rotation: number): SVGGElement {
           const g = document.createElementNS(SVG_NS, 'g');
           g.setAttribute('data-ghost', 'part');

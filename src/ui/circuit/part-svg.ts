@@ -3,13 +3,12 @@
 // Frameless Inkscape-Safe Dynamic SVG Builders for All Standard Discrete Parts (5-Band Resistor, Parametric Headers/Terminals/DIP/Relays)
 import { isSupplyNetId } from '../../core/board-nets';
 import { computeResistorColorBands, resolvePartPins } from '../../core/circuit';
+import { CIRCUIT_PART_H, CIRCUIT_PART_W } from '../../core/circuit-part-places';
 import { rotatePoint, type RoutingEdge } from '../../core/routing';
 import { html, type Html } from '../../core/html';
 import type { CircuitPartInstance, DiscretePartDef } from '../../types';
 import { renderPowerGraphicSvg, SOURCE_PIN_X, SOURCE_PIN_Y } from './power-part-svg';
 
-export const CIRCUIT_PART_W = 104;
-export const CIRCUIT_PART_H = 52;
 export const CIRCUIT_PART_CX = CIRCUIT_PART_W / 2;
 export const CIRCUIT_PART_CY = CIRCUIT_PART_H / 2;
 

@@ -13,7 +13,7 @@ import { projectStore, settingsStore } from '../store';
 import { appBus } from '../store/bus';
 import { buildProjectExportDocument, getHistoryDepth, performRedo, performUndo } from '../store/project';
 import { syncHardwareCircuitUi } from '../ui/circuit-bridge';
-import { CIRCUIT_PART_H, CIRCUIT_PART_W } from '../ui/circuit/part-svg';
+import { CIRCUIT_PART_H, CIRCUIT_PART_W } from '../core/circuit-part-places';
 import { getStartRotation } from '../ui/circuit/placement-host';
 import { bindGlobalShortcuts } from '../ui/shortcuts';
 import { bindViewportAndDragEvents } from '../ui/workbench/events';

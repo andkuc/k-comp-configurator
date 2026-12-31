@@ -4,10 +4,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { boardOf } from '../boards';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit, getDiscretePartDef } from '../core/circuit';
+import { partBounds } from '../core/circuit-part-places';
 import {
   boardToMaster,
   buildCircuitCurvedPathD,
-  getRotatedBoxBounds,
   routeCircuitWire,
   segmentHitsBox,
   type BoundingBox,
@@ -19,8 +19,6 @@ import { renderCircuitWorkbenchLayer, type CircuitCanvasCallbacks } from '../ui/
 import {
   CIRCUIT_PART_CX,
   CIRCUIT_PART_CY,
-  CIRCUIT_PART_H,
-  CIRCUIT_PART_W,
   getCircuitPartLocalPins,
   getWorldCircuitPartPins
 } from '../ui/circuit/part-svg';
@@ -53,10 +51,6 @@ function svgRotate(x: number, y: number, deg: number): Point2D {
 
 function unitDir(a: Point2D, b: Point2D): Point2D {
   return { x: Math.sign(Math.round(b.x - a.x)) || 0, y: Math.sign(Math.round(b.y - a.y)) || 0 };
-}
-
-function partBounds(pos: Point2D, rot: number): BoundingBox {
-  return getRotatedBoxBounds({ x: pos.x, y: pos.y, w: CIRCUIT_PART_W, h: CIRCUIT_PART_H }, rot);
 }
 
 /** Asserts a pin→target route leaves the pin outward, never folds back and never crosses the part body. */

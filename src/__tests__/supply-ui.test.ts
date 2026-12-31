@@ -12,7 +12,7 @@ import { setLocale, setLocaleAsync } from '../i18n/index';
 import { appBus, settingsStore, uiSessionStore, type NamedSkillPreset } from '../store';
 import { getHistoryDepth } from '../store/project';
 import type { CircuitDocument, CircuitPartInstance } from '../types';
-import { CIRCUIT_PART_W } from '../ui/circuit/part-svg';
+import { CIRCUIT_PART_W } from '../core/circuit-part-places';
 import { getCircuitUiScope, syncHardwareCircuitUi } from '../ui/circuit-bridge';
 import { renderCurrent } from '../ui/inspector/warnings-footer';
 import { buildSupplyBomLines } from '../ui/modals/labsheet-supply';

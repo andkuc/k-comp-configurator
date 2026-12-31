@@ -3,14 +3,15 @@
 // Interactive SVG Canvas Layer (#circuitLayer & #circuitWiresLayer) with Module-Grade Pin Hover, Tooltips, Drag-to-Wire & Net Highlight
 import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import { getDiscretePartDef } from '../../core/circuit';
-import { getRotatedBoxBounds, type Point2D } from '../../core/routing';
+import { partBounds, placeOfPart } from '../../core/circuit-part-places';
+import type { Point2D } from '../../core/routing';
 import { html } from '../../core/html';
 import { state } from '../../store/state';
 import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { canvasSelection } from '../../store/canvas-selection';
 import { isLightTheme } from '../../store/ui-session';
-import type { CircuitDocument, CircuitPartInstance } from '../../types';
+import type { CircuitDocument } from '../../types';
 import { $ } from '../dom-utils';
 import type { DragHandlers } from '../input/drags';
 import { setTouchTarget } from '../input/touch-model';
@@ -24,8 +25,6 @@ import { listModulePins } from '../workbench/wires/module-links';
 import { setHoveredNet } from '../workbench/wires/net-highlight';
 import { partName } from './part-names';
 import {
-  CIRCUIT_PART_H,
-  CIRCUIT_PART_W,
   getWorldCircuitPartPins,
   renderFramelessCircuitPartSvg,
   type WorldCircuitPinAnchor
@@ -47,19 +46,6 @@ export interface CircuitCanvasCallbacks extends Omit<CircuitWireRenderCallbacks,
   readonly onMovePart: (partId: string, x: number, y: number) => void;
 }
 
-export function getCircuitPartWorkbenchPos(
-  part: CircuitPartInstance,
-  idx: number
-): { readonly x: number; readonly y: number } {
-  if (part.workbenchPos) return part.workbenchPos;
-  const col = idx % 2;
-  const row = Math.floor(idx / 2);
-  return {
-    x: 960 + col * (CIRCUIT_PART_W + 34),
-    y: 120 + row * (CIRCUIT_PART_H + 42)
-  };
-}
-
 /** Returns how to draw only the wires again. */
 export function renderCircuitWorkbenchLayer(
   doc: CircuitDocument | null,
@@ -79,9 +65,9 @@ export function renderCircuitWorkbenchLayer(
   const netLabels = new Map<string, string>(doc.nets.map((n) => [n.id, n.label]));
 
   const partPosById = new Map<string, Point2D>();
-  doc.parts.forEach((p, idx) => partPosById.set(p.id, getCircuitPartWorkbenchPos(p, idx)));
+  doc.parts.forEach((p, idx) => partPosById.set(p.id, placeOfPart(p, idx)));
   const getPartPos = (partId: string, idx: number): Point2D =>
-    partPosById.get(partId) || getCircuitPartWorkbenchPos(doc.parts[idx], idx);
+    partPosById.get(partId) || placeOfPart(doc.parts[idx], idx);
 
   const wireCallbacks: CircuitWireRenderCallbacks = { ...cb, getPartPos };
 
@@ -98,7 +84,7 @@ export function renderCircuitWorkbenchLayer(
         ? { ...p, wireWaypoints: undefined }
         : p;
       const worldPins = getWorldCircuitPartPins(def, pos, p.rotation || 0, p.params);
-      const bounds = getRotatedBoxBounds({ x: pos.x, y: pos.y, w: CIRCUIT_PART_W, h: CIRCUIT_PART_H }, p.rotation || 0);
+      const bounds = partBounds(pos, p.rotation);
       for (const wp of worldPins) {
         const nid = p.pinNets[wp.pinId];
         if (!nid) continue;

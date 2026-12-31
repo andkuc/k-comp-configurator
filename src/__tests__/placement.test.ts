@@ -11,7 +11,8 @@ import { appBus } from '../store/bus';
 import { initI18n } from '../i18n';
 import { getCompDef, getDisplayLabel } from '../core/hardware';
 import { addComponent, getHistoryDepth, planModulePlacement } from '../store/project';
-import { resolveGhostPlacement, rotatedRectBounds } from '../ui/workbench/placement/geometry';
+import { getRotatedBoxBounds } from '../core/routing';
+import { resolveGhostPlacement } from '../ui/workbench/placement/geometry';
 import {
   bindPlacementSession,
   cancelPlacement,
@@ -68,7 +69,7 @@ describe('#70 resolveGhostPlacement()', () => {
   });
 
   it('computes rotated bounds around the card centre', () => {
-    expect(rotatedRectBounds({ x: 0, y: 0, w: 200, h: 100 }, 90)).toEqual({ minX: 50, minY: -50, maxX: 150, maxY: 150 });
+    expect(getRotatedBoxBounds({ x: 0, y: 0, w: 200, h: 100 }, 90)).toEqual({ minX: 50, minY: -50, maxX: 150, maxY: 150 });
   });
 });
 

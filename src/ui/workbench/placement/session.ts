@@ -7,12 +7,13 @@
 // Touch and keyboard (#72, §5) start the ghost at the suggested slot (or the middle of the view); one finger drags
 // it, arrow keys move it by grid steps, ✓ / Enter place it.
 import { GRID_SNAP } from '../../../core/constants';
+import { getRotatedBoxBounds } from '../../../core/routing';
 import { projectStore } from '../../../store';
 import { appBus, type AppEventMap } from '../../../store/bus';
 import { getBoardBounds, getCardGridSnap, getPlacedCardBounds, getVisibleCanvasCentre, panToBounds } from '../layout';
 import { focusPlacementHint, type RestorePlacementFocus } from './focus';
 import {
-  freeStartPoint, nextRepeatPoint, resolveGhostPlacement, rotatedRectBounds, stepOffBoard,
+  freeStartPoint, nextRepeatPoint, resolveGhostPlacement, stepOffBoard,
   type GhostPlacement, type PlacementPoint
 } from './geometry';
 import { clearPlacementGhost, getGhostVisualState, mountPlacementGhost, updatePlacementGhost, type GhostVisualState } from './ghost';
@@ -133,7 +134,7 @@ function render(): void {
 /** Touch / keyboard: keep the ghost on screen (it does not follow a pointer the user could move there). */
 function keepGhostInView(s: PlacementSession): void {
   if (session !== s || s.input === 'pointer') return;
-  panToBounds(rotatedRectBounds(resolveCurrent(s).box, s.rotation));
+  panToBounds(getRotatedBoxBounds(resolveCurrent(s).box, s.rotation));
 }
 
 /** Without a pointer the ghost starts at the suggested slot, or — without one — in the middle of the view. */
@@ -259,7 +260,7 @@ export function notePlacementTouch(): void {
 /** Whether `pt` (SVG master coordinates) is on the visible ghost, with some extra reach for a finger. */
 export function hitsPlacementGhost(pt: PlacementPoint, pad = GHOST_TOUCH_PAD): boolean {
   if (!session || !session.visible) return false;
-  const b = rotatedRectBounds(resolveCurrent(session).box, session.rotation);
+  const b = getRotatedBoxBounds(resolveCurrent(session).box, session.rotation);
   return pt.x >= b.minX - pad && pt.x <= b.maxX + pad && pt.y >= b.minY - pad && pt.y <= b.maxY + pad;
 }
 
