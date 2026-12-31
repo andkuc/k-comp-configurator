@@ -3,7 +3,7 @@
 // Constraint Rule: wrong wires of a source and the findings of its report as warnings; hints (SUP-08) stay in the card. Nothing is calculated here
 import type { WarningItem } from '../../../types';
 import { ownSupplyAction } from '../supply-nets';
-import { supplyFindingText, wiringFaultText } from '../supply-text';
+import { supplyFindingText, wiringFaultTexts } from '../supply-text';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
 
 export const supplyRule: HardwareConstraintRule = {
@@ -11,8 +11,7 @@ export const supplyRule: HardwareConstraintRule = {
   evaluate({ board, supplies, design }: HardwareRuleContext): WarningItem[] {
     return supplies.flatMap((status) => {
       const { report, short } = status;
-      const text = wiringFaultText(status);
-      const wrongWires: WarningItem[] = text ? [{ critical: true, text, target: { circuitPartId: status.partId, panIfOffscreen: true } }] : [];
+      const wrongWires = wiringFaultTexts(status).map((text): WarningItem => ({ critical: true, text, target: { circuitPartId: status.partId, panIfOffscreen: true } }));
       // A source that is always shorted feeds nothing, so its other findings mean nothing
       if (!report || short?.isClosed) return wrongWires;
       return [...wrongWires, ...report.findings.filter((f) => f.severity !== 'hint').map((finding): WarningItem => ({

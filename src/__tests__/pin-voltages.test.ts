@@ -56,6 +56,7 @@ describe('the voltage that arrives at a pin', () => {
     ['a battery straight at the pin', [nineVolts('D5')], ['D5 9.6 BT1 BT1']],
     ['a button, and the pull-down does not help', [nineVolts(), button('BAT', 'D5'), resistor('D5', 'GND', 10_000)], ['D5 9.6 BT1 SW1']],
     ['a pull-up, and the button to GND is open', [nineVolts(), resistor('BAT', 'D5', 10_000), button('D5', 'GND')], ['D5 9.6 BT1 R1']],
+    ['a second battery the wrong way round in the lead', [nineVolts(), battery('BAT', 'D5', { cells: 2 })], ['D5 6.4 BT1 BT2']],
     ['a motor', [nineVolts(), terminal({ '1': 'BAT', '2': 'D5' }, 300)], ['D5 9.6 BT1 J1']],
     ['the coil of a relay', [nineVolts(), ['relay', { COIL1: 'BAT', COIL2: 'D5' }]], ['D5 9.6 BT1 K1']],
     ['the contact of a relay', [nineVolts(), ['relay', { COM: 'D5', NO: 'BAT', NC: 'GND' }]], ['D5 9.6 BT1 K1']],

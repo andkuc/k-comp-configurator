@@ -17,6 +17,7 @@ import { driverLoopCadenceRule } from './driver-loop-cadence';
 import { pinCurrentRule } from './pin-current';
 import { pinVoltageRule } from './pin-voltage';
 import { railShortRule } from './rail-short';
+import { railVoltageRule } from './rail-voltage';
 import { supplyRule } from './supply';
 
 export type { HardwareConstraintRule, HardwareRuleContext } from './types';
@@ -38,6 +39,7 @@ export {
   pinCurrentRule,
   pinVoltageRule,
   railShortRule,
+  railVoltageRule,
   supplyRule
 };
 
@@ -59,6 +61,7 @@ export const DEFAULT_CONSTRAINT_RULES: ReadonlyArray<HardwareConstraintRule> = [
   pendingPinsRule,
   usbPowerBudgetRule,
   railShortRule,
+  railVoltageRule,
   supplyRule
 ];
 

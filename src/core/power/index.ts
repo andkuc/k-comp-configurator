@@ -26,6 +26,7 @@ export { peakMaOf, type Draw } from './load-peak';
 export { listPinLoads, type PinLoad } from './pin-loads';
 export { listPinVoltages, pinLimitV, type PinVoltage } from './pin-voltages';
 export { listRailShorts, type RailShort } from './rail-shorts';
+export { listRaisedRails } from './rail-voltages';
 export { computeSupplyReport, computeSupplyStatuses, MOTOR_PACK, nominalVoltage } from './supply-report';
 export { listBoardLoads, traceSupplyLead } from './supply-path';
 export type { SupplySetup } from './supply-report';

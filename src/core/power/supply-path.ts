@@ -4,7 +4,7 @@
 import type {
   BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, ConnectorLoad, SupplyLeadState, SupplyLoad, SupplyShort, SupplyStage
 } from '../../types';
-import { FIXED_RAIL_IDS, resolveBoardNet } from '../board-nets';
+import { findInputAt, FIXED_RAIL_IDS, isSupplyNetId, resolveBoardNet } from '../board-nets';
 import { canSwitchOff, listLoadCircuits, loadAtConnector, loadMaOf, loadOfModule, pinTerminal, type Load, type LoadCircuit, type Terminal } from './connector-loads';
 import { findSourceConnector, LOAD_CONNECTORS } from './connectors';
 import { pickPeak, type Draw } from './load-peak';
@@ -122,18 +122,17 @@ export function traceSupplyLead(
   part: CircuitPartInstance,
   loads: ReadonlyArray<SupplyLoad> = []
 ): SupplyLead {
-  const inputAt = (netId: string): BoardPowerInput | undefined =>
-    board.powerInputs?.find((i) => resolveBoardNet(board, i.plusPin).id === netId);
+  const inputAt = (netId: string): BoardPowerInput | undefined => findInputAt(board, netId);
   const isGround = (netId: string): boolean => netId === GND || loads.some((l) => l.groundNets.includes(netId));
   const loadAt = (netId: string): SupplyLoad | undefined => loads.find((l) => l.netId === netId);
   const plus = part.pinNets['+'];
   const minus = part.pinNets['-'];
 
-  /** Plus is where minus belongs, and with its two wires the other way round the source would feed something. */
+  /** Plus is where minus belongs, and minus is at a supply net of the board, or where the source would feed something with its wires changed over. */
   const isReversed = (): boolean => {
     const homes = groundReach(circuit, plus, loads).filter(({ net }) => isGround(net));
     if (!minus || homes.length === 0) return false;
-    return listWays(circuit, minus, LEAD_STEPS).some(({ end, positions }) => (inputAt(end) ?? loadAt(end)) && homes.some((home) => areOpenTogether(positions, home.positions)))
+    return listWays(circuit, minus, LEAD_STEPS).some(({ end, positions }) => (isSupplyNetId(end) || loadAt(end)) && homes.some((home) => areOpenTogether(positions, home.positions)))
       || listConnectorLeads(circuit, { feeds: [minus], homes, pinLoads: [] }).length > 0;
   };
   const reach = groundReach(circuit, minus, loads);

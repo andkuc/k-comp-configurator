@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The one place that puts a supply report into words, for the warnings bar, the supply card and the lab sheet
 import { getLocale, t } from '../../i18n/index';
-import type { BatteryMonitor, BoardPowerInput, BoardProfile, HourRange, SupplyFinding, SupplyReport, SupplySource, SupplyStatus } from '../../types';
+import type { Arrival, BatteryMonitor, BoardPowerInput, BoardProfile, HourRange, RaisedRail, SupplyFinding, SupplyReport, SupplySource, SupplyStatus } from '../../types';
 import { resolveBoardNet } from '../board-nets';
 import { formatOhm } from '../format-ohm';
-import { cellPackLabel } from '../power';
+import { cellPackLabel, readSupplySource } from '../power';
 import { getCompDef, getDisplayLabel } from './catalog-queries';
 
 export function formatNumber(value: number, minDigits = 0, maxDigits = minDigits): string {
@@ -17,6 +17,13 @@ export const formatVolts = (volts: number): string => formatNumber(volts, 1, 2);
 /** `6× AA`, `9 V` or `9 V DC`: the same short name as on the canvas. */
 export function sourceLabel(source: SupplySource): string {
   return source.kind === 'adapter' ? `${formatNumber(source.volts, 0, 1)} V DC` : cellPackLabel(source.cell, source.cells);
+}
+
+/** Where a voltage comes from: `BT1 (6× AA)`, `U1 (LM7805)` or `+5V`. */
+export function originLabel(from: Arrival['from']): string {
+  if ('rail' in from) return from.rail.label;
+  const source = readSupplySource(from.part)?.source;
+  return `${from.part.refDes} (${source ? sourceLabel(source) : from.part.valueLabel})`;
 }
 
 export function inputLabel(board: BoardProfile, input: BoardPowerInput): string {
@@ -63,7 +70,7 @@ export function loadNames({ consumers, connectorLoads }: Loads): string {
 }
 
 /** What is wrong with the two wires of a source, `null` when nothing is. The findings of its report are not in here. */
-export function wiringFaultText({ refDes: ref, state, short, report }: SupplyStatus): string | null {
+function wiringFaultText({ refDes: ref, state, short, report }: SupplyStatus): string | null {
   if (short) {
     const key = !short.isClosed ? 'supply.sup10Switch' : short.refs.length > 0 ? 'supply.sup10' : 'supply.sup10Wire';
     return t(key, { ref, parts: short.refs.join(', ') });
@@ -71,6 +78,18 @@ export function wiringFaultText({ refDes: ref, state, short, report }: SupplySta
   if (state === 'reversed') return t('supply.reversed', { ref });
   // A source that feeds a servo or a motor has a report, and SUP-07 in it says the same with their names
   return state === 'no-gnd' && !report ? t('supply.noGnd', { ref }) : null;
+}
+
+export function raisedRailText({ net, limitV, volts, from, refs }: RaisedRail): string {
+  const values = { rail: net.label, max: formatNumber(limitV, 1), volts: formatNumber(volts, 1), from: originLabel(from), parts: refs.join(', ') };
+  return t(refs.length > 0 ? 'warn.railVoltage' : 'warn.railVoltageDirect', values);
+}
+
+/** Everything its wires do wrong, the finding of the report not included. While it is always shorted, it brings no voltage anywhere. */
+export function wiringFaultTexts(status: SupplyStatus): string[] {
+  const own = wiringFaultText(status);
+  const raises = status.short?.isClosed ? [] : (status.raises ?? []);
+  return [...(own ? [own] : []), ...raises.map(raisedRailText)];
 }
 
 type LoadFindingId = Exclude<SupplyFinding['id'], 'SUP-04' | 'SUP-06' | 'SUP-09'>;

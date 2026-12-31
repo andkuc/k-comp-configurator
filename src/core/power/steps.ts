@@ -82,6 +82,3 @@ export const loadSteps = (ma: number): LoadSteps => ({
  */
 export const SHORT_STEPS: StepTable<string> = Object.fromEntries(Object.entries(JOINING_STEPS)
   .map(([partDefId, stepsOf]) => [partDefId, (part, net) => stepsOf(part, net).map((step) => ({ ...step, stage: part.refDes }))]));
-
-/** What can join two rails of different voltage. A regulator between them is no mistake: it makes the lower voltage of the higher one. */
-export const RAIL_JOIN_STEPS: StepTable<string> = Object.fromEntries(Object.entries(SHORT_STEPS).filter(([partDefId]) => !['lm78xx', 'lm317'].includes(partDefId)));

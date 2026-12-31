@@ -81,10 +81,11 @@ export function listWirableSignalPins(board: BoardProfile): Array<{ readonly pin
 }
 
 /** The supply input a pin leads to, by its net: both `VIN` pins of a board belong to the same input. */
-export function findPowerInput(board: BoardProfile, pinId: string): BoardPowerInput | undefined {
-  const netId = resolveBoardNet(board, pinId).id;
-  return board.powerInputs?.find((i) => resolveBoardNet(board, i.plusPin).id === netId);
-}
+export const findPowerInput = (board: BoardProfile, pinId: string): BoardPowerInput | undefined => findInputAt(board, resolveBoardNet(board, pinId).id);
+
+/** The supply input on a net. */
+export const findInputAt = (board: BoardProfile, netId: string): BoardPowerInput | undefined =>
+  board.powerInputs?.find((i) => resolveBoardNet(board, i.plusPin).id === netId);
 
 /**
  * Board pin at which the wire of a circuit part ends. A net can have several pins the user has wired to (`boardPinIds`).
@@ -108,6 +109,9 @@ export function pickWireBoardPin(
   const onNet = (id: string | undefined): id is string => Boolean(id && board.pins[id] && resolveBoardNet(board, id).id === netId);
   return i2c.find(onNet) ?? Object.keys(board.pins).find(onNet) ?? null;
 }
+
+/** The voltage at an input has to stay below this value, `null` when the board says nothing. Modules at the same pin get it as well. */
+export const maxInputVoltage = (input: BoardPowerInput, hasModules: boolean): number | null => (hasModules ? input.moduleMaxV : undefined) ?? input.maxV ?? null;
 
 /** Lowest input voltage at which the rail behind the input still has its full voltage. */
 export function minInputVoltage(input: BoardPowerInput): number {

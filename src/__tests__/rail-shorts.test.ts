@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #264 A rail of the board that is joined with GND or with a lower rail, also while the board runs on USB: which parts do it, and what the warnings say
+// #264 A rail of the board that is joined with GND, also while the board runs on USB: which parts do it, and what the warnings say
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, listBoards } from '../boards';
 import { listWirableSharedNets } from '../core/board-nets';
@@ -27,68 +27,49 @@ const slide = (first: string, middle: string, second?: string): Placed => ['swit
 const regulator = (from: string, to: string): Placed => ['lm78xx', { IN: from, OUT: to, GND: 'GND' }, { regModel: 'LM7805' }];
 const adjustable = (from: string, to: string): Placed => ['lm317', { IN: from, OUT: to, ADJ: 'ADJ' }];
 
-/** `NET_5V > NET_GND F1`, with a `?` when it takes something that closes. */
+/** `5V F1`, with a `?` when it takes something that closes. */
 const shortsIn = (circuit: CircuitDocument, board: BoardProfile = KCOMP): string[] =>
-  listRailShorts(board, circuit).map(({ from, to, refs, isClosed }) => `${from.id} > ${to.id} ${refs.join(' ')}${isClosed ? '' : '?'}`.replaceAll('NET_', ''));
+  listRailShorts(board, circuit).map(({ net, refs, isClosed }) => `${net.id.replace('NET_', '')} ${refs.join(' ')}${isClosed ? '' : '?'}`);
 const shortsOf = (...placed: ReadonlyArray<Placed>): string[] => shortsIn(circuitOf(...placed));
 
 const shortWarnings = (circuit: CircuitDocument): WarningItem[] =>
-  deriveWorkspace(designWith(circuit.boardId, { circuit })).warnings.filter(({ text }) => /Short circuit|reaches|Kurzschluss|gelangt|Lidhje e shkurtër|arrin te/.test(text));
+  deriveWorkspace(designWith(circuit.boardId, { circuit })).warnings.filter(({ text }) => /Short circuit|Kurzschluss|Lidhje e shkurtër/.test(text));
 const textsOf = (...placed: ReadonlyArray<Placed>): string[] => shortWarnings(circuitOf(...placed)).map(({ text }) => text);
 
 beforeEach(() => setLocale('en'));
 
 describe('a rail is shorted', () => {
   it.each<[string, string[], Placed[]]>([
-    ['a fuse from 5 V to GND', ['5V > GND F1'], [fuse('5V', 'GND')]],
-    ['a fuse from 3.3 V to GND', ['3V3 > GND F1'], [fuse('GND', '3V3')]],
-    ['a diode', ['5V > GND D1'], [diode('5V', 'GND')]],
-    ['a flyback diode the wrong way round', ['5V > GND D1 Q1?'], [terminal({ '1': '5V', '2': 'M' }, 300), diode('5V', 'M'), nmos('M', 'GND')]],
-    ['a button', ['5V > GND SW1?'], [button('5V', 'GND')]],
-    ['a button behind a fuse', ['3V3 > GND F1 SW1?'], [fuse('3V3', 'X'), button('X', 'GND')]],
-    ['a transistor without its motor', ['5V > GND Q1?'], [nmos('5V', 'GND')]],
-    ['a relay at rest', ['5V > GND K1?'], [relay('5V', 'X', 'GND')]],
-    ['a slide switch', ['5V > GND SW1?'], [slide('5V', 'GND')]],
-    ['two slide switches at one wire', ['5V > GND SW1 SW2?'], [slide('5V', 'X', 'GND'), slide('X', 'GND')]],
-    ['a regulator with its output at GND', ['5V > GND U1'], [adjustable('5V', 'GND')]],
-    ['a fuse at VIN', ['VIN > GND F1'], [fuse('VIN', 'GND')]],
-    ['a fuse at the jack', ['DC_IN > GND F1'], [fuse('DC_IN', 'GND')]],
-    ['two rails, each through a part of its own', ['5V > GND F1', '3V3 > GND F2'], [fuse('5V', 'GND'), fuse('3V3', 'GND')]],
-    ['the same with a longer way for one of them', ['5V > GND F1 F2', '3V3 > GND F3'], [fuse('5V', 'X'), fuse('X', 'GND'), fuse('3V3', 'GND')]],
-    ['a switch that joins GND with one of two rails', ['5V > GND SW1?', '3V3 > GND SW1?'], [slide('5V', 'GND', '3V3')]]
+    ['a fuse from 5 V to GND', ['5V F1'], [fuse('5V', 'GND')]],
+    ['a fuse from 3.3 V to GND', ['3V3 F1'], [fuse('GND', '3V3')]],
+    ['a diode', ['5V D1'], [diode('5V', 'GND')]],
+    ['a flyback diode the wrong way round', ['5V D1 Q1?'], [terminal({ '1': '5V', '2': 'M' }, 300), diode('5V', 'M'), nmos('M', 'GND')]],
+    ['a button', ['5V SW1?'], [button('5V', 'GND')]],
+    ['a button behind a fuse', ['3V3 F1 SW1?'], [fuse('3V3', 'X'), button('X', 'GND')]],
+    ['a transistor without its motor', ['5V Q1?'], [nmos('5V', 'GND')]],
+    ['a relay at rest', ['5V K1?'], [relay('5V', 'X', 'GND')]],
+    ['a slide switch', ['5V SW1?'], [slide('5V', 'GND')]],
+    ['two slide switches at one wire', ['5V SW1 SW2?'], [slide('5V', 'X', 'GND'), slide('X', 'GND')]],
+    ['a regulator with its output at GND', ['5V U1'], [adjustable('5V', 'GND')]],
+    ['a fuse at VIN', ['VIN F1'], [fuse('VIN', 'GND')]],
+    ['a fuse at the jack', ['DC_IN F1'], [fuse('DC_IN', 'GND')]],
+    ['two rails, each through a part of its own', ['5V F1', '3V3 F2'], [fuse('5V', 'GND'), fuse('3V3', 'GND')]],
+    ['the same with a longer way for one of them', ['5V F1 F2', '3V3 F3'], [fuse('5V', 'X'), fuse('X', 'GND'), fuse('3V3', 'GND')]],
+    ['a switch that joins GND with one of two rails', ['5V SW1?', '3V3 SW1?'], [slide('5V', 'GND', '3V3')]]
   ])('%s', (_name, expected, placed) => {
     expect(shortsOf(...placed)).toEqual(expected);
   });
 
   it('by the way that is closed all the time, when there are several', () => {
-    expect(shortsOf(button('5V', 'GND'), fuse('5V', 'X'), fuse('X', 'GND'))).toEqual(['5V > GND F1 F2']);
-  });
-});
-
-describe('5 V reaches 3.3 V', () => {
-  it.each<[string, string[], Placed[]]>([
-    ['through a fuse', ['5V > 3V3 F1'], [fuse('3V3', '5V')]],
-    ['through a diode, which still leaves too much', ['5V > 3V3 D1'], [diode('5V', '3V3')]],
-    ['through a button', ['5V > 3V3 SW1?'], [button('5V', '3V3')]],
-    ['through a transistor', ['5V > 3V3 Q1?'], [pnp('5V', '3V3')]],
-    ['through a relay', ['5V > 3V3 K1?'], [relay('5V', '3V3')]]
-  ])('%s', (_name, expected, placed) => {
-    expect(shortsOf(...placed)).toEqual(expected);
-  });
-
-  it('but not through a regulator, and not against a diode', () => {
-    expect(shortsOf(adjustable('5V', '3V3'))).toEqual([]);
-    expect(shortsOf(regulator('5V', '3V3'))).toEqual([]);
-    expect(shortsOf(adjustable('5V', 'X'), fuse('X', '3V3'))).toEqual([]);
-    expect(shortsOf(diode('3V3', '5V'))).toEqual([]);
+    expect(shortsOf(button('5V', 'GND'), fuse('5V', 'X'), fuse('X', 'GND'))).toEqual(['5V F1 F2']);
   });
 });
 
 describe('the same mistake stands there once', () => {
   it.each<[string, string[], Placed[]]>([
-    ['5 V at 3.3 V, and that at GND', ['5V > 3V3 F1', '3V3 > GND F2'], [fuse('5V', '3V3'), fuse('3V3', 'GND')]],
-    ['VIN feeds 5 V, and that is at GND', ['5V > GND F1'], [regulator('VIN', '5V'), fuse('5V', 'GND')]],
-    ['the jack at VIN, and 5 V at GND', ['5V > GND F2'], [fuse('DC_IN', 'VIN'), regulator('VIN', '5V'), fuse('5V', 'GND')]]
+    ['5 V at 3.3 V, and that at GND', ['3V3 F2'], [fuse('5V', '3V3'), fuse('3V3', 'GND')]],
+    ['VIN feeds 5 V, and that is at GND', ['5V F1'], [regulator('VIN', '5V'), fuse('5V', 'GND')]],
+    ['the jack at VIN, and 5 V at GND', ['5V F2'], [fuse('DC_IN', 'VIN'), regulator('VIN', '5V'), fuse('5V', 'GND')]]
   ])('%s', (_name, expected, placed) => {
     expect(shortsOf(...placed)).toEqual(expected);
   });
@@ -166,17 +147,16 @@ describe('every board', () => {
 
 describe('a random circuit', () => {
   const NETS = ['5V', '3V3', 'GND', 'X', 'Y'];
-  const PAIRS = [['5V', 'GND'], ['5V', '3V3'], ['3V3', 'GND']] as const;
 
   /** Tries every position of the slide switches, and one other moving part at a time. */
   function expected({ parts }: CircuitDocument): Map<string, boolean> {
     const fixed = fixedContacts(parts, 'fuse', 'diode');
     const others = parts.filter((p) => ['button', 'nmos', 'relay'].includes(p.partDefId));
     const alone: ReadonlyArray<Contact>[] = [[], ...others.flatMap((p) => [contactsOf(p, 0), contactsOf(p, 1)])];
-    const joins = (from: string, to: string, contacts: ReadonlyArray<Contact>): boolean => netsFrom(`NET_${from}`, contacts).has(`NET_${to}`);
-    return new Map(PAIRS
-      .filter(([from, to]) => slideSettings(parts).some((slid) => alone.some((moved) => joins(from, to, [...fixed, ...slid, ...moved]))))
-      .map(([from, to]) => [`${from} > ${to}`, joins(from, to, fixed)]));
+    const isAtGnd = (rail: string, contacts: ReadonlyArray<Contact>): boolean => netsFrom(rail, contacts).has('NET_GND');
+    return new Map(['NET_5V', 'NET_3V3']
+      .filter((rail) => slideSettings(parts).some((slid) => alone.some((moved) => isAtGnd(rail, [...fixed, ...slid, ...moved]))))
+      .map((rail) => [rail, isAtGnd(rail, fixed)]));
   }
 
   function randomParts(dice: Dice): Placed[] {
@@ -196,11 +176,10 @@ describe('a random circuit', () => {
           expect([...wanted.keys()], `seed ${seed}`).toEqual([]);
           break;
         }
-        for (const { from, to, refs, isClosed } of shorts) {
-          const pair = `${from.label} > ${to.label}`;
-          expect(wanted.get(pair), `seed ${seed} ${pair}`).toBe(isClosed);
+        for (const { net, refs, isClosed } of shorts) {
+          expect(wanted.get(net.id), `seed ${seed} ${net.id}`).toBe(isClosed);
           const named = { ...circuit, parts: circuit.parts.filter((p) => refs.includes(p.refDes)) };
-          expect(expected(named).get(pair), `seed ${seed} ${pair}`).toBe(isClosed);
+          expect(expected(named).get(net.id), `seed ${seed} ${net.id}`).toBe(isClosed);
           counts[isClosed ? 'closed' : 'sometimes']++;
         }
         const { id } = shorts[0].via;
@@ -220,16 +199,14 @@ describe('the warning', () => {
   it('says what is wrong and what to do', () => {
     expect(textsOf(fuse('5V', 'X'), diode('X', 'GND'))).toEqual(['Short circuit through F1, D1: nothing between 5V and GND draws current. Take this connection out before the board gets power.']);
     expect(textsOf(button('3V3', 'GND'))).toEqual(['Short circuit as soon as the way through SW1 is closed: then nothing between 3V3 and GND draws current. Change the wiring before the board gets power.']);
-    expect(textsOf(fuse('5V', '3V3'))).toEqual(['5V reaches 3V3 through F1: the voltage there is then too high and can damage everything connected to it. Take this connection out before the board gets power.']);
-    expect(textsOf(button('5V', '3V3'))).toEqual(['5V reaches 3V3 as soon as the way through SW1 is closed: the voltage there is then too high and can damage everything connected to it. Change the wiring before the board gets power.']);
   });
 
   it.each([
-    ['de', 'Kurzschluss über F1: Zwischen 5V und GND', 'Kurzschluss, sobald der Weg über SW1 geschlossen ist: Zwischen 5V und GND', '5V gelangt über F1 auf 3V3', '5V gelangt auf 3V3, sobald der Weg über SW1'],
-    ['sq', 'Lidhje e shkurtër përmes F1: mes 5V dhe GND', 'Lidhje e shkurtër sapo të mbyllet rruga përmes SW1: atëherë mes 5V dhe GND', '5V arrin te 3V3 përmes F1', '5V arrin te 3V3 sapo të mbyllet rruga përmes SW1']
-  ] as const)('in %s', async (lang, always, sometimes, joined, joinedSometimes) => {
+    ['de', 'Kurzschluss über F1: Zwischen 5V und GND', 'Kurzschluss, sobald der Weg über SW1 geschlossen ist: Zwischen 5V und GND'],
+    ['sq', 'Lidhje e shkurtër përmes F1: mes 5V dhe GND', 'Lidhje e shkurtër sapo të mbyllet rruga përmes SW1: atëherë mes 5V dhe GND']
+  ] as const)('in %s', async (lang, always, sometimes) => {
     await setLocaleAsync(lang);
-    const placed = [fuse('5V', 'GND'), button('5V', 'GND'), fuse('5V', '3V3'), button('5V', '3V3')];
-    expect(placed.map((p) => textsOf(p))).toEqual([always, sometimes, joined, joinedSometimes].map((text) => [expect.stringContaining(text)]));
+    const placed = [fuse('5V', 'GND'), button('5V', 'GND')];
+    expect(placed.map((p) => textsOf(p))).toEqual([always, sometimes].map((text) => [expect.stringContaining(text)]));
   });
 });

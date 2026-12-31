@@ -19,7 +19,7 @@ import type {
   SupplyStation,
   SupplyStatus
 } from '../../types';
-import { minInputVoltage, resolveBoardNet } from '../board-nets';
+import { maxInputVoltage, minInputVoltage, resolveBoardNet } from '../board-nets';
 import { adcLimitV, findMonitorDivider } from './battery-monitor';
 import { capacityAt, cellPackLabel, getCellModel, usedShareAt } from './cells';
 import { canSwitchOff } from './connector-loads';
@@ -289,7 +289,7 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
     requiredV,
     // Without load nothing drops at a fuse: this is the highest voltage the pin can get.
     pinV: behindLead(input ? lead : longest, fresh),
-    pinLimitV: input ? ((setup.modulesOnInput ? input.moduleMaxV : undefined) ?? input.maxV ?? null) : null,
+    pinLimitV: input ? maxInputVoltage(input, setup.modulesOnInput) : null,
     loadMa,
     ownMa,
     ...findLoadLimit(source, allParts, split),

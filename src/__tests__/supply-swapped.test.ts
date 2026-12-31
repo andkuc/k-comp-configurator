@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { addDiscretePart, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, listShieldConnectors, resolvePartChoice } from '../core/circuit';
-import { resolveBoardNet } from '../core/board-nets';
+import { listWirableSharedNets } from '../core/board-nets';
 import { getWouldBeLoad } from '../core/hardware';
 import { computeSupplyStatuses } from '../core/power';
 import { setLocale, setLocaleAsync } from '../i18n/index';
@@ -86,21 +86,21 @@ describe('swapped wires', () => {
 });
 
 describe('a random circuit', () => {
-  const NETS = ['BAT', 'BACK', 'GND', 'VIN', 'DC_IN', '5V', 'X'];
-  const INPUTS = (BOARD.powerInputs ?? []).map((i) => resolveBoardNet(BOARD, i.plusPin).id);
+  const NETS = ['BAT', 'BACK', 'GND', 'VIN', 'DC_IN', '5V', '3V3', 'X'];
+  const SUPPLIES = listWirableSharedNets(BOARD).filter(({ net }) => net.kind === 'power').map(({ net }) => net.id);
 
   function randomCircuit(dice: Dice, makers: ReadonlyArray<(a: string, b: string, c: string) => Placed>): CircuitDocument {
     const net = (): string => dice.pick(NETS)!;
     return circuitOf(battery(net(), net(), { cells: 6 }), ...Array.from({ length: 1 + dice.below(5) }, () => dice.pick(makers)!(net(), net(), net())));
   }
 
-  it('has swapped wires exactly when some position of its switches joins plus with GND and minus with an input', () => {
+  it('has swapped wires exactly when some position of its switches joins plus with GND and minus with a supply net of the board', () => {
     const counts = { reversed: 0, other: 0 };
     for (let seed = 1; seed <= 1500; seed++) {
       const circuit = randomCircuit(createDice(seed), [fuse, diode, slide]);
       const [{ pinNets: wires }, ...parts] = circuit.parts;
       const isReversed = slideSettings(parts).some((slid) => netsFrom(wires['+'], [...fixedContacts(parts, 'fuse'), ...slid]).has('NET_GND')
-        && [...netsFrom(wires['-'], [...fixedContacts(parts, 'fuse', 'diode'), ...slid])].some((net) => INPUTS.includes(net)));
+        && [...netsFrom(wires['-'], [...fixedContacts(parts, 'fuse', 'diode'), ...slid])].some((net) => SUPPLIES.includes(net)));
       expect(statusOf(circuit).state === 'reversed', `seed ${seed}`).toBe(isReversed);
       counts[isReversed ? 'reversed' : 'other']++;
     }

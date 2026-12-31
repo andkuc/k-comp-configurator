@@ -5,7 +5,7 @@ import { boardOf } from '../../boards';
 import { canConnectToJack, canMeasureBattery, listShieldConnectors, type LeadPartKind } from '../../core/circuit';
 import {
   formatHours, formatNumber, formatVolts, getCompDef, getDisplayLabel, heaviestOnBoard, inputLabel, monitorText, pickBatteryPin, railLabel, sourceLabel,
-  supplyFindingText, wiringFaultText
+  supplyFindingText, wiringFaultTexts
 } from '../../core/hardware';
 import { html, type Html } from '../../core/html';
 import { batteryWarnV } from '../../core/patterns';
@@ -37,7 +37,7 @@ const STATION_TEXT = { fuse: 'supply.fuse', diode: 'supply.diode', 'linear-regul
 
 function summarize(board: BoardProfile, status: SupplyStatus): { readonly light: Light; readonly text: string } {
   const r = status.report;
-  const fault = wiringFaultText(status);
+  const [fault] = wiringFaultTexts(status);
   if (fault) return { light: 'bad', text: fault };
   if (!r) return { light: 'off', text: status.waitsFor ? t('supply.waitsFor', { ref: status.waitsFor }) : t('supply.open') };
   const first = r.findings.find((f) => f.severity === 'error') ?? r.findings.find((f) => f.severity === 'warning');
@@ -122,10 +122,7 @@ function getMonitorState(design: Design, doc: CircuitDocument, { report, monitor
   return { text: '', buttons: [{ action: 'measure', label: 'supply.measure' }] };
 }
 
-function renderDetailsHtml(board: BoardProfile, status: SupplyStatus, r: SupplyReport, monitorLine: string, showExpert: boolean): Html {
-  const problems = r.findings.filter((f) => f.severity !== 'hint');
-  const findings = problems
-    .map((f) => html`<li>${supplyFindingText(board, status, r, f)}</li>`);
+function renderDetailsHtml(board: BoardProfile, r: SupplyReport, monitorLine: string, showExpert: boolean): Html {
   const heat = showExpert && r.heat && r.heat.watts >= 0.05
     ? html`<p>${t('supply.heat', { ref: r.heat.ref, watts: formatNumber(r.heat.watts, 1), rise: Math.round(r.heat.riseK) })}</p>`
     : '';
@@ -137,8 +134,16 @@ function renderDetailsHtml(board: BoardProfile, status: SupplyStatus, r: SupplyR
     ${renderModuleLoadsHtml(r)}
     ${monitorLine ? html`<p data-supply-monitor>${monitorLine}</p>` : ''}
     ${heat}
-    ${renderStepsHtml(r)}
-    ${problems.length > (status.short ? 0 : 1) ? html`<ul class="supply-findings">${findings}</ul>` : ''}`;
+    ${renderStepsHtml(r)}`;
+}
+
+/** All that is wrong besides the sentence at the top. Without a fault of the wires, the findings stand there together once there are two. */
+function renderFindingsHtml(board: BoardProfile, status: SupplyStatus): Html | '' {
+  const { report } = status;
+  const [fault, ...moreFaults] = wiringFaultTexts(status);
+  const findings = report ? report.findings.filter((f) => f.severity !== 'hint').map((f) => supplyFindingText(board, status, report, f)) : [];
+  const texts = fault || findings.length > 1 ? [...moreFaults, ...findings] : [];
+  return texts.length > 0 ? html`<ul class="supply-findings">${texts.map((text) => html`<li>${text}</li>`)}</ul>` : '';
 }
 
 const INSERT_TEXT = { diode: 'supply.insertDiode', switch: 'supply.insertSwitch', fuse: 'supply.insertFuse' } as const;
@@ -185,8 +190,8 @@ export function renderSupplyCardHtml(design: Design, doc: CircuitDocument, statu
       html`<button type="button" class="btn btn-xs${action === 'fit' ? ' btn-primary' : ''}" data-supply-monitor-action="${action}" data-supply-part="${status.partId}">${t(label)}</button>`)
   ].filter(Boolean);
   const body = status.report
-    ? html`<details class="supply-details" ${isOpen ? 'open' : ''}><summary>${summary}</summary>${renderDetailsHtml(board, status, status.report, monitor.text, showExpert)}</details>`
-    : html`<div>${summary}</div>`;
+    ? html`<details class="supply-details" ${isOpen ? 'open' : ''}><summary>${summary}</summary>${renderDetailsHtml(board, status.report, monitor.text, showExpert)}${renderFindingsHtml(board, status)}</details>`
+    : html`<div>${summary}</div>${renderFindingsHtml(board, status)}`;
   return frame(html`${body}${renderShortCircuitNote(status.report)}${hintHtml}${buttons.length > 0 && html`<div class="supply-actions">${buttons}</div>`}${renderShieldWayHtml(board, doc, status)}`);
 }
 

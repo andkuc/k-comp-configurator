@@ -3,8 +3,8 @@
 // Designs that have nothing to do with the project in the store: calculations, rules and views take them as they are (#54 C3).
 import { boardOf } from '../../boards';
 import { deriveWorkspace } from '../../core/derive-workspace';
-import { applyPlannedInstance, evaluateConstraintRules, planComponentInstance, type HardwareConstraintRule } from '../../core/hardware';
-import { listPinLoads, listPinVoltages, listRailShorts } from '../../core/power';
+import { applyPlannedInstance, evaluateConstraintRules, listModulePinIds, planComponentInstance, type HardwareConstraintRule } from '../../core/hardware';
+import { listPinLoads, listPinVoltages, listRailShorts, listRaisedRails } from '../../core/power';
 import type { DerivedWorkspace, Design, DriverPackCore, EditableInstance, WarningItem } from '../../types';
 
 /** Nothing but the board, with the breadboard carrier the board starts with. */
@@ -47,5 +47,6 @@ export const warningsOf = (design: Design, rules: ReadonlyArray<HardwareConstrai
     driverPack,
     pinLoads: listPinLoads(boardOf(design), design.circuit),
     pinVoltages: listPinVoltages(boardOf(design), design.circuit),
-    railShorts: listRailShorts(boardOf(design), design.circuit)
+    railShorts: listRailShorts(boardOf(design), design.circuit),
+    raisedRails: listRaisedRails(boardOf(design), design.circuit, listModulePinIds(design))
   }, rules);

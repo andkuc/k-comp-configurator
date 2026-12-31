@@ -3,16 +3,9 @@
 // Constraint Rule: more voltage at a signal pin than the chip is made for, from a battery, an adapter, a regulator or 5 V on a 3.3 V board
 import { t } from '../../../i18n/index';
 import type { WarningItem } from '../../../types';
-import { pinLimitV, readSupplySource, type PinVoltage } from '../../power';
-import { formatNumber, formatVolts, sourceLabel } from '../supply-text';
+import { pinLimitV, type PinVoltage } from '../../power';
+import { formatNumber, formatVolts, originLabel } from '../supply-text';
 import type { HardwareConstraintRule, HardwareRuleContext } from './types';
-
-/** `BT1 (6× AA)`, `U1 (LM7805)` or `+5V`. */
-function originLabel(from: PinVoltage['from']): string {
-  if ('rail' in from) return from.rail.label;
-  const source = readSupplySource(from.part)?.source;
-  return `${from.part.refDes} (${source ? sourceLabel(source) : from.part.valueLabel})`;
-}
 
 export const pinVoltageRule: HardwareConstraintRule = {
   id: 'pin-voltage',
