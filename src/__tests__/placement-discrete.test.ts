@@ -28,6 +28,7 @@ import {
 } from '../ui/workbench/placement/session';
 import { captureSnapshot, derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
+import { until } from './helpers/waiting';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
 
@@ -85,7 +86,7 @@ function bindShortcutsOnce(): void {
 
 async function startRepeat(defId = 'resistor'): Promise<void> {
   palette(defId).click();
-  await vi.waitFor(() => expect(getPlacementSnapshot()?.id).toBe(defId));
+  await until(() => expect(getPlacementSnapshot()?.id).toBe(defId));
 }
 
 describe('#71 addDiscretePart() rotation option', () => {
@@ -320,7 +321,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     expect(getPlacementSnapshot()?.rotation).toBe(0);
     cancelPlacement();
     palette('pin-header').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
-    await vi.waitFor(() => expect(parts().map((p) => p.partDefId)).toContain('pin-header'));
+    await until(() => expect(parts().map((p) => p.partDefId)).toContain('pin-header'));
     expect(parts().find((p) => p.partDefId === 'pin-header')?.rotation).toBe(90);
   });
 
@@ -338,7 +339,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     await startRepeat();
     placeGhost(spot(0));
     palette('led').click();
-    await vi.waitFor(() => expect(getPlacementSnapshot()?.id).toBe('led'));
+    await until(() => expect(getPlacementSnapshot()?.id).toBe('led'));
     expect(getPlacementSnapshot()!.label).toBe('D1');
     expect(palette('resistor').classList.contains('is-placing')).toBe(false);
     expect(palette('led').classList.contains('is-placing')).toBe(true);
@@ -348,7 +349,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     expect(parts().map((p) => p.refDes)).toEqual(['R1', 'D1']);
 
     appBus.emit('placement:request', { id: 'bmp280' });
-    await vi.waitFor(() => expect(getPlacementSnapshot()?.kind).toBe('module'));
+    await until(() => expect(getPlacementSnapshot()?.kind).toBe('module'));
     expect(palette('led').classList.contains('is-placing')).toBe(false);
     placeGhost(null);
     expect(isPlacementActive()).toBe(false);
@@ -366,7 +367,7 @@ describe('#71 placement session (discrete parts, repeat mode)', () => {
     expect(isPlacementActive()).toBe(false);
 
     palette('capacitor-ceramic').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
-    await vi.waitFor(() => expect(parts()).toHaveLength(2));
+    await until(() => expect(parts()).toHaveLength(2));
     expect(isPlacementActive()).toBe(false);
     expect(parts()[1].refDes).toBe('C1');
     expect(parts()[1].workbenchPos).toBeUndefined();

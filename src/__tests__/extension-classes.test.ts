@@ -12,6 +12,7 @@ import { bindCompileSection, renderCompileSectionHtml } from '../ui/modals/setti
 import { cascade, cssRules, element, valueAt } from './helpers/css-cascade';
 import { byClass, compounds, idleClasses, scanMarkup, type Markup } from './helpers/markup-classes';
 import { openSources } from './helpers/string-values';
+import { until } from './helpers/waiting';
 
 /** Classes that may stay without a rule, each with its file, and why. */
 const NO_RULE_NEEDED: Record<string, string> = {
@@ -129,10 +130,10 @@ describe('#154 AI settings look like the compile servers', () => {
     click('[data-ai-test="b"]');
     expect([...row().children].map((c) => c.className)).toEqual(['settings-srv-main', 'settings-srv-probe is-loading']);
     answer(new Response(JSON.stringify({ data: [{ id: 'model-b' }] }), { status: 200 }));
-    await vi.waitFor(() => expect([...row().children].map((c) => c.className)).toEqual(['settings-srv-main', 'settings-srv-probe is-ok']));
+    await until(() => expect([...row().children].map((c) => c.className)).toEqual(['settings-srv-main', 'settings-srv-probe is-ok']));
     click('[data-ai-test="b"]');
     answer(new Response('', { status: 401 }));
-    await vi.waitFor(() => expect([...row().children].map((c) => c.className)).toEqual(['settings-srv-main', 'settings-srv-probe is-err']));
+    await until(() => expect([...row().children].map((c) => c.className)).toEqual(['settings-srv-main', 'settings-srv-probe is-err']));
   });
 
   it('the error of the form stands between fields and note, and an empty list has the box of the list', () => {

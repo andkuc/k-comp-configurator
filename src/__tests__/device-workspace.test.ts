@@ -28,6 +28,7 @@ import { addCodeBlock, addComponent, openProject } from '../store/project';
 import { projectFile } from './helpers/project-file';
 import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
+import { until } from './helpers/waiting';
 
 function createMockSerialApi(chunks: string[], vendorId = 0x303a, productId = 0x1001) {
   const written: string[] = [];
@@ -137,9 +138,7 @@ describe('WebSerialTransport & USB Bridge Identification (v0.4.0)', () => {
     expect(mock.getOpenedBaud()).toBe(115200);
     expect(transport.getState()).toBe('monitoring');
 
-    // Allow microtasks to drain the ReadableStream chunks
-    await new Promise((r) => setTimeout(r, 20));
-    expect(received).toEqual(['temp:23.4, hum:58.1', 'Ready!']);
+    await until(() => expect(received).toEqual(['temp:23.4, hum:58.1', 'Ready!']));
 
     await transport.writeText('STATUS\n');
     expect(mock.written).toEqual(['STATUS\n']);
@@ -172,11 +171,8 @@ describe('SimulatorTransport & DeviceSessionController (v0.4.0)', () => {
     }), 115200, 25);
 
     expect(session.isConnected()).toBe(true);
-    await new Promise((r) => setTimeout(r, 90));
-
-    const snap = session.getSnapshot();
-    expect(snap.plotChannels).toEqual(['ax', 'ay', 'az']);
-    expect(snap.sampleCount).toBeGreaterThanOrEqual(1);
+    await until(() => expect(session.getSnapshot().sampleCount).toBeGreaterThanOrEqual(1));
+    expect(session.getSnapshot().plotChannels).toEqual(['ax', 'ay', 'az']);
 
     await session.sendText('STATUS');
     const logTxt = session.exportLogText();
@@ -232,8 +228,7 @@ describe('Device Workspace Serial Monitor UI & Persistent Session Lifecycle (v0.
 
     // Start Demo Stream directly via UI button
     stage.querySelector<HTMLButtonElement>('#btnDevSim')!.click();
-    await new Promise((r) => setTimeout(r, 240));
-    expect(deviceSession.isConnected()).toBe(true);
+    await until(() => expect(deviceSession.isConnected()).toBe(true));
 
     // Switch back to Hardware -> session stays LIVE and Device tab shows green live dot!
     setActiveWorkspace('hardware');
@@ -316,10 +311,11 @@ describe('Canvas 2D Live Plotter Math, Controls & Split View (v0.4.1)', () => {
     // Return to Split and start Demo Stream -> BMI160 channels (ax, ay, az) appear as toggleable legend chips
     stage.querySelector<HTMLButtonElement>('[data-dev-view-mode="split"]')!.click();
     stage.querySelector<HTMLButtonElement>('#btnDevSim')!.click();
-    await new Promise((r) => setTimeout(r, 260));
-
-    const chChips = Array.from(stage.querySelectorAll<HTMLButtonElement>('[data-plot-ch]'));
-    expect(chChips.map((b) => b.dataset.plotCh)).toEqual(['ax', 'ay', 'az']);
+    const chChips = await until(() => {
+      const chips = [...stage.querySelectorAll<HTMLButtonElement>('[data-plot-ch]')];
+      expect(chips.map((b) => b.dataset.plotCh)).toEqual(['ax', 'ay', 'az']);
+      return chips;
+    });
 
     // Clicking a channel chip toggles its muted state cleanly
     chChips[0].click();
@@ -441,10 +437,8 @@ describe('ECG Timebase, Hardware Timestamps, Measurement Cursor & Opt-In Radix-2
 
     // Start 200 Hz AD8232 ECG Demo Stream -> rate badge shows HW clock!
     stage.querySelector<HTMLButtonElement>('#btnDevSim')!.click();
-    await new Promise((r) => setTimeout(r, 260));
-
+    await until(() => expect(stage.querySelector('#devPlotRateBadge')!.textContent).toContain('HW'));
     expect(deviceSession.getPlotChannels()).toEqual(['ecg']);
-    expect(stage.querySelector('#devPlotRateBadge')!.textContent).toContain('HW');
 
     // Toggle Opt-In FFT mode -> timebase hides cleanly, FFT button becomes active
     stage.querySelector<HTMLButtonElement>('[data-plot-mode="fft"]')!.click();

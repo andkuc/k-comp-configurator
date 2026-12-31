@@ -14,6 +14,7 @@ import { element, valueAt } from './helpers/css-cascade';
 import { pointer } from './helpers/shield-touch-env';
 import { WINDOW_H, installVisualViewport } from './helpers/visual-viewport';
 import { derive, state } from './helpers/project-state';
+import { until } from './helpers/waiting';
 
 const viewer = vi.hoisted(() => ({ lost: null as null | (() => void), dispose: vi.fn() }));
 vi.mock('../workspaces/views/shield/viewer3d/index', () => ({
@@ -257,7 +258,7 @@ describe('#96 3D section and a lost graphics context', () => {
   it('the section is the 3D view, and whatever leaves 3D reports the board', async () => {
     open(390);
     mod.onSectionChange!('3d');
-    await vi.waitFor(() => expect(viewer.lost).not.toBeNull());
+    await until(() => expect(viewer.lost).not.toBeNull());
     expect(view()).toBe('3d');
     sections = [];
     click('[data-tool-mode="select"]');
@@ -270,7 +271,7 @@ describe('#96 3D section and a lost graphics context', () => {
       open(width);
       const open3d = (): void => { if (width < 1024) mod.onSectionChange!('3d'); else click('[data-view-mode="3d"]'); };
       open3d();
-      await vi.waitFor(() => expect(viewer.lost).not.toBeNull());
+      await until(() => expect(viewer.lost).not.toBeNull());
       viewer.dispose.mockClear();
       viewer.lost!();
       expect(viewer.dispose).toHaveBeenCalledTimes(1);
@@ -279,7 +280,7 @@ describe('#96 3D section and a lost graphics context', () => {
       expect(toasts).toEqual(['shield.webglLost']);
       viewer.lost = null;
       open3d();
-      await vi.waitFor(() => expect(viewer.lost).not.toBeNull());
+      await until(() => expect(viewer.lost).not.toBeNull());
       expect(view()).toBe('3d');
     });
   }

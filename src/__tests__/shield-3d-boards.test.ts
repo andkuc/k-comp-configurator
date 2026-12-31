@@ -13,6 +13,7 @@ import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { createShield3DViewer, type Camera3DPreset, type Shield3DViewerHandle } from '../workspaces/views/shield/viewer3d/index';
 import { getFitDistance, getShown3D } from '../workspaces/views/shield/viewer3d/shown-boards';
 import { derive, state } from './helpers/project-state';
+import { until } from './helpers/waiting';
 
 const gl = vi.hoisted(() => ({
   scene: null as unknown,
@@ -179,7 +180,7 @@ describe.each([[KCOMP, 'the Shield is on top'], [ESP, 'the board is on top']])('
     expect(drawn(store)).toEqual(SHIELD);
     const second = meshes();
     gl.textures.forEach((come) => come());
-    await vi.waitFor(() => expect(meshes().some((o) => second.includes(o) && o instanceof THREE.Mesh)).toBe(false));
+    await until(() => expect(meshes().some((o) => second.includes(o) && o instanceof THREE.Mesh)).toBe(false));
     expect(drawn(store)).toEqual(SHIELD);
   });
 
@@ -265,8 +266,8 @@ describe('#141 the switch in the workspace', () => {
     const alive = document.querySelector('.shield-3d-canvas');
     if (window.innerWidth < 1024) mod.onSectionChange!('3d');
     else click('[data-view-mode="3d"]');
-    if (!alive) await vi.waitFor(() => expect(gl.created).toBe(before + 1));
-    await vi.waitFor(() => expect(scene()?.getObjectByName('mating-pins')).toBeTruthy());
+    if (!alive) await until(() => expect(gl.created).toBe(before + 1));
+    await until(() => expect(scene()?.getObjectByName('mating-pins')).toBeTruthy());
   }
   afterEach(() => {
     mod.unmount();
@@ -329,8 +330,8 @@ describe('#141 the switch in the workspace', () => {
     const viewers = gl.created;
     gl.scene = null;
     mod.onLocaleChange!(); // everything is drawn again, with a new viewer
-    await vi.waitFor(() => expect(gl.created).toBe(viewers + 1));
-    await vi.waitFor(() => expect(scene()?.getObjectByName('mating-pins')).toBeTruthy());
+    await until(() => expect(gl.created).toBe(viewers + 1));
+    await until(() => expect(scene()?.getObjectByName('mating-pins')).toBeTruthy());
     expect([pressed()[1], boardIsDrawn(), slider().disabled]).toEqual(['shield:true', false, true]);
     const first = pose();
     click('[data-cam3d="iso"]');

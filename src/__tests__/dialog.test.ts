@@ -4,7 +4,7 @@
 // button, backdrop and Escape, plus the shared layer (redrawn content, menus that closed, two layers, a view that is gone).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { html } from '../core/html';
 import { state } from '../store/state';
 import { appBus } from '../store/bus';
@@ -24,9 +24,8 @@ import { cascade, cssRules, declarations } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
 import { canvasSelection } from '../store/canvas-selection';
 import { derive } from './helpers/project-state';
+import { nextTask, until } from './helpers/waiting';
 
-/** The guide and the charter import their chunk on the first call. */
-const LAZY_LOAD_MS = 10_000;
 const $ = (sel: string): HTMLElement => {
   const el = document.querySelector<HTMLElement>(sel);
   if (!el) throw new Error(`missing: ${sel}`);
@@ -35,8 +34,6 @@ const $ = (sel: string): HTMLElement => {
 const active = (): Element | null => document.activeElement;
 const isOpen = (sel: string): boolean => !$(sel).classList.contains('hidden');
 const inertCount = (): number => document.querySelectorAll('[inert]').length;
-/** Mutation observer and `queueMicrotask`. */
-const settle = (): Promise<void> => new Promise((done) => { setTimeout(done, 0); });
 
 function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
   const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
@@ -94,7 +91,7 @@ const DIALOGS: DialogCase[] = [
 const byName = (name: string): DialogCase => DIALOGS.find((d) => d.name === name)!;
 async function opened(d: DialogCase): Promise<string> {
   const back = d.open();
-  await vi.waitFor(() => expect(isOpen(d.root), d.name).toBe(true), { timeout: LAZY_LOAD_MS });
+  await until(() => expect(isOpen(d.root), d.name).toBe(true));
   return back;
 }
 
@@ -128,7 +125,7 @@ beforeEach(() => {
 afterEach(async () => {
   closeSheet();
   press('Escape');
-  await settle();
+  await nextTask();
   expect(inertCount(), 'the page is free again').toBe(0);
 });
 
@@ -160,7 +157,7 @@ describe('#131 every dialog', () => {
     last.blur();
     press('Tab');
     expect(active(), 'Tab from nowhere comes back in').toBe(first);
-  }, LAZY_LOAD_MS);
+  });
 
   it.each(DIALOGS)('$name: close button, backdrop and Escape give the focus back', async (d) => {
     const ways: Array<[string, () => void]> = [
@@ -171,11 +168,11 @@ describe('#131 every dialog', () => {
     for (const [way, close] of ways) {
       const back = await opened(d);
       close();
-      await vi.waitFor(() => expect(isOpen(d.root), way).toBe(false));
+      await until(() => expect(isOpen(d.root), way).toBe(false));
       expect(active(), way).toBe($(back));
       expect(inertCount(), way).toBe(0);
     }
-  }, LAZY_LOAD_MS);
+  });
 
   it('a click inside is none on the backdrop', async () => {
     await opened(byName('about'));
@@ -191,10 +188,10 @@ describe('#131 focus return', () => {
     $('#btnMobileMenu').click();
     activate(name === 'settings' ? '#btnOpenSettings' : '#btnProjectCharter');
     expect($('#topbarActions').classList.contains('open'), 'the menu closed').toBe(false);
-    await vi.waitFor(() => expect(isOpen(d.root)).toBe(true), { timeout: LAZY_LOAD_MS });
+    await until(() => expect(isOpen(d.root)).toBe(true));
     activate(d.close);
     expect(active()).toBe($('#btnMobileMenu'));
-  }, LAZY_LOAD_MS);
+  });
 
   it('finds a trigger that was drawn again meanwhile', async () => {
     const d = byName('component info');
@@ -256,29 +253,29 @@ describe('#131 content that is drawn again', () => {
     await opened(byName('settings'));
     const preset = '[data-settings-preset="beginner"]';
     const old = activate(preset);
-    await settle();
+    await nextTask();
     expect(old.isConnected).toBe(false);
     expect(active()).toBe($(preset));
     activate('[data-settings-preset="professional"]');
-    await settle();
+    await nextTask();
     expect(active()).toBe($('[data-settings-preset="professional"]'));
   });
 
   it('guide: filter keeps it, overview to detail and back start at the content, the trigger stays', async () => {
     const back = await opened(byName('technique guide'));
     activate('[data-pguide-group="tier"], [data-pguide-group]:not(.active)');
-    await settle();
+    await nextTask();
     expect(active()?.matches('[data-pguide-group]')).toBe(true);
     activate('[data-bguide-open]');
-    await settle();
+    await nextTask();
     expect(active()).toBe($('#blockModalBody'));
     activate('#btnBlockBackOverview');
-    await settle();
+    await nextTask();
     expect(active(), 'the button is hidden in the overview').toBe($('#blockModalBody'));
     press('Escape');
-    await vi.waitFor(() => expect(isOpen('#blockInfoModal')).toBe(false));
+    await until(() => expect(isOpen('#blockInfoModal')).toBe(false));
     expect(active()).toBe($(back));
-  }, LAZY_LOAD_MS);
+  });
 
   it('a field that was left on purpose does not get it back (the keyboard would pop up)', async () => {
     const card = $('#aboutModalBody');
@@ -286,9 +283,9 @@ describe('#131 content that is drawn again', () => {
     card.innerHTML = '<input id="field">';
     $('#field').focus();
     $('#field').blur();
-    await settle();
+    await nextTask();
     card.innerHTML = '<input id="field">';
-    await settle();
+    await nextTask();
     expect(active()).toBe(document.body);
   });
 });
@@ -347,9 +344,9 @@ describe('#131 flash info in the Device workspace', () => {
   beforeAll(async () => {
     initWorkspaceShell();
     await activateWorkspace('device');
-    await vi.waitFor(() => $(ROOT), { timeout: LAZY_LOAD_MS });
+    await until(() => $(ROOT));
     $('#btnDevUploadOpts').click();
-  }, LAZY_LOAD_MS);
+  });
 
   it('takes the focus, shuts the view around it and gives the focus back', () => {
     for (const close of [() => activate('#btnDevFlashInfoClose'), () => $(ROOT).click(), () => press('Escape')]) {

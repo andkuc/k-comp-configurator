@@ -101,6 +101,23 @@ export function isEngineOutOfReach(rel, target) {
   return isIn(LAZY_ENGINES, target) && !isIn([...LAZY_ENGINES, ...ENGINE_VIEWS], rel);
 }
 
+/** [WAITING] How tests wait stands in one file (#254). */
+export const WAITING_MODULE = 'src/__tests__/helpers/waiting.ts';
+
+/** [WAITING] Waits with a limit of their own, which on a busy computer is too short, and sleeps that hope the result is there by then. */
+const OWN_WAITS = [
+  ['waitFor()', /\bwaitFor\s*\(/],
+  ['waitUntil()', /\bwaitUntil\s*\(/],
+  ['expect.poll()', /\bexpect\s*\.\s*poll\s*\(/],
+  ['setTimeout() in a promise', /\bnew\s+Promise\b(?:<[^>]*>)?\s*\(\s*\(?[^()]*\)?\s*=>\s*\{?\s*(?:\w+\s*\.\s*)?setTimeout\s*\(/]
+];
+
+/** The errors of one comment-stripped file of the tests. */
+export function judgeWaiting(rel, code) {
+  const found = rel === WAITING_MODULE ? [] : OWN_WAITS.filter(([, re]) => re.test(code)).map(([name]) => name);
+  return found.length === 0 ? [] : [`[WAITING] ${rel} waits with ${found.join(', ')}; use until() for a result, or nextTask() or pause(), from ${WAITING_MODULE}`];
+}
+
 /** Evaluates the four rules over all runtime files and returns `{ errors, hints }`. */
 export function evaluateRatchets(records, opts = {}) {
   const stateCeiling = opts.stateCeiling ?? STATE_IMPORT_CEILING;

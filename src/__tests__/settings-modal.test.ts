@@ -13,6 +13,7 @@ import { resetLevelSectionUiState } from '../ui/modals/settings/level-section';
 import { applyFeatureSettingsToDom } from '../ui/topbar-chrome';
 import { closeSettingsModal, getActiveSettingsSection, openSettingsModal } from '../ui/modals/settings';
 import { clearKcompBrowserData, setReloadHandlerForTests } from '../ui/modals/settings/project-section';
+import { until } from './helpers/waiting';
 
 const body = (): HTMLElement => document.getElementById('settingsModalBody')!;
 const navBtn = (id: string): HTMLButtonElement => body().querySelector<HTMLButtonElement>(`[data-settings-nav="${id}"]`)!;
@@ -315,8 +316,8 @@ describe('Settings › Display: theme & language next to the text sizes (#67)', 
     expect(toasts).toEqual([]);
 
     displayPanel().querySelector<HTMLButtonElement>('[data-settings-lang="de"]')!.click();
-    await vi.waitFor(() => expect(getLocale()).toBe('de'));
-    await vi.waitFor(() => expect(toasts.length).toBe(1));
+    await until(() => expect(getLocale()).toBe('de'));
+    await until(() => expect(toasts.length).toBe(1));
     expect(toasts[0]).toContain('Deutsch');
   });
 });

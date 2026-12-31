@@ -22,6 +22,7 @@ import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-cap
 import { C11, circuitOf, ESP32, KCOMP, padOf, placedAt, stackOf, withModules } from './helpers/section-scenes';
 import { pointer } from './helpers/shield-touch-env';
 import { derive, state, useBoard } from './helpers/project-state';
+import { pause, until } from './helpers/waiting';
 
 type Level = 'beginner' | 'intermediate' | 'professional';
 
@@ -68,7 +69,7 @@ function open(level: Level = 'professional'): void {
   store = hydrate.mock.contexts[0] as ShieldSessionStore;
   hydrate.mockRestore();
 }
-const isDrawn = (): Promise<void> => vi.waitFor(() => expect(faces()).toBeGreaterThan(0), { timeout: 20_000 });
+const isDrawn = (): Promise<void> => until(() => expect(faces()).toBeGreaterThan(0));
 async function openSection(level?: Level): Promise<void> {
   open(level);
   click('.shield-canvas-hud [data-view-mode="section"]');
@@ -499,12 +500,12 @@ describe('#163 when the view cannot be loaded', () => {
     session.viewMode = 'section';
     make().ensure();
     expect(slot.textContent).toBe(t('shield.cutLoading'));
-    await vi.waitFor(() => expect(onLeave).toHaveBeenCalledTimes(1));
+    await until(() => expect(onLeave).toHaveBeenCalledTimes(1));
     expect(toasts).toEqual([t('shield.cutLoadFailed')]);
     session.viewMode = 'section';
     make().ensure();
     session.viewMode = '3d';
-    await new Promise((done) => setTimeout(done, 30));
+    await pause(30);
     expect([onLeave.mock.calls.length, toasts.length, session.viewMode]).toEqual([1, 1, '3d']);
     off();
     vi.doUnmock('../workspaces/views/shield/section/index');

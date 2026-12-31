@@ -21,6 +21,7 @@ import { bindCoachFixes, renderPreflightCoachHtml } from '../workspaces/views/sh
 import { bindHolderButton, renderHolderButtonHtml } from '../workspaces/views/shield/holder-inspector';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { derive, state, useBoard } from './helpers/project-state';
+import { until } from './helpers/waiting';
 
 type Params = CircuitPartInstance['params'];
 const el = <T extends HTMLElement = HTMLElement>(sel: string): T => document.querySelector<T>(sel)!;
@@ -260,7 +261,7 @@ describe('from the Hardware inspector', () => {
     state.circuit = connectToJack(doc, board, part.id);
     await syncHardwareCircuitUi(derive());
     appBus.emit('target:flash', { circuitPartId: part.id });
-    await vi.waitFor(() => expect(document.querySelector('#circuitInspectorSlot [data-holder-card]')).not.toBeNull());
+    await until(() => expect(document.querySelector('#circuitInspectorSlot [data-holder-card]')).not.toBeNull());
     expect(el('#circuitInspectorSlot').textContent).toContain(t('holder.noJack'));
     el('#circuitInspectorSlot [data-holder-card]').click();
     type(mm('holderLengthMm'), '111.5');

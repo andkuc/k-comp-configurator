@@ -35,6 +35,7 @@ import { fullProject } from './helpers/full-project';
 import { byId, startApp, toasts } from './helpers/project-app';
 import { viaJson } from './helpers/project-file';
 import { state } from './helpers/project-state';
+import { until } from './helpers/waiting';
 
 const CRAWL_MS = 60_000;
 /** Shown at every level. The charter cuts long texts, so it is here with the ones it shows in full. */
@@ -97,7 +98,7 @@ async function openAsFile(doc: unknown): Promise<void> {
   Object.defineProperty(input, 'files', { configurable: true, value: [{ name: 'station.kcomp.json', text: async () => text }] });
   const before = toasts.length + document.querySelectorAll('.toast').length;
   input.dispatchEvent(new Event('change'));
-  await vi.waitFor(() => { if (toasts.length + document.querySelectorAll('.toast').length === before && state.projectName === '') throw new Error('not open yet'); });
+  await until(() => { if (toasts.length + document.querySelectorAll('.toast').length === before && state.projectName === '') throw new Error('not open yet'); });
 }
 const WAYS: Readonly<Record<string, (doc: ProjectDocument) => Promise<void>>> = {
   'a file': openAsFile,

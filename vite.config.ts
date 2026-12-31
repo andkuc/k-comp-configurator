@@ -168,6 +168,7 @@ export default defineConfig(({ mode }) => {
       // #228: the limit is there for a test that hangs, not for a slow computer. With a throttled processor good tests
       // take up to 6 s. A test that works longer on purpose, such as hundreds of random parts, names its own limit.
       testTimeout: 20_000,
+      hookTimeout: 20_000,
       globals: true,
       setupFiles: ['src/__tests__/setup.ts'],
       include: ['src/__tests__/**/*.test.ts']

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #155, #185 Batteries and adapters in the Hardware tab: who sees them, the short list, the card in three languages, warnings,
 // the current gauge, the lab sheet, the schematic and the Shield
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { boardOf } from '../boards';
 import { CATALOG } from '../catalog';
 import { addDiscretePart, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, measureCircuit, resolvePartChoice, syncHardwareAndCircuitToShield } from '../core/circuit';
@@ -19,6 +19,7 @@ import { buildSupplyBomLines } from '../ui/modals/labsheet-supply';
 import { bindPlacementSession } from '../ui/workbench/placement/session';
 import { initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
 import { derive, state, useBoard } from './helpers/project-state';
+import { until } from './helpers/waiting';
 
 let unbind = (): void => {};
 
@@ -84,7 +85,7 @@ describe('Intermediate loads the circuit code on demand', () => {
     expect(el('#circuitCatalogPanel').innerHTML).toBe('');
 
     el('[data-cat-src="circuit"]').click();
-    await vi.waitFor(() => expect(isHidden('#circuitCatalogPanel')).toBe(false));
+    await until(() => expect(isHidden('#circuitCatalogPanel')).toBe(false));
     const ids = [...document.querySelectorAll<HTMLElement>('.circuit-std-btn')].map((b) => b.dataset.hwAddPart);
     expect(ids).toEqual(['battery:9V', 'battery:6xAA', 'battery:8xAA', 'dc-adapter', 'switch', 'fuse', 'diode']);
     expect(document.querySelectorAll('.circuit-pal-more [data-hw-add-part]').length).toBe(20);
@@ -137,7 +138,7 @@ describe('who sees the supply', () => {
     settingsStore.applyPreset('intermediate');
     await sync();
     el('[data-cat-src="circuit"]').click();
-    await vi.waitFor(() => expect(isHidden('#circuitCatalogPanel')).toBe(false));
+    await until(() => expect(isHidden('#circuitCatalogPanel')).toBe(false));
     const quickAdd = (id: string) => el(`[data-hw-add-part="${id}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
     quickAdd('battery:8xAA');
     await sync();

@@ -33,6 +33,7 @@ import {
 import { appBus, projectStore, settingsStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { state, useBoard } from './helpers/project-state';
+import { until } from './helpers/waiting';
 
 interface MockUsbaspTargetConfig {
   signature: [number, number, number];
@@ -381,13 +382,10 @@ describe('Device Workspace WebUSB USBasp UI Integration', () => {
 
     // Clicking Build & Flash compiles and flashes directly into the mock ATtiny85 via WebUSB!
     btnBuildFlash.click();
-    await vi.waitFor(
-      () => {
-        expect(mock.flash[0]).toBe(0x12);
-        expect(mock.chipEraseCount).toBe(1);
-      },
-      { timeout: 4000 }
-    );
+    await until(() => {
+      expect(mock.flash[0]).toBe(0x12);
+      expect(mock.chipEraseCount).toBe(1);
+    });
   });
 
   it('shows K-Comp V2 Bootloader & Fuses USBasp card only in Intermediate/Professional presets (hidden in Beginner)', () => {

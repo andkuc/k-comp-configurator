@@ -18,6 +18,7 @@ import { bindBoardPinInfo } from '../ui/workbench/pin-info';
 import { getBoardPicture } from '../ui/workbench/shared';
 import { createCanvasEnv, DESKTOP, type CanvasEnv } from './helpers/canvas-env';
 import { derive, state, useBoard } from './helpers/project-state';
+import { until } from './helpers/waiting';
 import { canvasSelection } from '../store/canvas-selection';
 
 const KCOMP = BOARDS['kcomp-v2'];
@@ -149,9 +150,7 @@ describe.each([['kcomp-v2', KCOMP, 'D5', 'A3', 'D1 (LED)'], ['esp32-s3-devkit', 
     const chip = (): HTMLElement => [...document.querySelectorAll<HTMLElement>('#infoModalBody .info-pin-chip')].find((c) => c.title.replace('~', '').startsWith(`${digital} `))!;
     const cell = (): string => [...document.querySelectorAll('.charter-pin-table .ch-pin-id')].find((c) => c.textContent === digital)?.nextElementSibling?.textContent ?? '';
     openComponentInfo('ds18b20');
-    await Promise.resolve();
-    if (!chip()) await new Promise((r) => { setTimeout(r, 50); });
-    expect(chip().className).toContain('is-free');
+    await until(() => expect(chip().className).toContain('is-free'));
 
     wire('led', 'A', digital);
     openComponentInfo('ds18b20');

@@ -25,6 +25,7 @@ import {
 import { bindGlobalShortcuts } from '../ui/shortcuts';
 import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
+import { until } from './helpers/waiting';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
 
@@ -245,7 +246,7 @@ describe('#70 placement session (modules)', () => {
 
   it('starts through the bus, cancels on design:replaced and re-plans after a design change', async () => {
     appBus.emit('placement:request', { id: 'bmp280' });
-    await vi.waitFor(() => expect(isPlacementActive()).toBe(true));
+    await until(() => expect(isPlacementActive()).toBe(true));
     const slotBefore = getPlacementSnapshot()!.placement.box;
 
     await addComponent('bmi160');

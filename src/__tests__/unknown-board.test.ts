@@ -12,6 +12,7 @@ import { announceStartupProject } from '../ui/project-actions';
 import { openShareLink } from '../ui/share-link';
 import { byId, startApp } from './helpers/project-app';
 import { projectFile } from './helpers/project-file';
+import { until } from './helpers/waiting';
 
 const doc: ProjectDocument = projectFile({ boardId: 'board-x', modules: [{ compId: 'ds18b20', pinMap: { DQ: 'IO4' } }] }, { name: 'Weather' });
 const shown = (): string => byId('statusToast').firstChild?.textContent ?? '';
@@ -35,7 +36,7 @@ it('as a file: the message names file and board', async () => {
   const input = byId<HTMLInputElement>('projectFileInput');
   Object.defineProperty(input, 'files', { configurable: true, value: [{ name: 'weather.kcomp.json', text: async () => JSON.stringify(doc) }] });
   input.dispatchEvent(new Event('change'));
-  await expect.poll(shown).toBe(because(t('open.fileFailed', { file: 'weather.kcomp.json' })));
+  await until(() => expect(shown()).toBe(because(t('open.fileFailed', { file: 'weather.kcomp.json' }))));
 });
 
 it('as a share link: the message names the board', async () => {

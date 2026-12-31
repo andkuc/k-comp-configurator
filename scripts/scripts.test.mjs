@@ -39,7 +39,7 @@ import {
   formatStaleReport,
   loadModularCatalog
 } from './l10n-stale.mjs';
-import { PROJECT_MODULE, STATE_MODULE, detectBrowserTokens, detectModuleVariables, detectWriteDetours, evaluateRatchets, extractRelativeImports, isEngineOutOfReach } from './boundary-rules.mjs';
+import { PROJECT_MODULE, STATE_MODULE, WAITING_MODULE, detectBrowserTokens, detectModuleVariables, detectWriteDetours, evaluateRatchets, extractRelativeImports, isEngineOutOfReach, judgeWaiting } from './boundary-rules.mjs';
 import { countBranches } from './complexity-rules.mjs';
 import { DEFAULT_OUT_DIR, DEFAULT_PRESET, KNOWN_FILE, REPORT_SCHEMA, parseAuditArgs, readKnownList } from './mobile-audit.mjs';
 import { seedScript } from './mobile-audit/driver.mjs';
@@ -755,6 +755,27 @@ test('boundary-rules: [LAZY-BOUNDARY] nobody but its own views imports an engine
   assert.deepEqual(['src/store/project/fit.ts', 'src/ui/circuit-bridge.ts', 'src/core/netlist.ts'].map((file) => isEngineOutOfReach(file, engine)), [true, true, true]);
   assert.deepEqual(['src/ui/circuit/index.ts', 'src/core/shield/model.ts', 'src/workspaces/views/shield/panels.ts'].map((file) => isEngineOutOfReach(file, engine)), [false, false, false]);
   assert.equal(isEngineOutOfReach('src/core/netlist.ts', 'src/core/board-nets.ts'), false);
+});
+
+test('boundary-rules: [WAITING] tests wait in one way (#254)', () => {
+  const ownWays = [
+    ['waitFor()', 'await vi.waitFor(() => expect(a).toBe(1));'],
+    ['waitFor()', 'await vi.waitFor(\n  check,\n  { timeout: 9000 }\n);'],
+    ['waitUntil()', 'await vi.waitUntil(() => a);'],
+    ['expect.poll()', 'await expect.poll(() => a).toBe(1);'],
+    ['setTimeout() in a promise', 'await new Promise((r) => setTimeout(r, 40));'],
+    ['setTimeout() in a promise', 'const wait = (ms: number) => new Promise<void>((done) => { setTimeout(done, ms); });'],
+    ['setTimeout() in a promise', 'await new Promise(done => window.setTimeout(done));']
+  ];
+  for (const [name, code] of ownWays) {
+    assert.deepEqual(judgeWaiting('src/__tests__/a.test.ts', code), [`[WAITING] src/__tests__/a.test.ts waits with ${name}; use until() for a result, or nextTask() or pause(), from ${WAITING_MODULE}`], code);
+    assert.deepEqual(judgeWaiting(WAITING_MODULE, code), []);
+  }
+  // A device that answers later is no wait, and neither is a promise that is settled by something else
+  for (const code of ['await until(() => expect(a).toBe(1));', 'setTimeout(() => session.cancelFlash(), 25);', 'const gate = new Promise<void>((done) => { open = done; });\nsetTimeout(() => open(), 25);']) {
+    assert.deepEqual(judgeWaiting('src/__tests__/a.test.ts', code), [], code);
+  }
+  assert.ok(existsSync(WAITING_MODULE));
 });
 
 test('boundary-rules: [HIDDEN-STATE] boards, types, catalog and core remember nothing between two calls (#54)', () => {

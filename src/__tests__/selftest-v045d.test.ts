@@ -22,6 +22,7 @@ import { addComponent } from '../store/project';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
+import { until } from './helpers/waiting';
 
 function setupEnv(boardId = 'kcomp-v2'): void {
   initI18n();
@@ -204,8 +205,7 @@ describe('Device Workspace Self-Test UI, Demo Simulator SCAN/ACT & Release 0.4.5
 
     // Start Demo Simulator
     stage.querySelector<HTMLButtonElement>('#btnDevSim')!.click();
-    await new Promise((r) => setTimeout(r, 60));
-    expect(deviceSession.isConnected()).toBe(true);
+    await until(() => expect(deviceSession.isConnected()).toBe(true));
 
     // Open Self-Test panel
     const toggleBtn = stage.querySelector<HTMLButtonElement>('#btnDevSelfTest')!;
@@ -216,18 +216,15 @@ describe('Device Workspace Self-Test UI, Demo Simulator SCAN/ACT & Release 0.4.5
 
     // Click Scan -> Simulator emits @KTEST matching OLED 0x3C + AHT10 0x38 + A0!
     stage.querySelector<HTMLButtonElement>('#btnDevSelfTestScan')!.click();
-    await new Promise((r) => setTimeout(r, 60));
-
+    await until(() => expect(panel.querySelector('#devSelfTestBadge')?.classList.contains('is-pass')).toBe(true));
     expect(deviceSession.getSnapshot().latestSelfTestFrame?.i2c).toEqual([0x38, 0x3c]);
-    expect(panel.querySelector('#devSelfTestBadge')?.classList.contains('is-pass')).toBe(true);
     expect(panel.textContent).toContain('0x3C');
     expect(panel.textContent).toContain('0x38');
     expect(panel.textContent).toContain('ADC = 512');
 
     // Click Pulse Actuators -> Simulator replies with act:1
     stage.querySelector<HTMLButtonElement>('#btnDevSelfTestAct')!.click();
-    await new Promise((r) => setTimeout(r, 60));
-    expect(deviceSession.getSnapshot().latestSelfTestFrame?.act).toBe(true);
+    await until(() => expect(deviceSession.getSnapshot().latestSelfTestFrame?.act).toBe(true));
   });
 
   it('keeps selftest modules 100% DOM-free and injects APP_VERSION / ASSET_VERSION directly from package.json', () => {

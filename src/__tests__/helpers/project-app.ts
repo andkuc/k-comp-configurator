@@ -20,6 +20,7 @@ import { initWorkspaceShell } from '../../workspaces';
 import './id-lookup';
 import { state } from './project-state';
 import { resetArchEnv } from './test-env';
+import { pause } from './waiting';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
 export const DRAFT_MS = 380;
@@ -30,11 +31,10 @@ export const art = { delayMs: 0, missing: [] as string[] };
 export const toasts: Array<{ msg: string; onAction?: () => void }> = [];
 
 const boardSvg = (boardId: string): string => readFileSync(resolve(process.cwd(), `src/boards/${boardId}/board.svg`), 'utf-8');
-export const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 async function fetchPicture(input: unknown): Promise<Response> {
   const url = String(input);
-  if (art.delayMs) await wait(art.delayMs);
+  if (art.delayMs) await pause(art.delayMs);
   if (art.missing.some((part) => url.includes(part))) return { ok: false, status: 404 } as Response;
   const board = listBoards().find((b) => url.includes(`/${b.id}/`));
   return { ok: true, status: 200, text: async () => (board ? boardSvg(board.id) : MODULE_SVG) } as Response;

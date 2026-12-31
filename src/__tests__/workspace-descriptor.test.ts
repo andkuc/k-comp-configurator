@@ -24,6 +24,7 @@ import {
 import { openWorkspaceSheet } from '../workspaces/workspace-sheet';
 import { closeSheet } from '../ui/layout/sheet';
 import { resetArchEnv } from './helpers/test-env';
+import { nextTask } from './helpers/waiting';
 
 const tabIds = (): string[] =>
   Array.from(document.querySelectorAll<HTMLElement>('#workspaceSwitchSlot [data-ws-id]')).map((el) => el.dataset.wsId!);
@@ -118,7 +119,6 @@ describe('#54 C3 workspace descriptors', () => {
       return { link, load };
     };
     const retry = (): HTMLElement | null => document.querySelector<HTMLElement>('#workspaceStage [data-ws-retry]');
-    const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
     beforeEach(() => {
       vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -130,7 +130,7 @@ describe('#54 C3 workspace descriptors', () => {
       const { load } = flakyLoader();
       registerWorkspaceLoader('shield', load);
       await activateWorkspace('shield');
-      await settle();
+      await nextTask();
       expect(load).toHaveBeenCalledTimes(1);
       expect(getActiveWorkspace()).toBe('shield');
       expect(stageText()).toContain('Shield PCB could not be loaded.');
@@ -138,7 +138,7 @@ describe('#54 C3 workspace descriptors', () => {
       // Every project change redraws the stage; that must not count as a new attempt.
       renderActiveWorkspaceStage();
       renderActiveWorkspaceStage();
-      await settle();
+      await nextTask();
       expect(load).toHaveBeenCalledTimes(1);
       expect(stageText()).toContain('Shield PCB could not be loaded.');
     });
@@ -148,7 +148,7 @@ describe('#54 C3 workspace descriptors', () => {
       registerWorkspaceLoader('shield', load);
       setActiveWorkspace('shield');
       expect(stageText()).toContain('Loading');
-      await settle();
+      await nextTask();
       expect(load).toHaveBeenCalledTimes(1);
       expect(retry()).not.toBeNull();
     });
@@ -161,11 +161,11 @@ describe('#54 C3 workspace descriptors', () => {
         registerWorkspaceLoader('shield', load);
         await activateWorkspace('shield');
         again();
-        await settle();
+        await nextTask();
         expect(load, 'still offline: one more attempt, no loop').toHaveBeenCalledTimes(2);
         link.online = true;
         again();
-        await settle();
+        await nextTask();
         expect(load).toHaveBeenCalledTimes(3);
         expect(stageText()).toBe('shield view');
       }
@@ -185,7 +185,7 @@ describe('#54 C3 workspace descriptors', () => {
 
       await activateWorkspace('shield');
       document.querySelector<HTMLElement>('#workspaceStage [data-ws-back]')!.click();
-      await settle();
+      await nextTask();
       expect(getActiveWorkspace()).toBe('hardware');
       expect(document.getElementById('workspaceStage')!.classList.contains('hidden')).toBe(true);
     });

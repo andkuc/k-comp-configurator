@@ -41,6 +41,7 @@ import { projectStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
+import { until } from './helpers/waiting';
 
 /** Builds a valid Intel HEX record line with exact 2's complement checksum. */
 function makeHexRecord(addr: number, recType: number, data: number[]): string {
@@ -699,8 +700,7 @@ describe('Exclusive Port-Lease in DeviceSessionController & Device Workspace UI 
 
     // Connect simulator on K-Comp V2 and run SimulatorFlasher through deviceSession
     stage.querySelector<HTMLButtonElement>('#btnDevSim')!.click();
-    await new Promise((r) => setTimeout(r, 80));
-    expect(deviceSession.isConnected()).toBe(true);
+    await until(() => expect(deviceSession.isConnected()).toBe(true));
 
     const artifact = createIHexArtifact(makeSampleHex(48), 'demo.hex', 'kcomp-v2');
     const res = await deviceSession.flashArtifact(artifact, KCOMP_V2_BOARD, {

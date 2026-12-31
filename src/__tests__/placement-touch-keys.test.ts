@@ -34,6 +34,7 @@ import {
 } from '../ui/workbench/placement/session';
 import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
+import { until } from './helpers/waiting';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
 import { getViewBox, setViewBox } from '../ui/workbench/view-box';
@@ -324,7 +325,7 @@ describe('#72 placement session (modules, touch & keyboard)', () => {
     card.className = 'comp-card';
     card.dataset.cardHover = state.active[0].instanceId;
     document.body.appendChild(card);
-    await vi.waitFor(() => expect(document.activeElement).toBe(card));
+    await until(() => expect(document.activeElement).toBe(card));
   });
 
   it('keyboard: arrows, R and Enter leave the ghost behind an open dialog alone, Esc still ends the placement first (#133)', async () => {

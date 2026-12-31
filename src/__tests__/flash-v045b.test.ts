@@ -34,6 +34,7 @@ import { projectStore, settingsStore } from '../store';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
+import { until } from './helpers/waiting';
 
 function createMockEspSerial(opts: {
   vendorId?: number;
@@ -402,8 +403,7 @@ describe('ESP32-S3 Port-Lease (UART & Native USB-JTAG) + Device Workspace UI (v0
     expect(Array.from(offsetSel.options).map((o) => o.value)).toEqual(['auto', '0x10000', '0x0']);
 
     stage.querySelector<HTMLButtonElement>('#btnDevSim')!.click();
-    await new Promise((r) => setTimeout(r, 80));
-    expect(deviceSession.isConnected()).toBe(true);
+    await until(() => expect(deviceSession.isConnected()).toBe(true));
 
     const artifact = createEspSingleBinArtifact(new Uint8Array(128).fill(0xe9), 0x10000, 'demo-s3.bin', 'esp32-s3-devkit');
     const res = await deviceSession.flashArtifact(artifact, ESP32_S3_DEVKIT_BOARD, {

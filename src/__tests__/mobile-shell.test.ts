@@ -22,6 +22,7 @@ import {
 } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
 import { state } from './helpers/project-state';
+import { until } from './helpers/waiting';
 
 const MOBILE_VIEWS = ['board', 'parts', 'wiring', 'code'] as const;
 
@@ -58,16 +59,14 @@ const sheet = (): HTMLElement | null => document.querySelector<HTMLElement>('.sh
 const sheetIds = (): string[] => Array.from(document.querySelectorAll<HTMLElement>('.sheet [data-mws-id]')).map((el) => el.dataset.mwsId!);
 const tabIds = (): string[] =>
   Array.from(document.querySelectorAll<HTMLElement>('#workspaceSwitchSlot [data-ws-id]')).map((el) => el.dataset.wsId!);
-/** The first switch to Shield imports its chunk, which takes more than waitFor()'s 1 s on a busy machine. */
-const LAZY_LOAD_MS = 10_000;
 /** The way a phone user switches: workspace button, then the entry in the sheet. */
 async function pickWorkspace(id: string): Promise<void> {
   wsBtn().click();
   document.querySelector<HTMLElement>(`.sheet [data-mws-id="${id}"]`)!.click();
-  await vi.waitFor(() => {
+  await until(() => {
     expect(document.body.dataset.workspace).toBe(id);
     if (id !== 'hardware') expect(stage().querySelector('.shield-loading-msg')).toBeNull();
-  }, { timeout: LAZY_LOAD_MS });
+  });
 }
 function startShell(): void {
   resetArchEnv('esp32-s3-devkit');
@@ -90,7 +89,7 @@ describe('#81 / #91 mobile shell: no workspace dead end', () => {
         expect(stage().classList.contains('hidden')).toBe(to.id === 'hardware');
       }
     }
-  }, 2 * LAZY_LOAD_MS);
+  });
 
   it('returns from Device to the Hardware panel that was open before', async () => {
     navBtn('parts').click();
@@ -365,7 +364,7 @@ describe('#97 names, landmarks and focus of the shell', () => {
     }
     expect(names.size).toBe(WORKSPACES.length);
     for (const el of document.querySelectorAll('aside, nav')) expect(el.getAttribute('aria-label'), el.className).toBeTruthy();
-  }, LAZY_LOAD_MS);
+  });
 
   it('reads out toasts, but not every change of a stage', () => {
     const live = Array.from(document.querySelectorAll('[aria-live], [role="status"], [role="alert"]'));

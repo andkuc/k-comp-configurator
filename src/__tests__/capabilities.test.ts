@@ -28,6 +28,7 @@ import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../
 import { lacksRequirement } from '../workspaces/requirements';
 import { getExperimentalFlashNote, getMissingCapabilityCopy } from '../workspaces/views/device/capability-copy';
 import { resetArchEnv } from './helpers/test-env';
+import { until } from './helpers/waiting';
 
 const fn = (): void => {};
 class Stream { constructor(readonly format: string) {} }
@@ -201,7 +202,7 @@ describe('#93 Device workspace without USB access', () => {
     expect(stage().querySelector<HTMLButtonElement>('#btnDevConnect')!.disabled).toBe(true);
 
     stage().querySelector<HTMLButtonElement>('#btnDevSim')!.click();
-    await vi.waitFor(() => expect(deviceSession.getSnapshot().portState).toBe('monitoring'));
+    await until(() => expect(deviceSession.getSnapshot().portState).toBe('monitoring'));
     expect(deviceSession.getSnapshot().mode).toBe('simulator');
   });
 

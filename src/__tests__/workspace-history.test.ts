@@ -27,10 +27,9 @@ import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { pointer } from './helpers/shield-touch-env';
 import { resetArchEnv } from './helpers/test-env';
 import { captureSnapshot, state } from './helpers/project-state';
+import { nextTask, until } from './helpers/waiting';
 import { canvasSelection } from '../store/canvas-selection';
 
-/** The first switch to Shield imports its chunk. */
-const LAZY_LOAD_MS = 10_000;
 const byId = <T extends HTMLElement = HTMLButtonElement>(id: string): T => document.getElementById(id) as T;
 const originalWidth = window.innerWidth;
 
@@ -109,7 +108,7 @@ describe('#130 undo and redo act on the open workspace only', () => {
     ctrl('Z', true);
     expect([jumpers(), state.shield!.parts.length]).toEqual([1, before.parts]);
     expect([modules(), projectSteps()]).toEqual([before.modules, before.steps]);
-  }, LAZY_LOAD_MS);
+  });
 
   it('↶ ↷ in the topbar do the same, also with two steps', async () => {
     await activateWorkspace('shield');
@@ -124,7 +123,7 @@ describe('#130 undo and redo act on the open workspace only', () => {
     byId('btnRedo').click();
     expect([jumpers(), byId('btnUndo').disabled, byId('btnRedo').disabled]).toEqual([2, false, true]);
     expect([modules(), projectSteps()]).toEqual(before);
-  }, LAZY_LOAD_MS);
+  });
 
   it('without a Shield step ↶ is locked and says why, and Ctrl+Z leaves the project alone', async () => {
     const undo = byId('btnUndo');
@@ -142,17 +141,17 @@ describe('#130 undo and redo act on the open workspace only', () => {
     await setLocaleAsync('en');
     await activateWorkspace('hardware');
     expect([undo.disabled, undo.title]).toEqual([false, t('topbar.undoTitle')]);
-  }, LAZY_LOAD_MS);
+  });
 
   it('Hardware, Device and Program keep the history of the project', async () => {
     for (const ws of ['hardware', 'device', 'program'] as const) {
       await activateWorkspace(ws);
       ctrl('z');
-      await vi.waitFor(() => expect(modules(), ws).toEqual(['bmp280']));
+      await until(() => expect(modules(), ws).toEqual(['bmp280']));
       byId('btnRedo').click();
-      await vi.waitFor(() => expect(modules(), ws).toEqual(['bmp280', 'joystick-2axis']));
+      await until(() => expect(modules(), ws).toEqual(['bmp280', 'joystick-2axis']));
     }
-  }, LAZY_LOAD_MS);
+  });
 });
 
 describe('#130 Delete and R need Hardware on the screen', () => {
@@ -163,7 +162,7 @@ describe('#130 Delete and R need Hardware on the screen', () => {
       for (const key of ['Delete', 'Backspace', 'r', 'R']) press(key);
       expect([modules(), angles()]).toEqual([['bmp280', 'joystick-2axis'], [0, 0]]);
       expect(canvasSelection.moduleId()).toBe(focused);
-    }, LAZY_LOAD_MS);
+    });
   }
 
   it('hardware: R turns it and Delete removes it', () => {
@@ -179,7 +178,7 @@ describe('#130 Delete and R need Hardware on the screen', () => {
     press('Delete');
     expect(jumpers()).toBe(0);
     expect(modules()).toHaveLength(2);
-  }, LAZY_LOAD_MS);
+  });
 });
 
 describe('#133 shortcuts leave the page behind an open dialog alone', () => {
@@ -224,7 +223,7 @@ describe('#133 shortcuts leave the page behind an open dialog alone', () => {
   it('Hardware: Delete, Backspace, R and the history keys change nothing until it is closed', async () => {
     // One step back, so that undo and redo would both have something to do
     ctrl('z');
-    await vi.waitFor(() => expect(modules()).toEqual(['bmp280']));
+    await until(() => expect(modules()).toEqual(['bmp280']));
     const focused = state.active[0].instanceId;
     canvasSelection.set({ kind: 'module', instanceId: focused });
     const before = [captureSnapshot(), projectSteps()];
@@ -232,7 +231,7 @@ describe('#133 shortcuts leave the page behind an open dialog alone', () => {
     openAbout();
     for (const key of ['Delete', 'Backspace', 'r', 'R']) type({ key });
     pressHistoryKeys();
-    await new Promise((done) => { setTimeout(done, 0); });
+    await nextTask();
     expect([captureSnapshot(), projectSteps()]).toEqual(before);
     expect([canvasSelection.moduleId(), isLayerOpen()]).toEqual([focused, true]);
 
@@ -267,7 +266,7 @@ describe('#133 shortcuts leave the page behind an open dialog alone', () => {
     expect(jumpers(), 'it was selected all the time').toBe(0);
     press('w');
     expect(view()).not.toEqual(before);
-  }, LAZY_LOAD_MS);
+  });
 
   it('Escape still closes the dialog, clears the selection and ends the tool in Shield', async () => {
     openAbout();
@@ -285,7 +284,7 @@ describe('#133 shortcuts leave the page behind an open dialog alone', () => {
     openAbout();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect([isLayerOpen(), tool()]).toEqual([true, 'select']);
-  }, LAZY_LOAD_MS);
+  });
 
   it('Ctrl+S still saves the project, in both workspaces', async () => {
     const saved: string[] = [];
@@ -301,7 +300,7 @@ describe('#133 shortcuts leave the page behind an open dialog alone', () => {
     }
     expect(saved).toHaveLength(2);
     expect(saved[0]).toMatch(/\.kcomp\.json$/);
-  }, LAZY_LOAD_MS);
+  });
 
   it('a field in the dialog keeps every key for itself', () => {
     openAbout();
@@ -386,11 +385,11 @@ describe('#134 Ctrl+S from a text field', () => {
     const second = document.activeElement!;
     const redrawn = vi.fn();
     appBus.on('workspace:updated', redrawn);
-    await vi.waitFor(() => expect(redrawn).toHaveBeenCalled());
+    await until(() => expect(redrawn).toHaveBeenCalled());
     expect([second.isConnected, hasFocus()]).toEqual([true, true]);
     inField('Backspace');
     expect([jumpers(), projectSteps()]).toEqual([1, steps]);
-  }, LAZY_LOAD_MS);
+  });
 
   it('every other key stays with the field', () => {
     typeInto('#searchInput', 'led');
@@ -451,7 +450,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
   async function projectStep(keyName: 'z' | 'y', expected: string[]): Promise<void> {
     await activateWorkspace('hardware');
     ctrl(keyName);
-    await vi.waitFor(() => expect(modules()).toEqual(expected));
+    await until(() => expect(modules()).toEqual(expected));
     await activateWorkspace('shield');
   }
 
@@ -464,7 +463,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect([jumpers(), savedJumpers()]).toEqual([1, 1]);
     ctrl('z');
     expect([jumpers(), byId('btnUndo').disabled]).toEqual([0, true]);
-  }, LAZY_LOAD_MS);
+  });
 
   it('New design while Shield is open, with a selection there', async () => {
     await activateWorkspace('shield');
@@ -473,7 +472,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect([jumpers(), modules(), locked()]).toEqual([0, [], NO_STEPS]);
     press('Delete');
     expect(locked(), 'nothing is selected any more').toEqual(NO_STEPS);
-  }, LAZY_LOAD_MS);
+  });
 
   it('the empty Shield keeps no selection of the old one', () => {
     const store = new ShieldSessionStore();
@@ -496,7 +495,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect(jumpers()).toBe(1);
     await projectStep('y', []);
     expect([jumpers(), locked()]).toEqual([0, NO_STEPS]);
-  }, LAZY_LOAD_MS);
+  });
 
   it('without opening Shield in between, undo of New design also keeps the steps, and redo still empties it', async () => {
     const before = modules();
@@ -506,7 +505,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect([jumpers(), locked()]).toEqual([1, [false, true]]);
     await projectStep('y', []);
     expect([jumpers(), locked()]).toEqual([0, NO_STEPS]);
-  }, LAZY_LOAD_MS);
+  });
 
   it('a project file without Shield starts empty, undo brings the old one back', async () => {
     const plain = JSON.parse(captureSnapshot()) as ProjectDocument;
@@ -518,7 +517,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect([jumpers(), modules(), locked()]).toEqual([0, ['bmp280'], NO_STEPS]);
     await projectStep('z', before);
     expect(jumpers()).toBe(1);
-  }, LAZY_LOAD_MS);
+  });
 
   it('a project file whose Shield looks the same does not take over the steps', async () => {
     await activateWorkspace('shield');
@@ -530,7 +529,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect(locked()).toEqual(NO_STEPS);
     ctrl('y');
     expect(jumpers()).toBe(0);
-  }, LAZY_LOAD_MS);
+  });
 
   it('a preset leaves neither Shield nor circuit, undo brings both back', async () => {
     const before = modules();
@@ -546,7 +545,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect([jumpers(), state.circuit!.parts.length]).toEqual([1, 1]);
     await projectStep('y', preset);
     expect([jumpers(), state.circuit]).toEqual([0, null]);
-  }, LAZY_LOAD_MS);
+  });
 
   it('a preset leaves neither technique blocks nor the charter, undo brings both back', async () => {
     const before = modules();
@@ -560,7 +559,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect([state.codeBlocks.map((b) => b.type), state.proposal.teamName]).toEqual([['toggle'], 'Team Alpha']);
     await projectStep('y', preset);
     expect([state.codeBlocks, hasProposalContent(state.proposal)]).toEqual([[], false]);
-  }, LAZY_LOAD_MS);
+  });
 
   it('a preset gives the same project, whatever was open before', async () => {
     resetToNewDesign();
@@ -576,7 +575,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     await designWithJumper();
     await loadPreset('env_station');
     expect(captureSnapshot()).toBe(fromBlank);
-  }, LAZY_LOAD_MS);
+  });
 
   it('a project undo to a step before Shield was first opened empties it, redo brings it back', async () => {
     const before = modules();
@@ -585,7 +584,7 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect([jumpers(), locked()]).toEqual([0, NO_STEPS]);
     await projectStep('y', before);
     expect(jumpers()).toBe(1);
-  }, LAZY_LOAD_MS);
+  });
 
   it('undo and redo that leave the Shield alone keep its steps (#130)', async () => {
     const before = modules();
@@ -595,5 +594,5 @@ describe('#132 another design starts with an empty Shield and no steps', () => {
     expect([jumpers(), locked()]).toEqual([1, [false, true]]);
     ctrl('z');
     expect(jumpers()).toBe(0);
-  }, LAZY_LOAD_MS);
+  });
 });

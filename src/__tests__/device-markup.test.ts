@@ -10,9 +10,9 @@ import { renderSettingsModalBody } from '../ui/modals/settings';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { EVIL_TAG, evilIn, evilMarkup } from './helpers/evil-project';
 import { state, useBoard } from './helpers/project-state';
+import { until } from './helpers/waiting';
 
 const SERVER = { id: 'someone', label: 'Someone', url: 'http://localhost:9191' };
-const until = (check: () => void) => vi.waitFor(check, { timeout: 2000, interval: 10 });
 
 /** Every text of an answer replaced, and every number given as a text. */
 function spoilt(answer: unknown, field = 'answer'): unknown {

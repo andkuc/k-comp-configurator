@@ -17,6 +17,7 @@ import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { swapForGndPoints } from './helpers/shield-gnd-points';
 import { pointer } from './helpers/shield-touch-env';
 import { derive, state } from './helpers/project-state';
+import { nextTask } from './helpers/waiting';
 
 const X = '[data-opt-part-x]';
 const Y = '[data-opt-part-y]';
@@ -99,7 +100,6 @@ function press(el: Element, button: 0 | 2): void {
   pointer(el, 'pointerdown', { x: 0, y: 0 }, 'mouse');
   el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button, buttons: button ? 2 : 1 }));
 }
-const nextTask = (): Promise<void> => new Promise((done) => { setTimeout(done); });
 /** Lets the mouse button go. The browser makes a click of it only if the pressed control is still in the page. */
 async function release(el: HTMLElement, over: HTMLElement = el): Promise<void> {
   const target = over.isConnected ? over : document.body;

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Deterministic Tests for Lazy Three.js 3D PCB Mesh Builders & Graceful WebGL Fallback
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
@@ -50,6 +50,7 @@ import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
 import { initI18n, t } from '../i18n';
 import type { BoardProfile, Body3dPrimitive, MechanicalKeepOutZone } from '../types';
 import { derive, state, useBoard } from './helpers/project-state';
+import { until } from './helpers/waiting';
 
 /** Instances per bucket (`<geometry>|<finish>`) of the instanced header / socket / lead meshes in a module group. */
 function instanceCounts(grp: THREE.Group): Record<string, number> {
@@ -167,8 +168,8 @@ describe('Shield 3D PCB Viewer (Lazy Three.js Mesh Builders & Fallback)', () => 
     expect(btn3d).not.toBeNull();
     btn3d!.click();
 
-    await vi.waitFor(() => expect(host.querySelector('.shield-canvas-hud [data-view-mode="section"].active')).not.toBeNull());
-    await vi.waitFor(() => expect(host.querySelectorAll('[data-cut-faces] path').length).toBeGreaterThan(0), { timeout: 10_000 });
+    await until(() => expect(host.querySelector('.shield-canvas-hud [data-view-mode="section"].active')).not.toBeNull());
+    await until(() => expect(host.querySelectorAll('[data-cut-faces] path').length).toBeGreaterThan(0));
     expect(host.querySelector('[data-shield-3d-slot]')!.classList.contains('hidden')).toBe(true);
 
     ws.unmount();

@@ -21,10 +21,11 @@ import { announceStartupProject } from '../ui/project-actions';
 import { rotateModule } from '../ui/workbench/module-actions';
 import { activateWorkspace } from '../workspaces';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
-import { art, byId, DRAFT_MS, readDraft, startApp, toasts, type, wait } from './helpers/project-app';
+import { art, byId, DRAFT_MS, readDraft, startApp, toasts, type } from './helpers/project-app';
 import { projectFile } from './helpers/project-file';
 import { captureSnapshot, derive } from './helpers/project-state';
 import { addTwoModules, blockId, expectOneStep, instanceId, modules, putCircuit, steps } from './helpers/project-steps';
+import { pause, until } from './helpers/waiting';
 import { forgetComponentArt } from '../ui/component-art';
 
 const design = (): ProjectDocument['nodes'] => serializeProjectDocument().nodes;
@@ -120,7 +121,7 @@ describe('another board', () => {
   beforeEach(() => { confirm.mockClear(); vi.stubGlobal('confirm', confirm); });
   const choose = async (boardId: string): Promise<void> => {
     type(byId<HTMLSelectElement>('boardSelect'), boardId);
-    await vi.waitFor(() => expect(state.boardId).toBe(boardId));
+    await until(() => expect(state.boardId).toBe(boardId));
   };
 
   it('clears modules, circuit and Shield, asks before, and undo brings all of it back', async () => {
@@ -152,7 +153,7 @@ describe('pictures that take time or do not arrive', () => {
   it('two quick clicks on a module that may exist once: one module, one step', async () => {
     art.delayMs = 20;
     const first = addComponent('bmp280');
-    await wait(5);
+    await pause(5);
     await Promise.all([first, addComponent('bmp280')]);
     expect([modules(), steps()]).toEqual([['bmp280'], [1, 0]]);
   });
@@ -160,7 +161,7 @@ describe('pictures that take time or do not arrive', () => {
   it('a change while a module loads keeps the order of the steps', async () => {
     art.delayMs = 20;
     const adding = addComponent('bmp280');
-    await wait(5);
+    await pause(5);
     setPowerRailMode('rail');
     await adding;
     await performUndo();
@@ -176,7 +177,7 @@ describe('pictures that take time or do not arrive', () => {
     const two = captureSnapshot();
     forgetComponentArt();
     art.delayMs = 20;
-    await Promise.all([performUndo(), wait(5).then(() => performUndo())]);
+    await Promise.all([performUndo(), pause(5).then(() => performUndo())]);
     expect([modules(), steps()]).toEqual([[], [0, 2]]);
     await performRedo();
     expect(captureSnapshot()).toBe(one);
@@ -190,7 +191,7 @@ describe('pictures that take time or do not arrive', () => {
     forgetComponentArt();
     art.delayMs = 20;
     const undoing = performUndo();
-    await wait(5);
+    await pause(5);
     toggleDipSwitch(2);
     await undoing;
     expect(state.onboard.onboard_led).toBe(true);
@@ -202,7 +203,7 @@ describe('pictures that take time or do not arrive', () => {
     await startApp();
     art.delayMs = 20;
     const switching = switchProjectBoard('tinyarcbuddy');
-    await wait(5);
+    await pause(5);
     toggleDipSwitch(2);
     const before = captureSnapshot();
     await switching;
@@ -214,7 +215,7 @@ describe('pictures that take time or do not arrive', () => {
   it('of two boards the one chosen last wins', async () => {
     art.delayMs = 30;
     const first = switchProjectBoard('tinyarcbuddy');
-    await wait(5);
+    await pause(5);
     art.delayMs = 0;
     await Promise.all([first, switchProjectBoard('esp32-s3-devkit')]);
     expect(state.boardId).toBe('esp32-s3-devkit');
@@ -352,13 +353,13 @@ describe('the Shield tab', () => {
     await addComponent('bmp280');
     putCircuit('resistor');
     await activateWorkspace('shield');
-    await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(derive()));
+    await until(() => expect(projectStore.getDerived()).toEqual(derive()));
     // A step there can change the circuit, too.
     setShield({ ...state.shield! }, { ...state.circuit!, parts: state.circuit!.parts.map((p) => ({ ...p, refDes: 'R7', pinNets: { '1': 'NET_GND' } })) });
-    await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(derive()));
+    await until(() => expect(projectStore.getDerived()).toEqual(derive()));
     expect(projectStore.getDerived().netlist.nets.find((n) => n.id === 'NET_GND')!.partEndpoints.map((e) => e.refDes)).toEqual(['R7']);
     toggleDipSwitch(2);
-    await vi.waitFor(() => expect(projectStore.getDerived()).toEqual(derive()));
+    await until(() => expect(projectStore.getDerived()).toEqual(derive()));
     await activateWorkspace('hardware');
   });
 });
@@ -369,7 +370,7 @@ describe('what the user is told', () => {
     const before = design();
     removeComponent(instanceId());
     toasts.at(-1)!.onAction!();
-    await vi.waitFor(() => expect(design()).toEqual(before));
+    await until(() => expect(design()).toEqual(before));
     expect(messages().at(-1)).toBe(t('toast.undo'));
   });
 });

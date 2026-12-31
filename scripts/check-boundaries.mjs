@@ -6,7 +6,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { BASELINES_FILE, RULES, formatList, judgeNumbers, lowered, parseList } from './baselines.mjs';
 import { checkBetter } from './better-rules.mjs';
-import { evaluateRatchets, extractRelativeImports, isEngineOutOfReach } from './boundary-rules.mjs';
+import { evaluateRatchets, extractRelativeImports, isEngineOutOfReach, judgeWaiting } from './boundary-rules.mjs';
 import { countBranches } from './complexity-rules.mjs';
 import { countMarkup, measureMarkup } from './markup-rules.mjs';
 import { PAGE, TEMPLATES, evaluatePolicy } from './policy-rules.mjs';
@@ -210,6 +210,8 @@ for (const file of files) {
     runtimeFiles.push({ rel, path: file });
     ratchetRecords.push({ rel, layer, code: stripComments(code), targets });
     if (layer !== 'i18n') Object.assign(measured.complexity, countBranches(rel, code));
+  } else {
+    errors.push(...judgeWaiting(rel, stripComments(code)));
   }
 }
 

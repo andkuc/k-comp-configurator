@@ -27,6 +27,7 @@ import { addComponent } from '../store/project';
 import { createDeviceWorkspaceModule } from '../workspaces/views/device-view';
 import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
+import { until } from './helpers/waiting';
 
 interface MockReplState {
   opened: boolean;
@@ -396,8 +397,7 @@ describe('Standalone MicroPython selftest.py & Serverless Device Workspace UI', 
 
     // Start Demo Simulator -> button becomes enabled and uploads via SimulatorFlasher
     container.querySelector<HTMLButtonElement>('#btnDevSim')!.click();
-    await new Promise((r) => setTimeout(r, 40));
-    expect(deviceSession.isConnected()).toBe(true);
+    await until(() => expect(deviceSession.isConnected()).toBe(true));
 
     const artifact = createMicroPythonScriptArtifact(buildSketchString(state, derive()), {
       filename: 'main.py',
@@ -511,11 +511,10 @@ describe('Standalone MicroPython selftest.py & Serverless Device Workspace UI', 
       setSection: () => {},
       t
     });
-    await new Promise((r) => setTimeout(r, 25));
 
     // Upload drawer shows MicroPython firmware card; clicking opens banner with official micropython.org link + 1-click Server button
     const mpCard = container.querySelector<HTMLElement>('#devMpFwCard')!;
-    expect(mpCard.classList.contains('hidden')).toBe(false);
+    await until(() => expect(mpCard.classList.contains('hidden')).toBe(false));
     container.querySelector<HTMLButtonElement>('#btnDevMpFwOpen')!.click();
 
     const banner = container.querySelector<HTMLElement>('#devMpFwBanner')!;
@@ -523,7 +522,7 @@ describe('Standalone MicroPython selftest.py & Serverless Device Workspace UI', 
     const dlLink = banner.querySelector<HTMLAnchorElement>('#btnDevMpFwDownload')!;
     expect(dlLink.href).toBe('https://micropython.org/download/ESP32_GENERIC_S3/');
     const srvBtn = banner.querySelector<HTMLButtonElement>('#btnDevMpFwServerInstall')!;
-    expect(srvBtn.classList.contains('hidden')).toBe(false);
+    await until(() => expect(srvBtn.classList.contains('hidden')).toBe(false));
     expect(srvBtn.textContent).toContain('1.29.0');
 
     mod.unmount();

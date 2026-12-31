@@ -11,6 +11,7 @@ import {
 import { WORKSPACES, activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
 import { element, valueAt } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
+import { until } from './helpers/waiting';
 
 const stage = (): HTMLElement => document.getElementById('workspaceStage')!;
 const shell = (): HTMLElement => stage().querySelector<HTMLElement>('.dev-workspace-shell')!;
@@ -114,7 +115,7 @@ describe('#94 Device page below the desktop width', () => {
     const flashFile = stage().querySelector<HTMLButtonElement>('#btnDevFlashFile')!;
     expect(flashFile.disabled, 'needs USB or the Demo Stream').toBe(true);
     stage().querySelector<HTMLButtonElement>('#btnDevSim')!.click();
-    await vi.waitFor(() => expect(flashFile.disabled).toBe(false));
+    await until(() => expect(flashFile.disabled).toBe(false));
   });
 });
 

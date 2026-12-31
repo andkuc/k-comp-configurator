@@ -18,6 +18,7 @@ import { emptyDesign } from './helpers/design';
 import { byId, startApp, toasts } from './helpers/project-app';
 import { projectFile } from './helpers/project-file';
 import { modules } from './helpers/project-steps';
+import { until } from './helpers/waiting';
 
 const BUDDY = 'tinyarcbuddy';
 const ESP = 'esp32-s3-devkit';
@@ -103,7 +104,7 @@ describe('the message after opening a project (#207)', () => {
       const input = byId<HTMLInputElement>('projectFileInput');
       Object.defineProperty(input, 'files', { configurable: true, value: [{ name: 'radar.kcomp.json', text: async () => JSON.stringify(doc) }] });
       input.dispatchEvent(new Event('change'));
-      await expect.poll(() => shown()[0]).not.toBe('');
+      await until(() => expect(shown()[0]).not.toBe(''));
     }],
     ['a share link', () => t('toast.loadedShare'), async () => {
       window.location.hash = `#cfg=${await encodeDocumentToHashPayload(doc)}`;

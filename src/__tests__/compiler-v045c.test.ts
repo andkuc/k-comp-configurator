@@ -24,6 +24,7 @@ import { serializeProjectDocument } from '../store/project';
 import { renderSettingsModalBody } from '../ui/modals/settings';
 import { initWorkspaceShell, resetWorkspaceShell, setActiveWorkspace } from '../workspaces';
 import { state, useBoard } from './helpers/project-state';
+import { until } from './helpers/waiting';
 
 const SAMPLE_IHEX = [
   ':100000000C9434000C9446000C9446000C9446006A',
@@ -376,37 +377,32 @@ describe('Device Workspace UI: Health Chip, Verify, Build & Flash, Diagnostics &
 
     initWorkspaceShell();
     setActiveWorkspace('device');
-    await new Promise((r) => setTimeout(r, 40));
-
     const stage = document.getElementById('workspaceStage')!;
-    const chip = stage.querySelector<HTMLButtonElement>('#btnDevCompilerChip')!;
+    await until(() => expect(stage.querySelector('#btnDevCompilerChip')!.classList.contains('is-online')).toBe(true));
     const verifyBtn = stage.querySelector<HTMLButtonElement>('#btnDevVerify')!;
     const buildFlashBtn = stage.querySelector<HTMLButtonElement>('#btnDevBuildFlash')!;
 
-    expect(chip.classList.contains('is-online')).toBe(true);
     expect(verifyBtn.classList.contains('hidden')).toBe(false);
     expect(buildFlashBtn.classList.contains('hidden')).toBe(false);
 
     // 1. Failing Verify renders sanitized structured diagnostic row
     verifyBtn.click();
-    await new Promise((r) => setTimeout(r, 40));
     const panel = stage.querySelector<HTMLElement>('#devCompilePanel')!;
+    await until(() => expect(panel.classList.contains('is-err')).toBe(true));
     expect(panel.classList.contains('hidden')).toBe(false);
-    expect(panel.classList.contains('is-err')).toBe(true);
     expect(panel.textContent).toContain('main.ino:9:3');
     expect(panel.textContent).toContain('undeclared identifier foo');
     expect(panel.textContent).not.toContain('/tmp/build-7');
 
     // 2. Start Demo Simulator & click Build & Flash -> compiles + flashes into SimulatorFlasher!
     stage.querySelector<HTMLButtonElement>('#btnDevSim')!.click();
-    await new Promise((r) => setTimeout(r, 60));
-    expect(deviceSession.isConnected()).toBe(true);
+    await until(() => expect(deviceSession.isConnected()).toBe(true));
 
     buildFlashBtn.click();
-    for (let i = 0; i < 30; i++) {
-      await new Promise((r) => setTimeout(r, 30));
-      if (!deviceSession.getSnapshot().flashActive && deviceSession.exportLogText().includes('[SIM] Flashed')) break;
-    }
+    await until(() => {
+      expect(deviceSession.exportLogText()).toContain('[SIM] Flashed');
+      expect(deviceSession.getSnapshot().flashActive).toBe(false);
+    });
     expect(panel.classList.contains('is-ok')).toBe(true);
     expect(panel.textContent).toContain('Flash');
     expect(panel.textContent).toContain('3.4 KB');

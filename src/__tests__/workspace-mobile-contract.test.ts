@@ -21,6 +21,7 @@ import {
 } from '../workspaces';
 import { lacksRequirement, setCapabilityProbe } from '../workspaces/requirements';
 import { resetArchEnv } from './helpers/test-env';
+import { until } from './helpers/waiting';
 
 /** Everything the contract asks of one `mobile` spec, as readable complaints. */
 function contractErrors(id: string, spec: WorkspaceMobileSpec | undefined): string[] {
@@ -152,7 +153,7 @@ describe('#91 a workspace registers by declaration only (Enclosure, #80)', () =>
   it('appears in the workspace sheet, brings its own nav and gets section and viewport changes', async () => {
     document.getElementById('btnWorkspaceMenu')!.click();
     document.querySelector<HTMLElement>('.sheet [data-mws-id="enclosure"]')!.click();
-    await vi.waitFor(() => expect(document.getElementById('workspaceStage')!.textContent).toBe('enclosure view'));
+    await until(() => expect(document.getElementById('workspaceStage')!.textContent).toBe('enclosure view'));
     expect(getActiveWorkspace()).toBe('enclosure');
     expect(Array.from(nav().querySelectorAll<HTMLElement>('[data-section]')).map((el) => el.dataset.section)).toEqual(['model', 'print', 'dfm']);
     expect(currentSections()).toEqual(['model']);

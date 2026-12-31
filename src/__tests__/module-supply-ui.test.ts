@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #194 A battery for servos and motors on the canvas: the button in the module card and in the warning, wires in both
 // directions, the card of the battery in three languages, and undo. The real canvas and inspector in jsdom.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { boardOf } from '../boards';
 import { addDiscretePart, connectToJack, createEmptyCircuit } from '../core/circuit';
 import { getCompDef } from '../core/hardware';
@@ -18,6 +18,7 @@ import { selectOnCanvas } from '../ui/workbench/canvas-selection';
 import { getModuleLinkHost, listModulePins } from '../ui/workbench/wires/module-links';
 import { createCanvasEnv, DESKTOP, type CanvasEnv, type Pt } from './helpers/canvas-env';
 import { derive, state, useBoard } from './helpers/project-state';
+import { until } from './helpers/waiting';
 
 let env: CanvasEnv;
 let rendered: Promise<void> = Promise.resolve();
@@ -40,7 +41,7 @@ async function show(): Promise<void> {
 
 async function giveBattery(n = 0): Promise<void> {
   button('own', n).click();
-  await vi.waitFor(() => expect(inst(n).supplyNets).toBeDefined());
+  await until(() => expect(inst(n).supplyNets).toBeDefined());
   await rendered;
 }
 
@@ -132,7 +133,7 @@ describe('one click in the module card', () => {
     await giveBattery(0);
     expect(button('own').textContent).toBe('Connect to BT1 (4× AA)');
     button('own').click();
-    await vi.waitFor(() => expect(inst(1).supplyNets).toEqual(inst(0).supplyNets));
+    await until(() => expect(inst(1).supplyNets).toEqual(inst(0).supplyNets));
     await rendered;
     expect([partsOf('battery').length, all('[data-circuit-wire^="mwire::"]').length]).toEqual([1, 2]);
     expect(derive().supplies[0].report!.loadMa).toBe(360);
@@ -332,7 +333,7 @@ describe('card and warnings', () => {
     await addComponent('sg90-180');
     await show();
     button('own').click();
-    await vi.waitFor(() => expect(inst(1).supplyNets).toEqual(inst(0).supplyNets));
+    await until(() => expect(inst(1).supplyNets).toEqual(inst(0).supplyNets));
     await rendered;
   });
 
@@ -347,7 +348,7 @@ describe('card and warnings', () => {
     const quick = el('#warningsBar [data-quick-supply]');
     expect([quick.textContent, el('[data-supply-own]').textContent]).toEqual([expect.stringMatching(/: own battery$/), expect.stringMatching(/: own battery$/)]);
     quick.click();
-    await vi.waitFor(() => expect(partsOf('battery').length).toBe(2));
+    await until(() => expect(partsOf('battery').length).toBe(2));
     await rendered;
     expect(state.active.filter((i) => i.supplyNets).length).toBe(1);
     expect(derive().supplies.map((s) => Boolean(s.report?.input))).toEqual([true, false]);
