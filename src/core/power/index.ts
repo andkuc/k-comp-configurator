@@ -22,6 +22,7 @@ export { listOwnSupplyNets, type OwnSupplyNet } from './own-supply-nets';
 export { currentMaOf, solveNetwork, type CurrentPath, type Solution } from './network';
 export { gateVoltageOf, isWired, kindOfPart, pathsThrough, resistanceOf, sourcePath, wiredPart, type WiredPart } from './part-paths';
 export { listPinLoads, type PinLoad } from './pin-loads';
+export { listPinVoltages, pinLimitV, type PinVoltage } from './pin-voltages';
 export { computeSupplyReport, computeSupplyStatuses, MOTOR_PACK, nominalVoltage } from './supply-report';
 export { listBoardLoads, traceSupplyLead } from './supply-path';
 export type { SupplySetup } from './supply-report';

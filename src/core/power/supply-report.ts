@@ -86,6 +86,12 @@ export function nominalVoltage(part: Parameters<typeof readSupplySource>[0]): nu
   return read ? sourceVoltages(read.source).nominal : null;
 }
 
+/** The highest voltage a source delivers, with new or fully charged cells, or `null` for any other part. */
+export function freshVoltage(part: Parameters<typeof readSupplySource>[0]): number | null {
+  const read = readSupplySource(part);
+  return read ? sourceVoltages(read.source).fresh : null;
+}
+
 function buildStations(setup: SupplySetup, stages: ReadonlyArray<SupplyStage>, requiredV: number, { into }: CurrentSplit): SupplyStation[] {
   const { fresh, empty } = sourceVoltages(setup.source);
   let here = { fresh, limit: requiredV, empty };

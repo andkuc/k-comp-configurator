@@ -54,6 +54,12 @@ export function isSupplyNetId(netId: string): boolean {
   return SHARED_NETS.some((s) => s.net.id === netId && s.net.kind === 'power');
 }
 
+/** The nets of a board whose voltage is known: GND and the rails it makes itself. */
+export function listRailVoltages(board: BoardProfile): Map<string, number> {
+  const nets = Object.keys(board.pins).map((pinId) => resolveBoardNet(board, pinId));
+  return new Map(nets.flatMap(({ id, nominalVoltageV }) => (nominalVoltageV === undefined ? [] : [[id, nominalVoltageV] as const])));
+}
+
 /** The rails a board makes itself, 5 V and 3.3 V. `VIN` and the DC jack only pass on what a source delivers. */
 export const FIXED_RAIL_IDS: ReadonlyArray<string> = SHARED_NETS.filter(({ net }) => net.kind === 'power' && 'nominalVoltageV' in net).map(({ net }) => net.id);
 

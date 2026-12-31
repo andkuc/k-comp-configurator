@@ -162,6 +162,8 @@ const locale: LocaleDefinition = {
     'warn.usbPower': 'Paralajmërim rryme 5V USB (~{total} mA / kufiri {max} mA): Modulet me konsum të lartë (servo, ngrohës MQ, Wi-Fi) mund të shkaktojnë rënie tensioni — përdor ushqim të jashtëm 5V/VIN.',
     'warn.usbPowerLoad': 'Paralajmërim rryme 5V USB (~{total} mA / kufiri {max} mA): {name} merr prej saj deri në {ma} mA. Jepi një bateri ose një adapter rryme të vetin, përndryshe pllaka mund të riniset.',
     'warn.pinCurrent': 'Pini {pin} mban më së shumti {max} mA, por ngarkesa te {refs} merr deri në {ma} mA përmes tij. Kjo mund ta dëmtojë çipin. Ndize ngarkesën me një tranzistor, atëherë pini vetëm e komandon.',
+    'warn.pinVoltage': 'Pini {pin} është bërë për {logic} V, por nga {from} vijnë deri në {volts} V. Kjo mund ta dëmtojë çipin. Një tension më të lartë ndize me një tranzistor NPN ose N-MOSFET dhe mate me një ndarës tensioni.',
+    'warn.pinVoltageRail': 'Pini {pin} është bërë për {logic} V, por nga {from} vijnë deri në {volts} V. Kjo mund ta dëmtojë çipin. Lidhi butonat dhe rezistorët pull-up me {logic} V dhe ndize ngarkesën me një tranzistor NPN ose N-MOSFET.',
     'current.base': 'Baza {board}',
     'current.onboard': 'Në pllakë {name}',
     'current.load': 'Ngarkesa te {ref}',

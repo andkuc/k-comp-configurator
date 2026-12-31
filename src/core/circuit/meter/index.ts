@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The virtual multimeter: voltages, currents and ADC values of a circuit once all has settled (direct current, 100% DOM-free)
 import type { BoardProfile, CircuitDocument } from '../../../types';
-import { resolveBoardNet } from '../../board-nets';
+import { listRailVoltages, resolveBoardNet } from '../../board-nets';
 import { currentMaOf, solveNetwork } from '../../power';
 import { listButtonControls, listPinControls, type MeterControl, type PinState } from './controls';
 import { listMeterParts, type PartReading } from './part-models';
@@ -64,7 +64,7 @@ export function measureCircuit(board: BoardProfile, circuit: CircuitDocument, { 
   const pins = listPinControls(board, circuit, pinStates);
   const controls = [...pins, ...listButtonControls(circuit, pressedSwitches)];
 
-  const fixed = new Map(nets.flatMap(({ id, nominalVoltageV }): Array<[string, number]> => (nominalVoltageV === undefined ? [] : [[id, nominalVoltageV]])));
+  const fixed = listRailVoltages(board);
   for (const { netId, state } of pins) if (state !== 'INPUT') fixed.set(netId, state === 'HIGH' ? board.electrical.logicVoltage : 0);
 
   const solution = solveNetwork(parts.flatMap((p) => p.path ?? []), fixed);

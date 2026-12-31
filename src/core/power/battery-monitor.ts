@@ -32,7 +32,7 @@ export function listAdcPins(board: BoardProfile): string[] {
  * The header pin behind a jack, reached through the diodes of the board: the plug of a jack has no pin of its own, but
  * `VIN` lies right behind its diode. Found by the parts both inputs have in common.
  */
-function findPinBehindJack(board: BoardProfile, jack: BoardPowerInput): { readonly netId: string; readonly dropV: number } | null {
+export function findPinBehindJack(board: BoardProfile, jack: BoardPowerInput): { readonly netId: string; readonly dropV: number } | null {
   const rest = (stages: ReadonlyArray<SupplyStage>): string => stages.map((s) => s.ref).join(' ');
   for (let n = 1; n < jack.stages.length; n++) {
     const passed = jack.stages.slice(0, n);

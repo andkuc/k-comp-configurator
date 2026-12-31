@@ -3,10 +3,16 @@
 // Which parts let the current pass, and in which direction: in the lead of a source, and on the way through a load (100% DOM-Free)
 import type { CircuitPartInstance, SupplyStage } from '../../types';
 import { FUSE_PART_ID, getFuseModel } from './fuse';
+import { RELAY_CONTACTS } from './part-paths';
 import type { Step, StepTable } from './ways';
 
 const GND = 'NET_GND';
 const FIXED_REGULATORS: Readonly<Record<string, number>> = { LM7805: 5, LM7809: 9, LM7812: 12 };
+
+const regulatedV = ({ params }: CircuitPartInstance): number => FIXED_REGULATORS[String(params.regModel)] ?? 5;
+
+/** What a regulator with a fixed output makes, `null` for any other part. */
+export const fixedRegulatorV = (part: CircuitPartInstance): number | null => (part.partDefId === 'lm78xx' ? regulatedV(part) : null);
 
 type LeadStep = Step<SupplyStage>;
 
@@ -36,8 +42,7 @@ export const LEAD_STEPS: StepTable<SupplyStage> = {
   },
   lm78xx: (part, from) => {
     if (part.pinNets.IN !== from || part.pinNets.GND !== GND) return [];
-    const outV = FIXED_REGULATORS[String(part.params.regModel)] ?? 5;
-    const stage: SupplyStage = { kind: 'linear-regulator', ref: part.refDes, outV, dropoutV: 2, quiescentMa: 5, rthKPerW: 65 };
+    const stage: SupplyStage = { kind: 'linear-regulator', ref: part.refDes, outV: regulatedV(part), dropoutV: 2, quiescentMa: 5, rthKPerW: 65 };
     return [{ to: part.pinNets.OUT, stage }];
   }
 };
@@ -69,7 +74,7 @@ const LOAD_STEPS: LoadSteps = {
   pnp: oneWay('E', 'C', switching),
   button: bothWays(switching, ['1', '2']),
   inductor: bothWays(passing, ['1', '2']),
-  relay: bothWays(switching, ['COM', 'NO'], ['COM', 'NC'], ['COM1', 'NO1'], ['COM1', 'NC1'], ['COM2', 'NO2'], ['COM2', 'NC2'])
+  relay: bothWays(switching, ...RELAY_CONTACTS)
 };
 const throughResistor = bothWays(passing, ['1', '2']);
 

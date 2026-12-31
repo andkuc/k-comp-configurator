@@ -13,7 +13,7 @@ export interface PinLoad {
   readonly currentMa: number;
 }
 
-const isSignal = ({ scope, kind }: CircuitNetDef): boolean => scope === 'board' && kind !== 'power' && kind !== 'gnd';
+export const isSignalNet = ({ scope, kind }: CircuitNetDef): boolean => scope === 'board' && kind !== 'power' && kind !== 'gnd';
 
 /**
  * Every signal pin that is an end of the circuit of a load: switched to HIGH it is the plus, switched to LOW it is the way home.
@@ -21,13 +21,13 @@ const isSignal = ({ scope, kind }: CircuitNetDef): boolean => scope === 'board' 
  */
 export function listPinLoads(board: BoardProfile, circuit: CircuitDocument | null | undefined): PinLoad[] {
   if (!circuit || circuit.boardId !== board.id) return [];
-  const pins = circuit.nets.filter(isSignal).map(({ id }) => id);
+  const pins = circuit.nets.filter(isSignalNet).map(({ id }) => id);
   const homes = listHomes(circuit);
   const loads = circuit.parts
     .filter((part) => loadMaOf(part) > 0)
     .map((part) => ({ part, feeds: listFeeds(circuit, part).flat().filter((net) => !pins.includes(net)) }))
     .filter(({ part, feeds }) => findLoadCircuit(circuit, part, feeds, homes) === null);
-  return circuit.nets.filter(isSignal).flatMap((net): PinLoad[] => {
+  return circuit.nets.filter(isSignalNet).flatMap((net): PinLoad[] => {
     const others = pins.filter((id) => id !== net.id);
     const fed = loads.map(({ part }) => part).filter((part) => findLoadCircuit(circuit, part, [net.id], [...homes, ...others]));
     const parts = loads.filter(({ part, feeds }) => fed.includes(part) || findLoadCircuit(circuit, part, feeds, [net.id])).map(({ part }) => part);

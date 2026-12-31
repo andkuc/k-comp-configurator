@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Declarative Pluggable Hardware Constraint Rule Interface
 import type { BoardProfile, DerivedWorkspace, Design, DriverPackCore, WarningItem } from '../../../types';
-import type { PinLoad } from '../../power';
+import type { PinLoad, PinVoltage } from '../../power';
 
 /** The design and what is already known about it. A rule judges these facts, it works none of them out again. */
 export interface HardwareRuleContext
@@ -12,6 +12,8 @@ export interface HardwareRuleContext
   readonly driverPack: DriverPackCore | null;
   /** The signal pins that have to carry the current of a motor or a lamp. */
   readonly pinLoads: ReadonlyArray<PinLoad>;
+  /** The highest voltage that can arrive at each signal pin from the circuit. */
+  readonly pinVoltages: ReadonlyArray<PinVoltage>;
 }
 
 export interface HardwareConstraintRule {

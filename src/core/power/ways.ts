@@ -28,14 +28,13 @@ export function stepsFrom<S>(circuit: CircuitDocument, steps: StepTable<S>, net:
     .filter((step): step is Step<S> & { readonly to: string } => Boolean(step.to));
 }
 
-/** The shortest way to every net the current reaches, the nearest first and `start` itself included. Behind GND the current is at home, so no way leads through it. */
-export function listWays<S>(circuit: CircuitDocument, start: string | undefined, steps: StepTable<S>): Array<Way<S, string>> {
+/** The shortest way to every net that `stepsAt` leads to, the nearest first and `start` itself included. */
+export function walk<S>(start: string | undefined, stepsAt: (net: string) => ReadonlyArray<Step<S> & { readonly to: string }>): Array<Way<S, string>> {
   const ways: Array<Way<S, string>> = start ? [{ end: start, stages: [], nets: [] }] : [];
   const seen = new Set([start]);
   // The list grows while the loop runs: every new net is a place to go on from.
   for (const { end: net, stages, nets } of ways) {
-    if (net === GND) continue;
-    for (const { to, stage } of stepsFrom(circuit, steps, net)) {
+    for (const { to, stage } of stepsAt(net)) {
       if (seen.has(to)) continue;
       seen.add(to);
       ways.push({ end: to, stages: [...stages, stage], nets: [...nets, to] });
@@ -43,6 +42,10 @@ export function listWays<S>(circuit: CircuitDocument, start: string | undefined,
   }
   return ways;
 }
+
+/** The shortest way to every net the current reaches. Behind GND it is at home, so no way leads through that. */
+export const listWays = <S>(circuit: CircuitDocument, start: string | undefined, steps: StepTable<S>): Array<Way<S, string>> =>
+  walk(start, (net) => (net === GND ? [] : stepsFrom(circuit, steps, net)));
 
 /** The shortest way from a net to one that `arrive` accepts. */
 export function findWay<S, T>(

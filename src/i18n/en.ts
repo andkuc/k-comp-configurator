@@ -161,6 +161,8 @@ const locale: LocaleDefinition = {
     'warn.usbPower': '5V USB Power Warning (~{total} mA / {max} mA limit): High-draw modules (servos, MQ heaters, Wi-Fi) may cause brownouts over USB — use external 5V/VIN power.',
     'warn.usbPowerLoad': '5V USB Power Warning (~{total} mA / {max} mA limit): {name} draws up to {ma} mA of it. Give it a battery or an adapter of its own, otherwise the board may reset.',
     'warn.pinCurrent': 'Pin {pin} carries {max} mA at most, but the load at {refs} draws up to {ma} mA through it. That can damage the chip. Let a transistor switch the load, then the pin only controls it.',
+    'warn.pinVoltage': 'Pin {pin} is made for {logic} V, but up to {volts} V arrive there from {from}. That can damage the chip. Switch a higher voltage with an NPN transistor or an N-MOSFET, and measure it through a voltage divider.',
+    'warn.pinVoltageRail': 'Pin {pin} is made for {logic} V, but up to {volts} V arrive there from {from}. That can damage the chip. Wire buttons and pull-ups to {logic} V, and switch a load with an NPN transistor or an N-MOSFET.',
     'current.base': '{board} base',
     'current.onboard': 'Onboard {name}',
     'current.load': 'Load at {ref}',
