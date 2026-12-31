@@ -86,8 +86,8 @@ export interface Short {
   readonly positions: Positions;
 }
 
-export const listShorts = (circuit: CircuitDocument, feeds: Terminals, homes: Terminals): Short[] =>
-  waysBetween(circuit, feeds, SHORT_STEPS, homes).map(({ from, stages, to, positions }) => {
+export const listShorts = (circuit: CircuitDocument, feeds: Terminals, homes: Terminals, steps: StepTable<string> = SHORT_STEPS): Short[] =>
+  waysBetween(circuit, feeds, steps, homes).map(({ from, stages, to, positions }) => {
     const refsOf = (at: Terminal): string[] => at.stages.map(({ ref }) => ref);
     return { refs: [...refsOf(from), ...stages, ...refsOf(to).reverse()], positions };
   });

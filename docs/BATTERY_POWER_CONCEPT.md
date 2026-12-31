@@ -428,6 +428,7 @@ Three small, behavior-preserving steps, all done. Without them the battery would
 - With `SUP-01` or `SUP-03` the pack has to be replaced anyway, so run time and heat are not reported as well.
 - `SUP-08` stands only in the card. It changes no light and is not among the warnings, because such a lead works.
 - `SUP-10` (`#259`) is no finding of the report, because a source without a report can be shorted, too: it stands beside it (`short`). While it is always closed, the card says nothing else. Two buttons, transistors or relays that have to close at once are no short circuit: every half of a motor bridge could do that, and the program takes care. A coil counts as a load.
+- A rail of the board can be shorted without any source in the drawing, because the board runs on USB (`#264`). No source has this finding, so it is a warning of its own (`rail-short`): 5 V, 3.3 V, `VIN` or the jack joined with GND, or 5 V joined with 3.3 V. It counts the ways like `SUP-10` and is silent when `SUP-10` names the same parts.
 - `SUP-11` (`#265`) looks at the two wires only: plus leads to GND, and minus leads to an input of the board or to a load. A source in this state has no report either. Card and warnings say the same sentence, for this one as for `SUP-10` and a missing minus wire (`wiringFaultText()`).
 - `HOL-02` offers standoffs only if the outline of the Shield covers mounting holes of the board. A carrier lies on the table and needs none.
 - If a source feeds the board, `usb-power-budget` no longer applies. The current gauge then shows the source and its limit.

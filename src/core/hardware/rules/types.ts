@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Declarative Pluggable Hardware Constraint Rule Interface
 import type { BoardProfile, DerivedWorkspace, Design, DriverPackCore, WarningItem } from '../../../types';
-import type { PinLoad, PinVoltage } from '../../power';
+import type { PinLoad, PinVoltage, RailShort } from '../../power';
 
 /** The design and what is already known about it. A rule judges these facts, it works none of them out again. */
 export interface HardwareRuleContext
@@ -14,6 +14,8 @@ export interface HardwareRuleContext
   readonly pinLoads: ReadonlyArray<PinLoad>;
   /** The highest voltage that can arrive at each signal pin from the circuit. */
   readonly pinVoltages: ReadonlyArray<PinVoltage>;
+  /** The supply nets of the board that the circuit joins with GND or with a rail of lower voltage. */
+  readonly railShorts: ReadonlyArray<RailShort>;
 }
 
 export interface HardwareConstraintRule {
