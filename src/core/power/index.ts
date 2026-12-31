@@ -17,7 +17,7 @@ export {
   readSupplySource
 } from './source';
 export { boardCurrentOf, canUseSupplyNet, listModuleLoads, listSupplyPins, type ModuleInstance, type ModuleLookup, type SupplyPinSpec } from './module-loads';
-export { endOfWire, followSupplyNets, loadAt, pickOwnSupply, PROPOSED_SOURCE, type SupplyNetMove } from './own-supply';
+export { endOfMinusWire, followSupplyNets, loadAt, pickOwnSupply, PROPOSED_SOURCE, type SupplyChoice, type SupplyNetMove } from './own-supply';
 export { listOwnSupplyNets, type OwnSupplyNet } from './own-supply-nets';
 export { computeSupplyReport, computeSupplyStatuses, MOTOR_PACK, nominalVoltage } from './supply-report';
 export { listLoadsOnRails, traceSupplyLead } from './supply-path';

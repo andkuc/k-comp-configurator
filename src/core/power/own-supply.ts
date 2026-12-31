@@ -1,13 +1,16 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Second supply for servos and motors: which source suits a module, and how module pins follow the circuit (100% DOM-Free)
-import type { CircuitDocument, CircuitPartInstance, SupplyLoad, SupplySource, SupplyStatus } from '../../types';
+import type { CircuitDocument, CircuitPartInstance, SupplyLoad, SupplySource, SupplyStage, SupplyStatus } from '../../types';
 import { getCellModel } from './cells';
 import { isShieldConnector } from './connectors';
-import { FUSE_PART_ID } from './fuse';
 import { isSourcePart } from './source';
 import { listModuleLoads, listSupplyPins, type ModuleInstance, type ModuleLookup } from './module-loads';
+import { LEAD_STEPS, TWO_WAY } from './steps';
 import { computeSupplyReport, MOTOR_PACK } from './supply-report';
+import { listWays, type Way } from './ways';
+
+const GND = 'NET_GND';
 
 /** What the app proposes for a servo or a motor driver. */
 export const PROPOSED_SOURCE: SupplySource = { kind: 'battery', cell: getCellModel('AA', 'alkaline'), cells: MOTOR_PACK };
@@ -18,45 +21,55 @@ export function loadAt(active: ReadonlyArray<ModuleInstance>, getDef: ModuleLook
   return listModuleLoads(tried, getDef).find((l) => l.instanceId === instanceId && l.pinId === pinId) ?? null;
 }
 
-function hasRightVoltage(source: SupplySource, load: SupplyLoad): boolean {
-  const report = computeSupplyReport({ sourceRef: '', source, lead: [], loads: [{ load, stages: [] }], boardMa: 0, measuredMa: 0, modulesOnInput: false });
+/** Where a module can join a source, and what lies in the lead up to there. No net: the plus wire of the source is still open. */
+type Place = Way<SupplyStage, string | undefined>;
+
+/** Every net the plus wire of a source reaches. A switch can lead to GND as well, but that is no place for a plus pin. */
+const listPlaces = (circuit: CircuitDocument, source: CircuitPartInstance): Array<Way<SupplyStage, string>> =>
+  listWays(circuit, source.pinNets['+'], LEAD_STEPS).filter(({ end }) => end !== GND);
+
+/** The far end of the minus wire, behind its switch and its fuse: there a module and the ground of the board join it. */
+export function endOfMinusWire(circuit: CircuitDocument, source: CircuitPartInstance): string | undefined {
+  const nets = listWays(circuit, source.pinNets['-'], TWO_WAY).map(({ end }) => end);
+  return nets.includes(GND) ? GND : nets.at(-1);
+}
+
+/** Beside the modules a source feeds already. One that feeds the board, too, takes no more of them. */
+function placesBesideModules(circuit: CircuitDocument, source: CircuitPartInstance, { report }: SupplyStatus): Place[] {
+  return report && !report.input ? listPlaces(circuit, source).filter(({ end }) => report.consumers.some((c) => c.netId === end)) : [];
+}
+
+/** The far end of a plus wire that feeds nothing: it is open, or only the parts of a lead and connectors hang on it. */
+function placeAtFreeEnd(circuit: CircuitDocument, source: CircuitPartInstance, { report }: SupplyStatus): Place[] {
+  if (report) return [];
+  if (!source.pinNets['+']) return [{ end: undefined, stages: [], nets: [] }];
+  const places = listPlaces(circuit, source);
+  const nets = places.map(({ end }) => end);
+  const isInLead = (part: CircuitPartInstance): boolean => nets.some((net) => (LEAD_STEPS[part.partDefId]?.(part, net) ?? []).length > 0);
+  const others = circuit.parts.filter((p) => p !== source && Object.values(p.pinNets).some((net) => nets.includes(net)));
+  const isFree = others.every((p) => isInLead(p) || isShieldConnector(p.partDefId)) && nets.every((net) => circuit.nets.find((n) => n.id === net)?.scope !== 'board');
+  return isFree ? places.slice(-1) : [];
+}
+
+function hasRightVoltage(source: SupplySource, load: SupplyLoad, stages: ReadonlyArray<SupplyStage>): boolean {
+  const report = computeSupplyReport({ sourceRef: '', source, lead: [], loads: [{ load, stages }], boardMa: 0, measuredMa: 0, modulesOnInput: false });
   return report.consumers.every((c) => c.fit === 'ok' && !c.motorsTooFast);
 }
 
-/** What lies in a lead: the current goes in at one pin and out at the other. */
-const IN_LEAD: ReadonlySet<string> = new Set(['switch', FUSE_PART_ID, 'diode']);
-
-/** The nets of one wire of a source, from its pin through switch, fuse and diode to the far end. */
-function netsOfWire(circuit: CircuitDocument, source: CircuitPartInstance, pinId: '+' | '-'): string[] {
-  const nets: string[] = [];
-  for (let net: string | undefined = source.pinNets[pinId]; net && !nets.includes(net); ) {
-    nets.push(net);
-    const here: string = net;
-    net = circuit.parts
-      .filter((p) => IN_LEAD.has(p.partDefId) && Object.values(p.pinNets).includes(here))
-      .flatMap((p) => Object.values(p.pinNets))
-      .find((n) => n && !nets.includes(n));
-  }
-  return nets;
+/** A source that suits a module, and the net of its plus wire the module joins, if it has one already. */
+export interface SupplyChoice {
+  readonly supply: SupplyStatus;
+  readonly plusNet?: string;
 }
 
-/** The far end of one wire of a source: there a module joins it, behind the switch. */
-export const endOfWire = (circuit: CircuitDocument, source: CircuitPartInstance, pinId: '+' | '-'): string | undefined =>
-  netsOfWire(circuit, source, pinId).at(-1);
-
-/** Feeds nothing: its plus wire is open, or ends behind a switch or at a connector. */
-function isIdle(circuit: CircuitDocument, { partId, report }: SupplyStatus): boolean {
-  const source = circuit.parts.find((p) => p.id === partId);
-  if (!source || report) return false;
-  const nets = netsOfWire(circuit, source, '+');
-  const others = circuit.parts.filter((p) => p.id !== partId && Object.values(p.pinNets).some((n) => nets.includes(n)));
-  return others.every((p) => IN_LEAD.has(p.partDefId) || isShieldConnector(p.partDefId)) && nets.every((n) => circuit.nets.find((x) => x.id === n)?.scope !== 'board');
-}
-
-/** The source a module can join: one that feeds other modules already, or one that feeds nothing yet. Its voltage has to fit. */
-export function pickOwnSupply(circuit: CircuitDocument | null | undefined, supplies: ReadonlyArray<SupplyStatus>, load: SupplyLoad): SupplyStatus | null {
-  const fitting = supplies.filter((s) => hasRightVoltage(s.source, load));
-  return fitting.find((s) => s.report && !s.report.input && s.report.consumers.length > 0) ?? (circuit ? fitting.find((s) => isIdle(circuit, s)) : undefined) ?? null;
+/** The source a module can join: one that feeds other modules already, or one that feeds nothing yet. The voltage that arrives there has to fit. */
+export function pickOwnSupply(circuit: CircuitDocument | null | undefined, supplies: ReadonlyArray<SupplyStatus>, load: SupplyLoad): SupplyChoice | null {
+  const choices = (placesOf: typeof placeAtFreeEnd): SupplyChoice[] => supplies.flatMap((supply) => {
+    const source = circuit?.parts.find((p) => p.id === supply.partId);
+    const places = circuit && source ? placesOf(circuit, source, supply) : [];
+    return places.filter(({ stages }) => hasRightVoltage(supply.source, load, stages)).map(({ end }) => ({ supply, plusNet: end }));
+  });
+  return choices(placesBesideModules)[0] ?? choices(placeAtFreeEnd)[0] ?? null;
 }
 
 /** Nets on which the plus wire of a source arrives, through whatever lies in between. */
@@ -66,7 +79,7 @@ function netsWithSource(circuit: CircuitDocument): Set<string> {
     size = reached.size;
     for (const part of circuit.parts) {
       if (isSourcePart(part)) continue;
-      const nets = Object.values(part.pinNets).filter((n) => n && n !== 'NET_GND');
+      const nets = Object.values(part.pinNets).filter((n) => n && n !== GND);
       if (nets.some((n) => reached.has(n))) nets.forEach((n) => reached.add(n));
     }
   }

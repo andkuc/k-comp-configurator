@@ -125,7 +125,7 @@ describe('a battery that also feeds the board', () => {
     // A battery that only turns a motor is not offered to a servo
     const [motorOnly] = computeSupplyStatuses(BOARD, circuit, BASE_MA, []);
     expect(pickOwnSupply(circuit, [motorOnly], servo)).toBeNull();
-    expect(pickOwnSupply(circuit, [status], servo)).toBe(status);
+    expect(pickOwnSupply(circuit, [status], servo)).toEqual({ supply: status, plusNet: 'NET_VMOT' });
   });
 });
 

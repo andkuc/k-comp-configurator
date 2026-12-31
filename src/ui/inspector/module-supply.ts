@@ -32,7 +32,7 @@ export function renderModuleSupplyHtml(inst: ActiveComponentInstance, { active, 
     const text = source ? t('supply.fedBy', { ref: source.refDes, value: sourceLabel(source.source) }) : t('supply.fedByNet', { net });
     return row(text, button('off', inst.instanceId, t(pin.selectable ? 'supply.backToBoard' : 'supply.takeOff')));
   }
-  const known = pickOwnSupply(circuit, supplies, load);
+  const known = pickOwnSupply(circuit, supplies, load)?.supply;
   const label = known ? t('supply.joinSource', { ref: known.refDes, value: sourceLabel(known.source) }) : t('supply.ownBattery', { value: sourceLabel(PROPOSED_SOURCE) });
   // A servo runs on the board as well; the motor pin of a driver has nothing yet.
   return row(t(pin.selectable ? 'supply.servoHint' : 'supply.motorOpen', { pin: pin.id }), button('own', inst.instanceId, label));

@@ -314,7 +314,7 @@ describe('the board and its own supply are left alone', () => {
     await design('kcomp-v2', ['motor']);
     await addComponent('sg90-180');
     const load = getWouldBeLoad(state.active, state.active[1])!;
-    expect(pickOwnSupply(state.circuit, derive().supplies, load)?.refDes).toBe('BT1');
+    expect(pickOwnSupply(state.circuit, derive().supplies, load)?.supply.refDes).toBe('BT1');
     const tooStrong = { ...state.circuit!, parts: state.circuit!.parts.map((p) => ({ ...p, params: { ...p.params, cells: 6 } })) };
     expect(pickOwnSupply(tooStrong, computeSupplyStatuses(KCOMP, tooStrong, 45, [], derive().supplyLoads), load)).toBeNull();
     // The battery of the board is none for a servo, even with a voltage that would fit.

@@ -4,7 +4,7 @@
 import type { BoardProfile, CircuitDocument, SupplyLoad } from '../../types';
 import { pruneUnusedNets } from './circuit-nets';
 import {
-  ADAPTER_PART_ID, BATTERY_PART_ID, canSwitchOff, endOfWire, findSourceConnector, isSourcePart, MOTOR_PACK, SHIELD_CONNECTORS, traceSupplyLead, type ShieldConnector
+  ADAPTER_PART_ID, BATTERY_PART_ID, canSwitchOff, endOfMinusWire, findSourceConnector, isSourcePart, MOTOR_PACK, SHIELD_CONNECTORS, traceSupplyLead, type ShieldConnector
 } from '../power';
 import { addDiscretePart, assignPartPinNet, connectPartPins, resolveBoardPinNetDef, upsertNet } from './circuit-ops';
 import { headerNets, nearestHeaderPin } from './header-pins';
@@ -24,13 +24,15 @@ export interface ModuleSource {
 export interface ModuleSourceOptions {
   /** A source of the circuit; without it a new pack of 4 AA is added. */
   readonly partId?: string;
+  /** Where the module joins its plus wire. A plus wire that is still open gets a net of its own. */
+  readonly plusNet?: string;
   /** The board pin its minus goes to: this wire is the common ground. */
   readonly gndPinId: string;
   readonly workbenchPos?: { readonly x: number; readonly y: number };
 }
 
 /** A source with plus on a net of its own and minus on the ground of the board. What is wired already stays as it is. */
-export function wireModuleSource(doc: CircuitDocument, board: BoardProfile, { partId, gndPinId, workbenchPos }: ModuleSourceOptions): ModuleSource | null {
+export function wireModuleSource(doc: CircuitDocument, board: BoardProfile, { partId, plusNet, gndPinId, workbenchPos }: ModuleSourceOptions): ModuleSource | null {
   const known = partId ? doc.parts.find((p) => p.id === partId && isSourcePart(p)) : undefined;
   if (partId && !known) return null;
   const added = known ? { doc, part: known } : addDiscretePart(doc, BATTERY_PART_ID, { params: { cellType: 'AA', cells: MOTOR_PACK }, ...(workbenchPos ? { workbenchPos } : {}) });
@@ -38,9 +40,9 @@ export function wireModuleSource(doc: CircuitDocument, board: BoardProfile, { pa
   const plus = pinNets['+'] ? added.doc : assignPartPinNet(added.doc, board, id, '+', { kind: 'new-node', label: MOTOR_NET_LABEL });
   const wired = pinNets['-'] ? plus : assignPartPinNet(plus, board, id, '-', { kind: 'board-pin', boardPinId: gndPinId });
   const source = wired.parts.find((p) => p.id === id);
-  const plusNet = source && endOfWire(wired, source, '+');
-  const minusNet = source && endOfWire(wired, source, '-');
-  return plusNet && minusNet ? { doc: wired, partId: id, plusNet, minusNet } : null;
+  const joined = plusNet ?? source?.pinNets['+'];
+  const minusNet = source && endOfMinusWire(wired, source);
+  return joined && minusNet ? { doc: wired, partId: id, plusNet: joined, minusNet } : null;
 }
 
 /** The net a module pin joins when it is wired to a part pin. A pin without a net gets a new one. */
@@ -59,7 +61,7 @@ export function netForModulePin(
 export function connectCommonGround(doc: CircuitDocument, board: BoardProfile, partId: string, gndPinId: string): CircuitDocument {
   const source = doc.parts.find((p) => p.id === partId);
   if (!source) return doc;
-  const minus = endOfWire(doc, source, '-');
+  const minus = endOfMinusWire(doc, source);
   if (minus === GND) return doc;
   if (!minus) return assignPartPinNet(doc, board, partId, '-', { kind: 'board-pin', boardPinId: gndPinId });
   const parts = doc.parts.map((p) => {

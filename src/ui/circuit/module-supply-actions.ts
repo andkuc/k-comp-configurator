@@ -5,7 +5,7 @@
 import { boardOf } from '../../boards';
 import { createEmptyCircuit, wireModuleSource, type ModuleSource } from '../../core/circuit';
 import { connectModuleToSource, getSupplyPin, getWouldBeLoad, pickBestSharedPin } from '../../core/hardware';
-import { pickOwnSupply } from '../../core/power';
+import { pickOwnSupply, type SupplyChoice } from '../../core/power';
 import type { AlsoInStep } from '../../store/project';
 import type { ActiveComponentInstance, CircuitDocument, Design, SupplyStatus } from '../../types';
 import { findFreeSpot, rotatedRectBounds, type PlacementBounds } from '../workbench/placement/geometry';
@@ -46,17 +46,18 @@ export function planOwnSupply(req: OwnSupplyRequest): OwnSupplyPlan | null {
   if (!load || !pin) return null;
   const doc = design.circuit?.boardId === board.id ? design.circuit : createEmptyCircuit(board.id);
   // Already on a source: then only its ground wire is still missing.
-  const feeding = inst.supplyNets?.[pin.id] ? supplies.find((s) => s.report?.consumers.some((c) => c.instanceId === inst.instanceId)) : undefined;
-  const known = feeding ?? pickOwnSupply(doc, supplies, load);
+  const plusNet = inst.supplyNets?.[pin.id];
+  const feeding = plusNet ? supplies.find((s) => s.report?.consumers.some((c) => c.instanceId === inst.instanceId)) : undefined;
+  const known: SupplyChoice | null = feeding ? { supply: feeding, plusNet } : pickOwnSupply(doc, supplies, load);
   const spot = known || !req.moduleBounds
     ? null
     : findFreeSpot(req.moduleBounds, { w: CIRCUIT_PART_W, h: CIRCUIT_PART_H }, req.boardBounds, [...req.cards, ...partBounds(doc)], req.gridStep, LEAD_ROOM);
   const gndPinId = pickBestSharedPin(design, 'GND');
-  const source = gndPinId ? wireModuleSource(doc, board, { gndPinId, ...(known ? { partId: known.partId } : {}), ...(spot ? { workbenchPos: spot } : {}) }) : null;
+  const source = gndPinId ? wireModuleSource(doc, board, { gndPinId, ...(known ? { partId: known.supply.partId, plusNet: known.plusNet } : {}), ...(spot ? { workbenchPos: spot } : {}) }) : null;
   if (!source) return null;
   // The second click of a double click finds everything wired: no empty undo step.
   const { groundPin } = pin.supply;
-  const isWired = inst.supplyNets?.[pin.id] === source.plusNet && Boolean(inst.pinMap[groundPin] || inst.supplyNets?.[groundPin]);
+  const isWired = plusNet === source.plusNet && Boolean(inst.pinMap[groundPin] || inst.supplyNets?.[groundPin]);
   if (source.doc === doc && isWired) return null;
   return {
     ...source,
