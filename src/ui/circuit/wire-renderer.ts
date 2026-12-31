@@ -3,7 +3,7 @@
 // Manhattan Orthogonal Wire Router, Global Net Highlighting, Tooltips, Draggable Segments & Rewire End-Handles
 import { boardOf } from '../../boards';
 import { isSharedNetId, type SharedNetId } from '../../core/board-nets';
-import { listCircuitWires, pinKey } from '../../core/circuit';
+import { cornersOfWire, listCircuitWires, pinKey } from '../../core/circuit';
 import { GRID_SNAP, SVG_NS } from '../../core/constants';
 import {
   attachManualWaypoints,
@@ -25,7 +25,7 @@ import { t } from '../../i18n/index';
 import { appBus } from '../../store/bus';
 import { canvasSelection } from '../../store/canvas-selection';
 import { isLightTheme } from '../../store/ui-session';
-import type { CircuitDocument, CircuitPartInstance, CircuitWireRef } from '../../types';
+import type { CircuitDocument, CircuitPartInstance, CircuitWire, CircuitWireRef } from '../../types';
 import { $ } from '../dom-utils';
 import type { ActionSheetSpec } from '../input/action-sheet';
 import type { DragHandlers } from '../input/drags';
@@ -58,7 +58,7 @@ export interface CircuitPinWorldRef {
 
 export interface CircuitWireRenderCallbacks extends CircuitWireDragCallbacks {
   readonly onDeleteWire: (wire: CircuitWireRef) => void;
-  readonly onCommitWaypoints: (partId: string, wireKey: string, waypoints: Point2D[] | null) => void;
+  readonly onLayWire: (wire: CircuitWire, corners: Point2D[] | null) => void;
   readonly onCommitModuleWaypoints: (instanceId: string, modulePinId: string, waypoints: Point2D[] | null) => void;
 }
 
@@ -321,8 +321,9 @@ export function renderCircuitWiresLayer(
   const labelOf = (netId: string): string => netLabels.get(netId) || netId.replace(/^NET_/, '');
   const board = boardOf(doc);
 
-  const drawBoardWire = (netId: string, color: string, from: CircuitPinWorldRef, boardPinId: string): void => {
+  const drawBoardWire = (netId: string, color: string, wire: Extract<CircuitWire, { kind: 'board' }>, from: CircuitPinWorldRef): void => {
     const { part, pinId, exitDir } = from;
+    const { boardPinId } = wire;
     const boardPin = board.pins[boardPinId];
     const boardPt = boardToMaster(state, boardPin.x, boardPin.y);
     const start = { x: from.x, y: from.y };
@@ -335,8 +336,8 @@ export function renderCircuitWiresLayer(
       obstacles: [from.bounds],
       color,
       dashed: false,
-      onWaypoints: (wps) => cb.onCommitWaypoints(part.id, pinId, wps),
-      savedWaypoints: part.wireWaypoints?.[pinId],
+      onWaypoints: (corners) => cb.onLayWire(wire, corners),
+      savedWaypoints: cornersOfWire(doc, wire),
       trackOffset: nextTrack(),
       tipTitle: `${part.refDes}:${from.pinName} → ${boardPin.label || boardPinId}`,
       handle: {
@@ -348,10 +349,9 @@ export function renderCircuitWiresLayer(
     });
   };
 
-  /** `n` counts the wires of the net. The first one carries the name of the net. */
-  const drawPartWire = (netId: string, color: string, a: CircuitPinWorldRef, b: CircuitPinWorldRef, n: number): void => {
+  /** The first wire of a net carries its name. */
+  const drawPartWire = (netId: string, color: string, wire: CircuitWire, a: CircuitPinWorldRef, b: CircuitPinWorldRef, isFirst: boolean): void => {
     const netLabel = labelOf(netId);
-    const wireKey = `node:${netId}:${n}`;
     renderSingleWire({
       wire: {
         kind: 'internal',
@@ -370,11 +370,11 @@ export function renderCircuitWiresLayer(
       obstacles: a.part.id === b.part.id ? [a.bounds] : [a.bounds, b.bounds],
       color,
       dashed: true,
-      onWaypoints: (wps) => cb.onCommitWaypoints(b.part.id, wireKey, wps),
-      savedWaypoints: b.part.wireWaypoints?.[wireKey],
+      onWaypoints: (corners) => cb.onLayWire(wire, corners),
+      savedWaypoints: cornersOfWire(doc, wire),
       trackOffset: nextTrack(),
       tipTitle: `${a.part.refDes}:${a.pinName} ↔ ${b.part.refDes}:${b.pinName}`,
-      nodePillLabel: n === 1 ? netLabel : undefined
+      nodePillLabel: isFirst ? netLabel : undefined
     });
   };
 
@@ -383,8 +383,8 @@ export function renderCircuitWiresLayer(
     wires.forEach((wire, i) => {
       const from = pins.get(pinKey(wire.from));
       const to = wire.kind === 'internal' ? pins.get(pinKey(wire.to)) : undefined;
-      if (from && wire.kind === 'board') drawBoardWire(netId, color, from, wire.boardPinId);
-      else if (from && to) drawPartWire(netId, color, from, to, i + 1);
+      if (from && wire.kind === 'board') drawBoardWire(netId, color, wire, from);
+      else if (from && to) drawPartWire(netId, color, wire, from, to, i === 0);
     });
   });
 

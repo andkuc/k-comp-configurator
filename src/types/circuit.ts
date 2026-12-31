@@ -115,8 +115,22 @@ export interface CircuitPartInstance {
   readonly workbenchPos?: { readonly x: number; readonly y: number } | null;
   /** Optional clockwise rotation on the Hardware Workbench SVG canvas (0 | 90 | 180 | 270). */
   readonly rotation?: number;
-  /** Optional manual Manhattan wire waypoints keyed by pin/wire key (`pinId` or `node:<netId>`). */
-  readonly wireWaypoints?: Readonly<Record<string, ReadonlyArray<{ readonly x: number; readonly y: number }>>>;
+}
+
+export interface PartPin {
+  readonly partId: string;
+  readonly pinId: string;
+}
+
+/** A wire of the circuit is its two ends. Which ones there are follows from the nets (`listCircuitWires()`). */
+export type CircuitWire =
+  | { readonly kind: 'board'; readonly from: PartPin; readonly boardPinId: string }
+  | { readonly kind: 'internal'; readonly from: PartPin; readonly to: PartPin };
+
+/** The way somebody gave a wire by hand: its corners on the canvas. It belongs to this wire alone and goes with it. */
+export interface LaidWire {
+  readonly wire: CircuitWire;
+  readonly corners: ReadonlyArray<{ readonly x: number; readonly y: number }>;
 }
 
 export interface CircuitNetDef {
@@ -141,4 +155,6 @@ export interface CircuitDocument {
   readonly customParts?: ReadonlyArray<DiscretePartDef>;
   /** Long-term self-service seam: project-embedded custom PCB footprints (e.g. parametric or .kicad_mod). */
   readonly customFootprints?: ReadonlyArray<FootprintDef>;
+  /** All other wires find their way themselves. */
+  readonly laidWires?: ReadonlyArray<LaidWire>;
 }

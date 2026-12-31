@@ -9,7 +9,8 @@ import {
   type CircuitPartInstance
 } from '../../types';
 import { resolveBoardNet } from '../board-nets';
-import { keepParts, keepWires, pruneUnusedNets } from './circuit-nets';
+import { keepParts, keepWires, tidyCircuit } from './circuit-nets';
+import { forgetWaysOfPart } from './circuit-wires';
 import { getDiscretePartDef, normalizePartParamsAndLabel, pinIdsOf } from './parts-registry';
 
 export function createEmptyCircuit(boardId: string): CircuitDocument {
@@ -118,11 +119,7 @@ export function updateDiscretePartParams(
     const pins = pinIdsOf(next, doc.customParts);
     return keepWires(next, (pinId) => pins.has(pinId));
   });
-  return {
-    ...doc,
-    parts,
-    nets: pruneUnusedNets(parts, doc.nets)
-  };
+  return tidyCircuit({ ...doc, parts });
 }
 
 export function updateDiscretePartMeta(
@@ -202,11 +199,7 @@ export function assignPartPinNet(
     return { ...p, pinNets: { ...p.pinNets, [pinId]: resolvedNetId } };
   });
 
-  return {
-    ...doc,
-    parts,
-    nets: pruneUnusedNets(parts, nets)
-  };
+  return tidyCircuit({ ...doc, parts, nets });
 }
 
 export function connectPartPins(
@@ -272,62 +265,21 @@ export function connectPartPins(
     return changed ? { ...p, pinNets: nextPinNets } : p;
   });
 
-  return {
-    doc: {
-      ...doc,
-      parts,
-      nets: pruneUnusedNets(parts, nets)
-    },
-    netId: chosenNetId
-  };
+  return { doc: tidyCircuit({ ...doc, parts, nets }), netId: chosenNetId };
+}
+
+export function moveCircuitPart(doc: CircuitDocument, partId: string, workbenchPos: { readonly x: number; readonly y: number }): CircuitDocument {
+  return forgetWaysOfPart({ ...doc, parts: doc.parts.map((p) => (p.id === partId ? { ...p, workbenchPos } : p)) }, partId);
 }
 
 export function rotateCircuitPart(doc: CircuitDocument, partId: string, deltaDeg = 90): CircuitDocument {
-  return {
-    ...doc,
-    parts: doc.parts.map((p) => {
-      if (p.id !== partId) return p;
-      const nextRot = ((((p.rotation || 0) + deltaDeg) % 360) + 360) % 360;
-      const { wireWaypoints: _resetWires, ...rest } = p;
-      return nextRot ? { ...rest, rotation: nextRot } : { ...rest, rotation: 0 };
-    })
-  };
-}
-
-export function setCircuitWireWaypoints(
-  doc: CircuitDocument,
-  partId: string,
-  wireKey: string,
-  waypoints: ReadonlyArray<{ readonly x: number; readonly y: number }> | null
-): CircuitDocument {
-  return {
-    ...doc,
-    parts: doc.parts.map((p) => {
-      if (p.id !== partId) return p;
-      const nextMap: Record<string, ReadonlyArray<{ readonly x: number; readonly y: number }>> = {
-        ...(p.wireWaypoints || {})
-      };
-      if (!waypoints || waypoints.length === 0) {
-        delete nextMap[wireKey];
-      } else {
-        nextMap[wireKey] = waypoints.map((pt) => ({ x: Math.round(pt.x * 10) / 10, y: Math.round(pt.y * 10) / 10 }));
-      }
-      if (Object.keys(nextMap).length === 0) {
-        const { wireWaypoints: _empty, ...rest } = p;
-        return rest;
-      }
-      return { ...p, wireWaypoints: nextMap };
-    })
-  };
+  const turned = (deg = 0): number => (((deg + deltaDeg) % 360) + 360) % 360;
+  return forgetWaysOfPart({ ...doc, parts: doc.parts.map((p) => (p.id === partId ? { ...p, rotation: turned(p.rotation) } : p)) }, partId);
 }
 
 export function disconnectCircuitPin(doc: CircuitDocument, partId: string, pinId: string): CircuitDocument {
   const parts = doc.parts.map((p) => (p.id === partId ? keepWires(p, (id) => id !== pinId) : p));
-  return {
-    ...doc,
-    parts,
-    nets: pruneUnusedNets(parts, doc.nets)
-  };
+  return tidyCircuit({ ...doc, parts });
 }
 
 export function disconnectCircuitInternalEdge(

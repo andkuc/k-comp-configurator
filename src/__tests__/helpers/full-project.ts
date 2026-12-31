@@ -125,14 +125,17 @@ function fullCircuit(boardId: string, pinId: string): CircuitDocument {
   add('resistor', { pinNets: { '1': signal, '2': 'NET_LED' }, workbenchPos: { x: 760, y: 160 } });
   add('led', { pinNets: { A: 'NET_LED', K: 'NET_GND' }, workbenchPos: { x: 820, y: 160 } });
   add('battery', { pinNets: { '+': 'NET_VBAT', '-': 'NET_GND' }, workbenchPos: { x: 760, y: 260 } });
-  const [own] = doc.parts;
+  const [own, resistor, led] = doc.parts;
   return {
     ...doc,
-    parts: doc.parts.map((p) => (p === own ? { ...p, wireWaypoints: { '3': [{ x: 690, y: 120 }] } } : p)),
     nets: [
       ...['NET_5V', 'NET_GND', signal].map((id) => ({ id, label: id.slice(4), kind: id === signal ? 'signal' : id === 'NET_GND' ? 'gnd' : 'power', scope: 'board', boardPinIds: id === signal ? [pinId] : [] }) as const),
       { id: 'NET_LED', label: 'LED anode', kind: 'signal', scope: 'circuit-internal', boardPinIds: [] },
       { id: 'NET_VBAT', label: 'Battery', kind: 'power', scope: 'circuit-internal', boardPinIds: [], nominalVoltageV: 6 }
+    ],
+    laidWires: [
+      { wire: { kind: 'board', from: { partId: own.id, pinId: '3' }, boardPinId: pinId }, corners: [{ x: 690, y: 120 }] },
+      { wire: { kind: 'internal', from: { partId: resistor.id, pinId: '2' }, to: { partId: led.id, pinId: 'A' } }, corners: [{ x: 800, y: 220 }] }
     ]
   };
 }

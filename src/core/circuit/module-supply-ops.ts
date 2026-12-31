@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Wiring steps for the second supply: a battery for servos and motors, the common ground and its connector on the Shield (100% DOM-Free)
 import type { BoardProfile, CircuitDocument, SupplyLoad } from '../../types';
-import { pruneUnusedNets } from './circuit-nets';
+import { tidyCircuit } from './circuit-nets';
 import {
   ADAPTER_PART_ID, BATTERY_PART_ID, canSwitchOff, endOfMinusWire, findSourceConnector, isSourcePart, MOTOR_PACK, SHIELD_CONNECTORS, traceSupplyLead, type ShieldConnector
 } from '../power';
@@ -68,7 +68,7 @@ export function connectCommonGround(doc: CircuitDocument, board: BoardProfile, p
     if (!Object.values(p.pinNets).includes(minus)) return p;
     return { ...p, pinNets: Object.fromEntries(Object.entries(p.pinNets).map(([pin, net]) => [pin, net === minus ? GND : net])) };
   });
-  return { ...doc, parts, nets: pruneUnusedNets(parts, upsertNet(doc.nets, resolveBoardPinNetDef(board, gndPinId))) };
+  return tidyCircuit({ ...doc, parts, nets: upsertNet(doc.nets, resolveBoardPinNetDef(board, gndPinId)) });
 }
 
 /** The connectors for a source that feeds motors only, as modules or at another connector, and has none yet. */

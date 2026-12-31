@@ -227,7 +227,7 @@ const withRoom = (b: BoundingBox, room: Room): BoundingBox =>
 function listTakenRoom(): BoundingBox[] {
   if (isCanvasEmpty()) return [];
   const { active, wireMode } = state;
-  const parts = state.circuit?.parts ?? [];
+  const { parts = [], laidWires = [] } = state.circuit ?? {};
   const cards = computePlacedBoxes().map((box) => ({ inst: box.inst, bounds: getRotatedBoxBounds(box) }));
   const partBoxes = listPartBounds(parts);
   const boxes = [
@@ -241,7 +241,7 @@ function listTakenRoom(): BoundingBox[] {
     return [...boxes, ...[...partBoxes, ...supplied].map((bounds) => withRoom(bounds, allAround(CIRCUIT_CURVE_SWING)))];
   }
   // Curved wires do not follow the corners that somebody gave them
-  const corners = [...active, ...parts].flatMap(({ wireWaypoints }) => Object.values(wireWaypoints ?? {}).flat());
+  const corners = [...active.flatMap(({ wireWaypoints }) => Object.values(wireWaypoints ?? {}).flat()), ...laidWires.flatMap((laid) => laid.corners)];
   return [...boxes, ...corners.map(({ x, y }) => withRoom({ minX: x, minY: y, maxX: x, maxY: y }, CORNER_ROOM))];
 }
 

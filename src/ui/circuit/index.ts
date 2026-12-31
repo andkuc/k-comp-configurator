@@ -6,9 +6,10 @@ import {
   connectPartPins,
   disconnectCircuitInternalEdge,
   disconnectCircuitPin,
+  layCircuitWire,
+  moveCircuitPart,
   removeCircuitPart,
   rotateCircuitPart,
-  setCircuitWireWaypoints,
   updateDiscretePartParams
 } from '../../core/circuit';
 import type { Point2D } from '../../core/routing';
@@ -18,7 +19,7 @@ import { appBus } from '../../store/bus';
 import { canvasSelection } from '../../store/canvas-selection';
 import { setCircuit } from '../../store/project';
 import { isLightTheme } from '../../store/ui-session';
-import type { BoardProfile, CircuitDocument, CircuitWireRef, DerivedWorkspace, DiscretePartCategory } from '../../types';
+import type { BoardProfile, CircuitDocument, CircuitWire, CircuitWireRef, DerivedWorkspace, DiscretePartCategory } from '../../types';
 import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUiScope } from '../circuit-slots';
 import { $ } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
@@ -83,14 +84,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
 
   function movePart(partId: string, x: number, y: number): void {
     canvasSelection.set({ kind: 'part', partId });
-    edit((doc) => ({
-      ...doc,
-      parts: doc.parts.map((p) => {
-        if (p.id !== partId) return p;
-        const { wireWaypoints: _resetWires, ...rest } = p;
-        return { ...rest, workbenchPos: { x, y } };
-      })
-    }));
+    edit((doc) => moveCircuitPart(doc, partId, { x, y }));
   }
 
   const removePart = (partId: string): void => edit((doc) => removeCircuitPart(doc, partId));
@@ -103,9 +97,9 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     else edit((doc) => disconnectCircuitInternalEdge(doc, wire.netId, wire.partAId, wire.pinAId, wire.partBId, wire.pinBId));
   }
 
-  function setWireRoute(partId: string, wireKey: string, waypoints: Point2D[] | null): void {
-    if (waypoints === null) appBus.emit('ui:toast', { msg: t('circuit.wireReset') });
-    edit((doc) => setCircuitWireWaypoints(doc, partId, wireKey, waypoints));
+  function layWire(wire: CircuitWire, corners: Point2D[] | null): void {
+    if (corners === null) appBus.emit('ui:toast', { msg: t('circuit.wireReset') });
+    edit((doc) => layCircuitWire(doc, wire, corners));
   }
 
   function connectPinToBoard(partId: string, pinId: string, boardPinId: string): void {
@@ -240,7 +234,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     onConnectPartPin: connectTwoPartPins,
     onConnectModulePin: connectModulePin,
     onDeleteWire: deleteWire,
-    onCommitWaypoints: setWireRoute,
+    onLayWire: layWire,
     onCommitModuleWaypoints: moduleWires.setWaypoints
   };
 

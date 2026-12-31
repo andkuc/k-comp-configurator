@@ -5,12 +5,12 @@
 // the board, with the second kind an open pin counted as connected.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { boardOf } from '../boards';
-import { CORE_DISCRETE_PARTS, disconnectCircuitPin, setCircuitWireWaypoints, updateDiscretePartParams } from '../core/circuit';
+import { CORE_DISCRETE_PARTS } from '../core/circuit';
 import { getCompDef, getDisplayLabel, getPinOccupancy } from '../core/hardware';
 import { t } from '../i18n';
 import { projectStore } from '../store';
 import { openProject, performUndo } from '../store/project';
-import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, DiscretePartDef, PlacedModuleRecord } from '../types';
+import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, DiscretePartDef, LaidWire, PlacedModuleRecord } from '../types';
 import { startApp } from './helpers/project-app';
 import { projectFile, viaJson } from './helpers/project-file';
 import { state } from './helpers/project-state';
@@ -53,10 +53,22 @@ describe('a part of the circuit with a wire at a pin it does not have', () => {
     expect([isFree('D7'), isFree('D8')]).toEqual([false, true]);
   });
 
-  it('loses the path of this wire, too, and keeps the others', async () => {
-    const wireWaypoints = { '1': PATH, '9': PATH, 'node:NET_A:1': PATH };
-    await open(circuitWith([part('R1', 'resistor', { '1': 'NET_A', '9': 'NET_B' }, { wireWaypoints })]));
-    expect(state.circuit?.parts[0].wireWaypoints).toEqual({ '1': PATH, 'node:NET_A:1': PATH });
+  it('loses the way of this wire, too, and of any other wire that is not there', async () => {
+    const parts = [part('R1', 'resistor', { '1': 'NET_D7', '2': 'NET_A', '9': 'NET_D8' }), part('R2', 'resistor', { '1': 'NET_A' })];
+    const from = (pinId: string): { partId: string; pinId: string } => ({ partId: 'cpart_R1', pinId });
+    const laid: LaidWire[] = [
+      { wire: { kind: 'board', from: from('1'), boardPinId: 'D7' }, corners: PATH },
+      { wire: { kind: 'internal', from: from('2'), to: { partId: 'cpart_R2', pinId: '1' } }, corners: PATH }
+    ];
+    const lost: LaidWire[] = [
+      { wire: { kind: 'board', from: from('9'), boardPinId: 'D8' }, corners: PATH },
+      { wire: { kind: 'board', from: from('1'), boardPinId: 'D6' }, corners: PATH },
+      { wire: { kind: 'internal', from: from('2'), to: { partId: 'cpart_R3', pinId: '1' } }, corners: PATH }
+    ];
+    await open(circuitWith(parts, { laidWires: [...lost, ...laid] }));
+    expect(state.circuit?.laidWires).toEqual(laid);
+    await open(circuitWith([], { laidWires: lost }));
+    expect(state.circuit).toEqual({ schema: 'kcomp-circuit/1', boardId: BOARD, parts: [], nets: [] });
   });
 
   it('the values of a part decide which pins it has', async () => {
@@ -176,20 +188,5 @@ describe('a module with a wire it cannot have', () => {
   it('parts and modules share one sentence', async () => {
     expect(await open(circuitWith([part('R1', 'resistor', { '9': 'NET_A' })]), [probe({ pinMap: { ...WIRED, GHOST: 'D8' } })]))
       .toEqual([named(2, 'R1 (9), Waterproof Temp Probe (GHOST)')]);
-  });
-});
-
-describe('a wire that goes takes its path with it', () => {
-  const doc = circuitWith([part('J1', 'pin-header', { '1': 'NET_A', '5': 'NET_B' }, { params: { pinCount: 6 } })]);
-
-  it('when somebody takes it away, also the only path of a part', () => {
-    const drawn = setCircuitWireWaypoints(doc, 'cpart_J1', '5', PATH);
-    expect(disconnectCircuitPin(drawn, 'cpart_J1', '5').parts[0].wireWaypoints).toBeUndefined();
-    expect(disconnectCircuitPin(drawn, 'cpart_J1', '1').parts[0].wireWaypoints).toEqual({ '5': PATH });
-  });
-
-  it('when the part loses the pin', () => {
-    const smaller = updateDiscretePartParams(setCircuitWireWaypoints(doc, 'cpart_J1', '5', PATH), 'cpart_J1', { pinCount: 2 });
-    expect([smaller.parts[0].pinNets, smaller.parts[0].wireWaypoints]).toEqual([{ '1': 'NET_A' }, undefined]);
   });
 });

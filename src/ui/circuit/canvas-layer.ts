@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive SVG Canvas Layer (#circuitLayer & #circuitWiresLayer) with Module-Grade Pin Hover, Tooltips, Drag-to-Wire & Net Highlight
 import { GRID_SNAP, SVG_NS } from '../../core/constants';
-import { getDiscretePartDef, pinKey } from '../../core/circuit';
+import { forgetWaysOfPart, getDiscretePartDef, pinKey } from '../../core/circuit';
 import { partBounds, placeOfPart } from '../../core/circuit-part-places';
 import type { Point2D } from '../../core/routing';
 import { html } from '../../core/html';
@@ -71,22 +71,16 @@ export function renderCircuitWorkbenchLayer(
 
   const wireCallbacks: CircuitWireRenderCallbacks = { ...cb, getPartPos };
 
-  const locatePins = (draggingPartId?: string): Map<string, CircuitPinWorldRef> => {
+  const locatePins = (): Map<string, CircuitPinWorldRef> => {
     const map = new Map<string, CircuitPinWorldRef>();
-    const draggedPart = draggingPartId ? doc.parts.find((p) => p.id === draggingPartId) : null;
-    const touchedNets = draggedPart ? new Set(Object.values(draggedPart.pinNets).filter(Boolean)) : null;
-    doc.parts.forEach((p, idx) => {
-      const def = getDiscretePartDef(p.partDefId, doc.customParts);
+    doc.parts.forEach((part, idx) => {
+      const def = getDiscretePartDef(part.partDefId, doc.customParts);
       if (!def) return;
-      const pos = getPartPos(p.id, idx);
-      const touchesDraggedNet = Boolean(touchedNets && Object.values(p.pinNets).some((nid) => touchedNets.has(nid)));
-      const effectivePart = draggingPartId && (p.id === draggingPartId || touchesDraggedNet)
-        ? { ...p, wireWaypoints: undefined }
-        : p;
-      const worldPins = getWorldCircuitPartPins(def, pos, p.rotation || 0, p.params);
-      const bounds = partBounds(pos, p.rotation);
+      const pos = getPartPos(part.id, idx);
+      const worldPins = getWorldCircuitPartPins(def, pos, part.rotation || 0, part.params);
+      const bounds = partBounds(pos, part.rotation);
       for (const { pinId, pinName, x, y, exitDir } of worldPins) {
-        map.set(pinKey({ partId: p.id, pinId }), { part: effectivePart, pinId, pinName, x, y, exitDir, bounds });
+        map.set(pinKey({ partId: part.id, pinId }), { part, pinId, pinName, x, y, exitDir, bounds });
       }
     });
     return map;
@@ -118,6 +112,7 @@ export function renderCircuitWorkbenchLayer(
     // Component drag to reposition (using accurate aspect-aware clientToSvg)
     const movePart = (ev: PointerEvent): DragHandlers => {
       const startSvg = clientToSvg(ev.clientX, ev.clientY);
+      const onTheMove = forgetWaysOfPart(doc, part.id);
       let next: Point2D = pos;
       const showAt = (pt: Point2D): void => {
         partPosById.set(part.id, pt);
@@ -135,7 +130,7 @@ export function renderCircuitWorkbenchLayer(
           next = { x: rx, y: ry };
           showAt(next);
           // Live-rerender all connected wires smoothly while dragging (matching external module UX!)
-          renderCircuitWiresLayer(wireLayer, doc, locatePins(part.id), wireCallbacks);
+          renderCircuitWiresLayer(wireLayer, onTheMove, locatePins(), wireCallbacks);
         },
         drop: () => cb.onMovePart(part.id, next.x, next.y),
         cancel() {

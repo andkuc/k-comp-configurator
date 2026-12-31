@@ -50,9 +50,13 @@ interface FittedCircuit extends Omit<ReturnType<PartLibrary['fitCircuit']>, 'cir
   readonly circuit: CircuitDocument | null;
 }
 
-/** A circuit without parts has no nets either, and nobody needs the definitions for it. */
+/** A circuit without parts has no nets and wires either, and nobody needs the definitions for it. */
 function fitCircuitOf({ circuit }: ProjectNode, board: BoardProfile): FittedCircuit {
-  if (!circuit?.parts.length) return { circuit: circuit ? { ...circuit, nets: [] } : null, unknownParts: [], lostWires: [] };
+  if (!circuit) return { circuit: null, unknownParts: [], lostWires: [] };
+  if (!circuit.parts.length) {
+    const { laidWires: _none, ...empty } = circuit;
+    return { circuit: { ...empty, nets: [] }, unknownParts: [], lostWires: [] };
+  }
   if (!library) throw new Error('The definitions of the circuit parts are not loaded');
   return library.fitCircuit(circuit, board);
 }

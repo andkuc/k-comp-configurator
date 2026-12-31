@@ -4,12 +4,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { boardOf } from '../boards';
 import {
-  addDiscretePart, assignPartPinNet, CORE_DISCRETE_PARTS, createEmptyCircuit, getDiscretePartDef, listCircuitWires, resolvePartPins, type CircuitWire
+  addDiscretePart, assignPartPinNet, CORE_DISCRETE_PARTS, createEmptyCircuit, getDiscretePartDef, listCircuitWires, resolvePartPins
 } from '../core/circuit';
 import { boardToMaster } from '../core/routing';
 import { projectStore } from '../store';
 import { addComponent } from '../store/project';
-import type { CircuitDocument } from '../types';
+import type { CircuitDocument, CircuitWire } from '../types';
 import { getWorldCircuitPartPins } from '../ui/circuit/part-svg';
 import { createDice, type Dice } from './design-record/dice';
 import { found } from './helpers/mouse';

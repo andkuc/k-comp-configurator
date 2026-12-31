@@ -89,7 +89,7 @@ export default {
     });
 
     await step('a double click on a wire that was dragged gives it back to the app', async () => {
-      const hasOwnWay = async () => JSON.stringify((await app.design()).circuit).includes('aypoints');
+      const hasOwnWay = async () => Boolean((await app.design()).circuit.laidWires);
       const { at, axis } = await app.longestWireSegment('#circuitWiresLayer');
       const to = axis === 'h' ? { x: at.x, y: at.y + 30 } : { x: at.x + 30, y: at.y };
       await user.drag(at, to);

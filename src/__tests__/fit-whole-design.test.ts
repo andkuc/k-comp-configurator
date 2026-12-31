@@ -3,7 +3,7 @@
 // #208 "Fit" and the pictures of the canvas show the whole design: modules, parts of the circuit and all wires, also those that
 // somebody laid by hand. On a phone the board alone fills the screen as long as there is nothing else.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assignPartPinNet } from '../core/circuit';
+import { assignPartPinNet, connectPartPins, disconnectCircuitPin, layCircuitWire } from '../core/circuit';
 import { listPartBounds } from '../core/circuit-part-places';
 import { BASE_VB } from '../core/constants';
 import { boardOf } from '../boards';
@@ -94,13 +94,29 @@ describe('Fit shows the whole design', () => {
   it.each(['module', 'part'])('a wire of a %s that somebody laid far around, as long as the wires are straight', async (owner) => {
     const far = { x: 1900, y: 400 };
     await addComponent('bmp280');
-    const { parts: [resistor], ...circuit } = partAt(200, 300);
+    const doc = partAt(200, 300);
+    const [{ id }] = doc.parts;
+    let circuit = assignPartPinNet(doc, boardOf(state), id, '1', { kind: 'board-pin', boardPinId: 'D8' });
     if (owner === 'module') state.active[0].wireWaypoints = { SDA: [{ x: 600, y: 400 }, far] };
-    const parts = [owner === 'part' ? { ...resistor, wireWaypoints: { '1': [far] } } : resistor];
-    show({ ...circuit, parts });
+    else circuit = layCircuitWire(circuit, { kind: 'board', from: { partId: id, pinId: '1' }, boardPinId: 'D8' }, [far]);
+    show(circuit);
     expect(outside(fit(), [{ x: far.x + 15, y: far.y }])).toBe(0);
-    show({ ...circuit, parts }, 'curved');
+    show(circuit, 'curved');
     expect(outside(fit(), [far]), 'curved wires go their own way').toBeGreaterThan(0);
+  });
+
+  it('no empty stretch where a wire was before it was taken off or led to another pin (#263)', () => {
+    const board = boardOf(state);
+    const doc = circuitOf('resistor', 'resistor');
+    const [a, b] = doc.parts.map(({ id }) => id);
+    const joined = connectPartPins(doc, a, '1', b, '1').doc;
+    const laid = layCircuitWire(joined, { kind: 'internal', from: { partId: a, pinId: '1' }, to: { partId: b, pinId: '1' } }, [{ x: 1900, y: 400 }]);
+    show(laid);
+    expect(fit()).not.toEqual(BASE_VB);
+    for (const without of [disconnectCircuitPin(laid, b, '1'), assignPartPinNet(laid, board, b, '1', { kind: 'board-pin', boardPinId: 'D8' })]) {
+      show(without);
+      expect(fit()).toEqual(BASE_VB);
+    }
   });
 
   it.each(['smart', 'curved'] as const)('all parts and wires of 25 random designs, wires: %s', async (wireMode) => {

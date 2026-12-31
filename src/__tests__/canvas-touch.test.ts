@@ -4,7 +4,7 @@
 // put back by a second finger or a cancelled pointer. The mouse keeps its handlers and thresholds.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { boardOf } from '../boards';
-import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
+import { addDiscretePart, assignPartPinNet, connectPartPins, createEmptyCircuit } from '../core/circuit';
 import { getCompDef } from '../core/hardware';
 import { settingsStore } from '../store';
 import { appBus } from '../store/bus';
@@ -190,6 +190,44 @@ describe('#95 every canvas drag can be taken back', () => {
     env.pointer('pointerup', window, 1, { x: START.x + 40, y: START.y + 30 });
     expect(part(partA).workbenchPos).not.toEqual({ x: 960, y: 120 });
     expect(getHistoryDepth().undo).toBe(2);
+  });
+});
+
+describe('#263 wires laid by hand', () => {
+  const WIRES = { board: () => boardWire(), other: () => `[data-circuit-wire="bwire::${partB}::K"]`, between: () => '[data-circuit-wire^="nwire"]' };
+  const route = (wire: string): string => q(`${wire} .wire-stroke`).getAttribute('d')!;
+  const routes = (): string[] => Object.values(WIRES).map((wire) => route(wire()));
+  const letGo = (): void => env.pointer('pointerup', window, 1, { x: START.x + 40, y: START.y + 30 }, 'mouse');
+
+  /** Two parts with a wire between them, and one of each to D8. Somebody pulls a piece of all three wires aside. */
+  beforeEach(async () => {
+    const joined = connectPartPins(state.circuit!, partA, '2', partB, 'A').doc;
+    state.circuit = assignPartPinNet(joined, boardOf(state), partB, 'K', { kind: 'board-pin', boardPinId: 'D8' });
+    await syncHardwareCircuitUi(derive());
+    for (const [i, wire] of Object.values(WIRES).entries()) {
+      const before = route(wire());
+      drag(q(`${wire()} .wire-seg-hit`), { x: 40, y: 30 }, 'mouse');
+      letGo();
+      expect(route(wire())).not.toBe(before);
+      expect(state.circuit!.laidWires).toHaveLength(i + 1);
+    }
+  });
+
+  it.each(['first', 'second'])('the %s part moves: its wires find a new way, the others keep theirs, and the picture is the same after the drop', (which) => {
+    const [boardRoute, otherRoute] = routes();
+    drag(partEl(which === 'first' ? partA : partB), { x: 40, y: 30 }, 'mouse');
+    const onTheMove = routes();
+    letGo();
+    expect(routes()).toEqual(onTheMove);
+    expect(which === 'first' ? routes()[1] : routes()[0]).toBe(which === 'first' ? otherRoute : boardRoute);
+    expect(state.circuit!.laidWires).toHaveLength(1);
+  });
+
+  it('↺ gives a wire its own way back, one step to undo', () => {
+    const [undo, laid] = [getHistoryDepth().undo, routes()];
+    q(`${WIRES.between()} .wire-hit-path`).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(routes().map((d, i) => d === laid[i])).toEqual([true, true, false]);
+    expect([state.circuit!.laidWires?.length, getHistoryDepth().undo]).toEqual([2, undo + 1]);
   });
 });
 

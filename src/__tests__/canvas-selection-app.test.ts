@@ -3,7 +3,7 @@
 // #54 C2 on the real page: one thing is selected on the Hardware canvas, the keys act on that one, all layers follow the theme,
 // and a picture of the canvas shows the design and nothing of its handling.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { assignPartPinNet } from '../core/circuit';
+import { assignPartPinNet, layCircuitWire, listCircuitWires } from '../core/circuit';
 import { boardOf } from '../boards';
 import { state } from '../store/state';
 import { addComponent, performUndo, setCircuit } from '../store/project';
@@ -94,9 +94,10 @@ describe('one thing is selected on the Hardware canvas', () => {
   }
 
   it('a double click in the middle of a wire drops its own route: the ✕ that appears under the pointer waits for a click of its own', async () => {
-    const routed = (): number => Object.keys(state.circuit!.parts[0].wireWaypoints ?? {}).length;
+    const routed = (): number => state.circuit!.laidWires?.length ?? 0;
     const doc = state.circuit!;
-    setCircuit({ ...doc, parts: doc.parts.map((p, i) => (i ? p : { ...p, wireWaypoints: { '1': [{ x: 500, y: 90 }, { x: 700, y: 90 }] } })) });
+    setCircuit(layCircuitWire(doc, [...listCircuitWires(doc).values()][0][0], [{ x: 500, y: 90 }, { x: 700, y: 90 }]));
+    expect(routed()).toBe(1);
     await click.wire();
     const [undo] = steps();
     pointer('click', await found('[data-del-circuit-wire]'), undefined, { detail: 2 });

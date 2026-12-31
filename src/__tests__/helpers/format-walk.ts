@@ -85,25 +85,29 @@ export function withValueAt<T>(doc: T, keys: ReadonlyArray<Key>, value: unknown)
   return copy as T;
 }
 
-/** A document in which every field of the format is there: made from the description alone, so it means nothing. */
-export function sampleOf(shape: Shape<unknown>): unknown {
-  const { info } = shape;
+/** Values in which every field of the format is there, made from the description alone, so they mean nothing. Several only where there are several kinds of something. */
+function samplesOf({ info }: Shape<unknown>): unknown[] {
   switch (info.kind) {
-    case 'text': return 'Some text';
-    case 'id': return 'some-id';
-    case 'number': return 12.5;
-    case 'flag': return true;
-    case 'value': return 7;
-    case 'color': return '#1e293b';
-    case 'i2cAddress': return '0x3C';
-    case 'choice': return info.choices[0];
+    case 'text': return ['Some text'];
+    case 'id': return ['some-id'];
+    case 'number': return [12.5];
+    case 'flag': return [true];
+    case 'value': return [7];
+    case 'color': return ['#1e293b'];
+    case 'i2cAddress': return ['0x3C'];
+    case 'choice': return [info.choices[0]];
     case 'optional':
-    case 'orNull': return sampleOf(info.of);
-    case 'list': return info.of.info.kind === 'variants' ? samplesOf(info.of) : [sampleOf(info.of)];
-    case 'record': return Object.fromEntries((info.of.info.kind === 'variants' ? samplesOf(info.of) : [sampleOf(info.of)]).map((v, i) => [`KEY_${i}`, v]));
-    case 'object': return Object.fromEntries(Object.entries(info.fields).map(([name, part]) => [name, sampleOf(part)]));
-    case 'variants': return samplesOf(shape)[0];
+    case 'orNull': return samplesOf(info.of);
+    case 'list': return [samplesOf(info.of)];
+    case 'record': return [Object.fromEntries(samplesOf(info.of).map((v, i) => [`KEY_${i}`, v]))];
+    case 'object': {
+      const fields = Object.entries(info.fields).map(([name, part]) => ({ name, samples: samplesOf(part) }));
+      const kinds = Math.max(1, ...fields.map(({ samples }) => samples.length));
+      return Array.from({ length: kinds }, (_, i) => Object.fromEntries(fields.map(({ name, samples }) => [name, samples[i % samples.length]])));
+    }
+    case 'variants': return Object.values(info.cases).flatMap(samplesOf);
   }
 }
 
-const samplesOf = ({ info }: Shape<unknown>): unknown[] => (info.kind === 'variants' ? Object.values(info.cases).map(sampleOf) : []);
+/** One document with every field of the format: its lists hold something of each kind. */
+export const sampleOf = (shape: Shape<unknown>): unknown => samplesOf(shape)[0];
