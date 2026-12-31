@@ -20,6 +20,11 @@ export interface PartPath extends CurrentPath {
   readonly closedIn?: 0 | 1;
 }
 
+/** A way through a part of the circuit, or one that belongs to no part: a diode on the board, or a supply nobody drew. */
+export interface Passage extends PartPath {
+  readonly part?: CircuitPartInstance;
+}
+
 /** Parts whose name says more than their kind. All others are called like their kind. */
 const OTHER_KINDS: Readonly<Record<string, ElectricalModelKind>> = {
   'capacitor-ceramic': 'capacitor',
@@ -44,6 +49,7 @@ export function kindOfPart({ customParts }: Pick<CircuitDocument, 'customParts'>
   return customParts?.find(({ id }) => id === partDefId)?.modelKind ?? OTHER_KINDS[partDefId] ?? partDefId;
 }
 
+const GND = 'NET_GND';
 /** Contacts and wires, never quite without resistance. */
 const CONTACT_OHM = 0.1;
 /** What a diode adds to its forward voltage per ampere. */
@@ -77,6 +83,9 @@ export const gateVoltageOf = ({ param }: WiredPart): number => param('vgsThV', G
 /** A source pushes the current from minus to plus. */
 export const sourcePath = ({ net }: WiredPart, volts: number): CurrentPath => ({ ...contactPath(net('-'), net('+')), dropV: -volts });
 
+/** A regulator, or a supply nobody drew: brings current from GND, and takes none back when the voltage at `net` is higher. */
+export const feedPath = (netId: string, volts: number): CurrentPath => ({ ...contactPath(GND, netId), dropV: -volts, oneWay: true });
+
 /** By kind: every way through the part. The multimeter knows only some of these kinds, see its `part-models.ts`. */
 const PART_PATHS: Partial<Record<string, (part: WiredPart) => PartPath[]>> = {
   resistor: (part) => [{ from: part.net('1'), to: part.net('2'), ohm: resistanceOf(part), dropV: 0 }],
@@ -107,6 +116,9 @@ const PART_PATHS: Partial<Record<string, (part: WiredPart) => PartPath[]>> = {
 } satisfies Partial<Record<ElectricalModelKind, (part: WiredPart) => PartPath[]>>;
 
 export const pathsThrough = (kind: string, part: WiredPart): ReadonlyArray<PartPath> => PART_PATHS[kind]?.(part) ?? [];
+
+/** True for a battery, an adapter or a regulator: it adds voltage, everything else takes some away. */
+export const isSource = ({ dropV }: CurrentPath): boolean => dropV < 0;
 
 /** True when both ends are wired, and to different nets. */
 export const isWired = ({ from, to, gate }: CurrentPath): boolean => Boolean(from && to && from !== to && (!gate || (gate.plus && gate.minus)));

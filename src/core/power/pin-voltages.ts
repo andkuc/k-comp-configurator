@@ -6,10 +6,9 @@ import { listRailVoltages, resolveBoardNet } from '../board-nets';
 import { findPinBehindJack } from './battery-monitor';
 import { loadMaOf } from './connector-loads';
 import { currentMaInto, solveNetwork, type Settled } from './network';
-import { contactPath, isWired, kindOfPart, pathsThrough, sourcePath, wiredPart, type PartPath } from './part-paths';
+import { contactPath, isSource, isWired, kindOfPart, pathsThrough, sourcePath, wiredPart, type PartPath, type Passage } from './part-paths';
 import { isSignalNet } from './pin-loads';
-import { isSourcePart } from './source';
-import { fixedRegulatorV } from './steps';
+import { listRegulated } from './regulated';
 import { freshVoltage } from './supply-report';
 
 const GND = 'NET_GND';
@@ -34,11 +33,6 @@ export interface PinVoltage {
   readonly via: CircuitPartInstance;
 }
 
-/** A way through a part, or through a diode on the board: that one belongs to no part. */
-interface Passage extends PartPath {
-  readonly part?: CircuitPartInstance;
-}
-
 function passagesOf(circuit: CircuitDocument, part: CircuitPartInstance): PartPath[] {
   const wired = wiredPart(part);
   const volts = freshVoltage(part);
@@ -58,24 +52,15 @@ function passagesOnBoard(board: BoardProfile): PartPath[] {
   });
 }
 
-/** What a regulator makes at its output, once it is fed. */
-function listRegulated(circuit: CircuitDocument, rails: ReadonlyMap<string, number>): Array<{ readonly part: CircuitPartInstance; readonly netId: string; readonly volts: number }> {
-  return circuit.parts.flatMap((part) => {
-    const volts = fixedRegulatorV(part);
-    const { IN, OUT, GND: ground } = part.pinNets;
-    return volts !== null && IN && OUT && ground === GND && !rails.has(OUT) ? [{ part, netId: OUT, volts }] : [];
-  });
-}
-
 type Wiring = ReadonlyArray<Passage>;
 
-/** Everything that has a say in the voltage of a pin: what hangs together with it, up to GND, a rail or a regulator. The nearest comes first. */
-function listAround(pin: string, wiring: Wiring, fixed: ReadonlyMap<string, number>): Wiring {
+/** Everything that has a say in the voltage of a net: what hangs together with it, up to GND or a rail. The nearest comes first. */
+function listAround(start: string, wiring: Wiring, rails: ReadonlyMap<string, number>): Wiring {
   const around = new Set<Passage>();
   // Grows while the loop runs: every new net is a place to go on from.
-  const nets = new Set([pin]);
+  const nets = new Set([start]);
   for (const net of nets) {
-    if (net === GND || fixed.has(net)) continue;
+    if (net === GND || rails.has(net)) continue;
     for (const passage of wiring.filter(({ from, to }) => from === net || to === net)) {
       around.add(passage);
       for (const next of [passage.from, passage.to, passage.gate?.plus, passage.gate?.minus]) if (next) nets.add(next);
@@ -84,7 +69,7 @@ function listAround(pin: string, wiring: Wiring, fixed: ReadonlyMap<string, numb
   return [...around];
 }
 
-/** The voltage at a pin while the switches stand in one position each. */
+/** The voltage at a net while the switches stand in one position each. */
 interface Setting {
   /** The parts in position 1. All others are in position 0. */
   readonly turned: ReadonlyArray<CircuitPartInstance>;
@@ -97,19 +82,19 @@ interface Setting {
 /** So many switches are tried in all their positions together. With more of them, one group comes after the other. */
 const SWITCHES_AT_ONCE = 8;
 
-/** The positions of all switches around a pin that bring it the highest voltage. */
-function findHighest(pin: string, around: Wiring, fixed: ReadonlyMap<string, number>): Setting {
+/** The positions of all switches around a net that bring it the highest voltage, or the first ones that bring `enoughV`. */
+function findHighest(netId: string, wiring: Wiring, rails: ReadonlyMap<string, number>, enoughV = Infinity): Setting {
+  const around = listAround(netId, wiring, rails);
   const settingWith = (turned: ReadonlyArray<CircuitPartInstance>): Setting => {
     const isClosed = ({ part, closedIn }: Passage): boolean => closedIn === undefined || closedIn === (part && turned.includes(part) ? 1 : 0);
-    const closed: Wiring = [...around.filter(isClosed), { from: pin, to: GND, ohm: PIN_OHM, dropV: 0 }];
-    const solution = solveNetwork(closed, fixed);
-    return 'undecided' in solution ? { turned, volts: 0, closed, solution: null } : { turned, volts: solution.voltages.get(pin) ?? 0, closed, solution };
+    const closed: Wiring = [...around.filter(isClosed), { from: netId, to: GND, ohm: PIN_OHM, dropV: 0 }];
+    const solution = solveNetwork(closed, rails);
+    return 'undecided' in solution ? { turned, volts: 0, closed, solution: null } : { turned, volts: solution.voltages.get(netId) ?? 0, closed, solution };
   };
   const switches = [...new Set(around.flatMap(({ part, closedIn }) => (part && closedIn !== undefined ? [part] : [])))];
   // More than all sources in a row on top of the highest rail never arrives, and mostly the first switches bring that already.
-  const rails = around.flatMap(({ from, to }) => [fixed.get(from) ?? 0, fixed.get(to) ?? 0]);
-  const sources = around.flatMap(({ part, dropV }) => (part && isSourcePart(part) ? [-dropV] : []));
-  const most = sources.reduce((sum, volts) => sum + volts, Math.max(0, ...rails)) - 0.01;
+  const highestRail = Math.max(0, ...around.flatMap(({ from, to }) => [rails.get(from) ?? 0, rails.get(to) ?? 0]));
+  const most = Math.min(enoughV, around.filter(isSource).reduce((sum, { dropV }) => sum - dropV, highestRail) - 0.01);
   let highest = settingWith([]);
   for (let first = 0; first < switches.length; first += SWITCHES_AT_ONCE) {
     const group = switches.slice(first, first + SWITCHES_AT_ONCE);
@@ -131,15 +116,15 @@ function feederOf(netId: string, { closed, solution }: Setting): Passage | undef
 }
 
 /** Follows the current from a pin back to where it comes from. */
-function findOrigin(pin: string, setting: Setting, originAt: (netId: string) => PinVoltage['from'] | undefined): PinVoltage['from'] | undefined {
+function findOrigin(pin: string, setting: Setting, railAt: (netId: string) => CircuitNetDef | undefined): PinVoltage['from'] | undefined {
   let net = pin;
   // It passes nothing twice, so there are never more steps than ways.
   for (let step = 0; step < setting.closed.length; step++) {
-    const origin = originAt(net);
-    if (origin) return origin;
+    const rail = railAt(net);
+    if (rail) return { rail };
     const feeder = feederOf(net, setting);
     if (!feeder) return undefined;
-    if (feeder.part && isSourcePart(feeder.part)) return { part: feeder.part };
+    if (feeder.part && isSource(feeder)) return { part: feeder.part };
     net = feeder.from === net ? feeder.to : feeder.from;
   }
   return undefined;
@@ -148,23 +133,18 @@ function findOrigin(pin: string, setting: Setting, originAt: (netId: string) => 
 /**
  * For every signal pin the highest voltage that can arrive. Nobody knows how the switches of a circuit stand, so all their positions
  * are tried, and for each the voltage at the open pin is calculated as in the multimeter. So a divider, a pull-down or an LED beside
- * the pin has its effect, and a slide switch never joins its two sides.
+ * the pin has its effect, and a slide switch never joins its two sides. What a regulator makes follows from its input in the same way.
  */
 export function listPinVoltages(board: BoardProfile, circuit: CircuitDocument | null | undefined): PinVoltage[] {
   if (!circuit || circuit.boardId !== board.id) return [];
   const rails = listRailVoltages(board);
-  const regulated = listRegulated(circuit, rails);
-  const fixed = new Map([...rails, ...regulated.map(({ netId, volts }) => [netId, volts] as const)]);
-  const wiring: Wiring = [...circuit.parts.flatMap((part) => passagesOf(circuit, part).map((path) => ({ ...path, part }))), ...passagesOnBoard(board)].filter(isWired);
-  const originAt = (netId: string): PinVoltage['from'] | undefined => {
-    const regulator = regulated.find((r) => r.netId === netId);
-    const rail = rails.has(netId) && netId !== GND ? circuit.nets.find(({ id }) => id === netId) : undefined;
-    return regulator ? { part: regulator.part } : rail && { rail };
-  };
+  const drawn: Wiring = [...circuit.parts.flatMap((part) => passagesOf(circuit, part).map((path) => ({ ...path, part }))), ...passagesOnBoard(board)].filter(isWired);
+  const wiring: Wiring = [...drawn, ...listRegulated(circuit, drawn, rails, (netId, feeds, enoughV) => findHighest(netId, [...drawn, ...feeds], rails, enoughV).volts)];
+  const railAt = (netId: string): CircuitNetDef | undefined => (rails.has(netId) && netId !== GND ? circuit.nets.find(({ id }) => id === netId) : undefined);
   return circuit.nets.filter(isSignalNet).flatMap((net): PinVoltage[] => {
-    const highest = findHighest(net.id, listAround(net.id, wiring, fixed), fixed);
-    const from = highest.volts < MIN_V ? undefined : findOrigin(net.id, highest, originAt);
-    const via = feederOf(net.id, highest)?.part ?? (from && 'part' in from ? from.part : undefined);
+    const highest = findHighest(net.id, wiring, rails);
+    const from = highest.volts < MIN_V ? undefined : findOrigin(net.id, highest, railAt);
+    const via = feederOf(net.id, highest)?.part;
     return from && via ? [{ net, volts: highest.volts, from, via }] : [];
   });
 }

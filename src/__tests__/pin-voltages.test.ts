@@ -10,6 +10,7 @@ import { pinVoltageRule } from '../core/hardware';
 import { listPinVoltages, pinLimitV } from '../core/power';
 import { setLocale } from '../i18n/index';
 import type { CircuitDocument, WarningItem } from '../types';
+import { createDice } from './design-record/dice';
 import { designWith, warningsOf } from './helpers/design';
 import { battery, circuitOf, motor, resistor, terminal, type Pins, type Placed } from './helpers/load-circuits';
 import { makeRandom } from './helpers/section-oracle';
@@ -24,6 +25,8 @@ const led = (anode: string, cathode: string): Placed => ['led', { A: anode, K: c
 const pot = (a: string, wiper: string, b: string): Placed => ['potentiometer', { '1': a, '2': wiper, '3': b }, { resistanceOhm: 10_000 }];
 const pnp = (pins: Pins): Placed => ['pnp', pins];
 const wire = (a: string, b: string): Placed => ['fuse', { '1': a, '2': b }];
+const fourAA = (plus = 'BAT'): Placed => battery(plus, 'GND', { cells: 4 });
+const regulator = (regModel: string, input: string, output: string, ground = 'GND'): Placed => ['lm78xx', { IN: input, OUT: output, GND: ground }, { regModel }];
 
 /** What a part with a switch in it is for the multimeter while that stands in one of its two positions. */
 const IN_POSITION: Readonly<Record<string, (pins: Pins, isTurned: boolean) => Placed[]>> = {
@@ -180,6 +183,78 @@ describe('the voltage that arrives at a pin', () => {
   });
 });
 
+describe('the voltage behind a regulator (#257)', () => {
+  /** The highest voltage at `D5`, which a button joins to the output `OUT`. */
+  const behind = (...placed: ReadonlyArray<Placed>): string[] => voltagesAt(KCOMP, ...placed, button('OUT', 'D5')).map((found) => found.replace(/ SW\d+$/, ''));
+
+  it.each([
+    ['too little, by 2 V less than what arrives', [fourAA(), regulator('LM7812', 'BAT', 'OUT')], ['D5 4.4 U1']],
+    ['enough', [battery('BAT', 'GND', { cells: 10 }), regulator('LM7812', 'BAT', 'OUT')], ['D5 12 U1']],
+    ['5 V of the board', [regulator('LM7809', '5V', 'OUT')], ['D5 3 U1']],
+    ['a divider', [nineVolts(), resistor('BAT', 'IN', 1000), resistor('IN', 'GND', 1000), regulator('LM7809', 'IN', 'OUT')], ['D5 2.8 U1']],
+    ['the stronger one of two batteries at a switch', [fourAA(), nineVolts('HIGH'), ['switch', { '1': 'BAT', '2': 'IN', '3': 'HIGH' }], regulator('LM7812', 'IN', 'OUT')], ['D5 7.6 U1']],
+    ['another regulator', [battery('BAT', 'GND', { cells: 10 }), regulator('LM7809', 'BAT', 'MID'), regulator('LM7812', 'MID', 'OUT')], ['D5 7 U2']],
+    ['another one, drawn the other way round', [regulator('LM7812', 'MID', 'OUT'), regulator('LM7809', 'BAT', 'MID'), battery('BAT', 'GND', { cells: 10 })], ['D5 7 U1']],
+    ['another one, with a fuse and a connector in between', [battery('BAT', 'GND', { cells: 10 }), regulator('LM7809', 'BAT', 'F'), wire('F', 'MID'), terminal({ '1': 'MID', '2': 'GND' }), regulator('LM7812', 'MID', 'OUT')], ['D5 7 U2']],
+    ['two others in a row', [regulator('LM7805', 'N', 'OUT'), regulator('LM7809', 'M', 'N'), regulator('LM7812', 'BAT', 'M'), nineVolts()], ['D5 3.6 U1']]
+  ] satisfies ReadonlyArray<[string, Placed[], string[]]>)('follows from its input: %s', (_, placed, expected) => {
+    expect(behind(...placed)).toEqual(expected);
+  });
+
+  it.each([
+    ['at VIN', [regulator('LM7812', 'VIN', 'OUT')]],
+    ['at the jack of the board', [regulator('LM7812', 'DC_IN', 'OUT')]],
+    ['at VIN, with a diode that protects the regulator', [regulator('LM7812', 'VIN', 'OUT'), ['diode', { A: 'OUT', K: 'VIN' }]]],
+    ['at a connector, behind a switch', [terminal({ '1': 'X', '2': 'GND' }), ['switch', { '2': 'X', '1': 'IN' }], regulator('LM7812', 'IN', 'OUT')]],
+    ['at a connector that has a pull-up', [terminal({ '1': 'IN', '2': 'GND' }), resistor('5V', 'IN', 10_000), regulator('LM7812', 'IN', 'OUT')]],
+    ['at an LM317', [regulator('LM7812', 'IN', 'OUT'), nineVolts(), ['lm317', { IN: 'BAT', OUT: 'IN', ADJ: 'GND' }]]],
+    ['at a connector beside a weak battery, each behind a diode', [fourAA(), ['diode', { A: 'BAT', K: 'IN' }], terminal({ '1': 'X', '2': 'GND' }), ['diode', { A: 'X', K: 'IN' }], regulator('LM7812', 'IN', 'OUT')]],
+    ['at VIN, when a switch changes over from a weak battery', [fourAA(), ['switch', { '1': 'BAT', '2': 'IN', '3': 'VIN' }], regulator('LM7812', 'IN', 'OUT')]]
+  ] satisfies ReadonlyArray<[string, Placed[]]>)('is the full one when nobody knows what comes in %s', (_, placed) => {
+    expect(behind(...placed)).toEqual(['D5 12 U1']);
+  });
+
+  it.each([
+    ['as battery at VIN', 'D5 4.4 U1', [fourAA('VIN'), regulator('LM7812', 'VIN', 'OUT')]],
+    ['as adapter at the jack, and the regulator hangs on VIN', 'D5 6.2 U1', [['dc-adapter', { '+': 'DC_IN', '-': 'GND' }, { volts: 9 }], regulator('LM7812', 'VIN', 'OUT')]],
+    ['as battery beside a connector', 'D5 4.4 U1', [fourAA(), ['switch', { '2': 'BAT', '1': 'IN' }], terminal({ '1': 'IN', '2': 'GND' }), regulator('LM7812', 'IN', 'OUT')]],
+    ['as 5 V of the board beside a connector', 'D5 3 U1', [wire('5V', 'IN'), terminal({ '1': 'IN', '2': 'GND' }), regulator('LM7809', 'IN', 'OUT')]],
+    ['as battery beside a motor', 'D5 4.4 U1', [fourAA(), terminal({ '1': 'BAT', '2': 'M' }, 300), regulator('LM7812', 'BAT', 'OUT')]]
+  ] satisfies ReadonlyArray<[string, string, Placed[]]>)('counts what is drawn %s', (_, expected, placed) => {
+    expect(behind(...placed)).toEqual([expected]);
+  });
+
+  it.each([
+    ['whose battery has an open minus', [nineVolts('BAT', 'BACK'), regulator('LM7805', 'BAT', 'OUT')]],
+    ['with only a motor at its input', [terminal({ '1': 'IN', '2': 'GND' }, 300), regulator('LM7805', 'IN', 'OUT')]],
+    ['that would have to feed itself', [regulator('LM7805', 'IN', 'OUT'), button('OUT', 'IN')]],
+    ['whose ground pin is lifted', [nineVolts(), regulator('LM7805', 'BAT', 'OUT', 'G'), resistor('G', 'GND', 100)]],
+    ['that gets less than it needs for itself', [battery('BAT', 'GND', { cells: 1 }), regulator('LM7805', 'BAT', 'OUT')]]
+  ] satisfies ReadonlyArray<[string, Placed[]]>)('is none behind one %s', (_, placed) => {
+    expect(behind(...placed)).toEqual([]);
+  });
+
+  it('is that of a stronger battery which a button joins to the output', () => {
+    expect(behind(fourAA(), regulator('LM7805', 'BAT', 'OUT'), nineVolts('HIGH'), button('HIGH', 'OUT'))).toEqual(['D5 9.6 BT2']);
+  });
+
+  it('is 2 V less than what a pin would get at the input, whatever is drawn there', () => {
+    const dice = createDice(257);
+    const NETS = ['BAT', 'BAT', 'GND', 'D5', 'D5', '5V', 'A', 'B', 'C'];
+    let limited = 0;
+    for (let i = 0; i < 100; i++) {
+      const drawn = [nineVolts(), ...Array.from({ length: 2 + dice.below(4) }, () => dice.pick(RANDOM_PARTS)!(() => dice.pick(NETS)!))];
+      const atInput = listPinVoltages(KCOMP, circuitOf(...drawn))[0]?.volts ?? 0;
+      const moved = drawn.map(([id, pins, params]): Placed => [id, Object.fromEntries(Object.entries(pins).map(([pin, net]) => [pin, net === 'D5' ? 'IN' : net])), params]);
+      const [found] = listPinVoltages(KCOMP, circuitOf(...moved, regulator('LM7805', 'IN', 'D5')));
+      const expected = Math.min(5, atInput - 2);
+      expect(found?.volts ?? 0, JSON.stringify(drawn)).toBeCloseTo(expected < 0.1 ? 0 : expected, 2);
+      if (expected > 0.1 && expected < 5) limited++;
+    }
+    expect(limited).toBeGreaterThan(10);
+  });
+});
+
 describe('the warning', () => {
   it('names the pin, the battery and both voltages, and is critical', () => {
     expect(warningsIn('kcomp-v2', circuitOf(nineVolts(), button('BAT', 'D5')))).toMatchObject([{
@@ -190,11 +265,14 @@ describe('the warning', () => {
     expect(atRail.text).toMatch(/^Pin D5 is made for 3\.3 V, but up to 5\.0 V arrive there from 5V\. .* Wire buttons and pull-ups to 3\.3 V/);
     const [regulated] = warningsIn('esp32-s3-devkit', circuitOf(nineVolts(), ['lm78xx', { IN: 'BAT', OUT: 'D5', GND: 'GND' }, { regModel: 'LM7805' }]));
     expect(regulated.text).toContain('5.0 V arrive there from U1 (LM7805)');
+    const [weak] = warningsIn('esp32-s3-devkit', circuitOf(fourAA(), regulator('LM7805', 'BAT', 'D5')));
+    expect(weak.text).toContain('4.4 V arrive there from U1 (LM7805)');
   });
 
   it('is silent for what the pin is made for, and for a divider that suits', () => {
     expect(warningsIn('kcomp-v2', circuitOf(button('5V', 'D5'), battery('BAT', 'GND', { cells: 3 }), button('BAT', 'D6')))).toEqual([]);
     expect(warningsIn('kcomp-v2', circuitOf(nineVolts(), resistor('BAT', 'D5', 10_000), resistor('D5', 'GND', 10_000)))).toEqual([]);
+    expect(warningsIn('kcomp-v2', circuitOf(fourAA(), regulator('LM7812', 'BAT', 'OUT'), button('OUT', 'D5'), regulator('LM7809', '5V', 'X'), button('X', 'D6')))).toEqual([]);
     expect(warningsIn('kcomp-v2', circuitOf(['dc-adapter', { '+': 'BAT', '-': 'GND' }, { volts: 6 }], button('BAT', 'D5')))).toHaveLength(1);
   });
 

@@ -9,10 +9,11 @@ import type { StepTable } from './ways';
 const GND = 'NET_GND';
 const FIXED_REGULATORS: Readonly<Record<string, number>> = { LM7805: 5, LM7809: 9, LM7812: 12 };
 
-const regulatedV = ({ params }: CircuitPartInstance): number => FIXED_REGULATORS[String(params.regModel)] ?? 5;
-
-/** What a regulator with a fixed output makes, `null` for any other part. */
-export const fixedRegulatorV = (part: CircuitPartInstance): number | null => (part.partDefId === 'lm78xx' ? regulatedV(part) : null);
+/** A regulator with a fixed output voltage, `null` for any other part and as long as its ground pin is not at GND. */
+export function readRegulator({ partDefId, refDes, params, pinNets }: CircuitPartInstance): Extract<SupplyStage, { kind: 'linear-regulator' }> | null {
+  if (partDefId !== 'lm78xx' || pinNets.GND !== GND) return null;
+  return { kind: 'linear-regulator', ref: refDes, outV: FIXED_REGULATORS[String(params.regModel)] ?? 5, dropoutV: 2, quiescentMa: 5, rthKPerW: 65 };
+}
 
 type StageOf<S> = (part: CircuitPartInstance) => S;
 type StepsOf<S> = StepTable<S>[string];
@@ -42,9 +43,8 @@ export const LEAD_STEPS: StepTable<SupplyStage> = {
   ...TWO_WAY,
   diode: oneWay(({ refDes, params }) => ({ kind: 'diode', ref: refDes, dropV: Number(params.forwardVoltageV) || 0.7 }), 'A', 'K'),
   lm78xx: (part, from) => {
-    if (part.pinNets.IN !== from || part.pinNets.GND !== GND) return [];
-    const stage: SupplyStage = { kind: 'linear-regulator', ref: part.refDes, outV: regulatedV(part), dropoutV: 2, quiescentMa: 5, rthKPerW: 65 };
-    return [{ to: part.pinNets.OUT, stage }];
+    const stage = part.pinNets.IN === from ? readRegulator(part) : null;
+    return stage ? [{ to: part.pinNets.OUT, stage }] : [];
   }
 };
 
