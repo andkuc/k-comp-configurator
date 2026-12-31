@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { connectCommonGround, connectModulesToShield, CORE_DISCRETE_PARTS, createEmptyCircuit, insertLeadParts, listModuleConnectors } from '../core/circuit';
 import { getWouldBeLoad, supplyFindingText } from '../core/hardware';
-import { computeSupplyStatuses, isConnector, LOAD_CONNECTORS, LOAD_FIELD, pickOwnSupply } from '../core/power';
+import { computeSupplyStatuses, isConnector, kindOfPart, LOAD_CONNECTORS, LOAD_FIELD, pickOwnSupply } from '../core/power';
 import { setLocale } from '../i18n/index';
 import { settingsStore } from '../store';
 import { addComponent } from '../store/project';
@@ -160,6 +160,10 @@ describe('a connector without a current', () => {
   it('the connectors for a load are those with the field', () => {
     const withField = CORE_DISCRETE_PARTS.filter((d) => d.paramsSchema.some((p) => p.key === LOAD_FIELD.key)).map((d) => d.id);
     expect(withField.sort()).toEqual([...LOAD_CONNECTORS].sort());
+  });
+
+  it('the kind of every part of the library is known without loading it', () => {
+    for (const { id, modelKind } of CORE_DISCRETE_PARTS) expect(kindOfPart({}, id), id).toBe(modelKind);
   });
 
   it('current can come in at every connector of the library, and at one the project brings along', () => {

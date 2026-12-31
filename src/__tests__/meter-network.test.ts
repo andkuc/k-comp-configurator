@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The equations behind the virtual multimeter (#236): Kirchhoff at every net, and circuits whose values can be worked out by hand
 import { describe, expect, it } from 'vitest';
-import { currentMaOf, solveNetwork, type CurrentPath, type Solution } from '../core/circuit/meter/network';
+import { currentMaOf, solveNetwork, type CurrentPath, type Solution } from '../core/power';
 import { createDice, type Dice } from './design-record/dice';
 
 const FIXED = new Map([['NET_GND', 0], ['NET_5V', 5]]);

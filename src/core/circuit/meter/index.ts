@@ -3,8 +3,8 @@
 // The virtual multimeter: voltages, currents and ADC values of a circuit once all has settled (direct current, 100% DOM-free)
 import type { BoardProfile, CircuitDocument } from '../../../types';
 import { resolveBoardNet } from '../../board-nets';
+import { currentMaOf, solveNetwork } from '../../power';
 import { listButtonControls, listPinControls, type MeterControl, type PinState } from './controls';
-import { currentMaOf, solveNetwork } from './network';
 import { listMeterParts, type PartReading } from './part-models';
 
 export { PIN_STATES, type MeterControl, type PinControl, type PinState } from './controls';
