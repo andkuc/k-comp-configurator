@@ -74,7 +74,7 @@ const LOAD_STEPS: LoadSteps = {
   pnp: oneWay('E', 'C', switching),
   button: bothWays(switching, ['1', '2']),
   inductor: bothWays(passing, ['1', '2']),
-  relay: bothWays(switching, ...RELAY_CONTACTS)
+  relay: bothWays(switching, ...RELAY_CONTACTS.map(([a, b]) => [a, b] as const))
 };
 const throughResistor = bothWays(passing, ['1', '2']);
 

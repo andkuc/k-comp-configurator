@@ -13,8 +13,11 @@ export interface WiredPart {
 }
 
 export interface PartPath extends CurrentPath {
-  /** Open or closed, by hand or by the board: a button, a relay, a transistor, the wiper of a potentiometer at one of its ends. */
-  readonly isContact?: true;
+  /**
+   * A contact: closed in one of the two positions of its part and open in the other. 0 is a button nobody presses, a relay at rest,
+   * a transistor that is off, a slide switch or the wiper of a potentiometer at its first end. All contacts of a part move together.
+   */
+  readonly closedIn?: 0 | 1;
 }
 
 /** Parts whose name says more than their kind. All others are called like their kind. */
@@ -49,11 +52,11 @@ const DIODE_OHM = 12;
 const COIL_OHM = 100;
 const [LED_V, DIODE_V, GATE_V] = [2.0, 0.7, 1.8];
 
-/** The contacts of a relay with one or two of them. */
-export const RELAY_CONTACTS = [['COM', 'NO'], ['COM', 'NC'], ['COM1', 'NO1'], ['COM1', 'NC1'], ['COM2', 'NO2'], ['COM2', 'NC2']] as const;
+/** The contacts of a relay with one or two of them, and the position in which each is closed. */
+export const RELAY_CONTACTS = [['COM', 'NO', 1], ['COM', 'NC', 0], ['COM1', 'NO1', 1], ['COM1', 'NC1', 0], ['COM2', 'NO2', 1], ['COM2', 'NC2', 0]] as const;
 
 export const contactPath = (from: string, to: string): CurrentPath => ({ from, to, ohm: CONTACT_OHM, dropV: 0 });
-const switched = (from: string, to: string): PartPath => ({ ...contactPath(from, to), isContact: true });
+const switched = (from: string, to: string, closedIn: 0 | 1): PartPath => ({ ...contactPath(from, to), closedIn });
 const coil = (from: string, to: string): CurrentPath => ({ from, to, ohm: COIL_OHM, dropV: 0 });
 const diodePath = (from: string, to: string, dropV: number): CurrentPath => ({ from, to, ohm: DIODE_OHM, dropV, oneWay: true });
 
@@ -78,15 +81,15 @@ const PART_PATHS: Partial<Record<string, (part: WiredPart) => PartPath[]>> = {
   // The wiper can stand at either end
   potentiometer: (part) => [
     { from: part.net('1'), to: part.net('3'), ohm: resistanceOf(part), dropV: 0 },
-    switched(part.net('2'), part.net('1')),
-    switched(part.net('2'), part.net('3'))
+    switched(part.net('2'), part.net('1'), 0),
+    switched(part.net('2'), part.net('3'), 1)
   ],
   inductor: ({ net }) => [contactPath(net('1'), net('2'))],
   led: ledPaths,
   diode: ({ net, param }) => [diodePath(net('A'), net('K'), param('forwardVoltageV', DIODE_V))],
   // The emitter of an NPN follows its base, so it never gets the voltage of the collector
   npn: ({ net }) => [diodePath(net('B'), net('E'), DIODE_V)],
-  pnp: ({ net }) => [diodePath(net('E'), net('B'), DIODE_V), { ...switched(net('E'), net('C')), oneWay: true }],
+  pnp: ({ net }) => [diodePath(net('E'), net('B'), DIODE_V), { ...switched(net('E'), net('C'), 1), oneWay: true }],
   nmos: (part) => [{
     from: part.net('D'),
     to: part.net('S'),
@@ -94,11 +97,11 @@ const PART_PATHS: Partial<Record<string, (part: WiredPart) => PartPath[]>> = {
     dropV: 0,
     gate: { plus: part.net('G'), minus: part.net('S'), volts: gateVoltageOf(part) }
   }],
-  'switch-momentary': ({ net }) => [switched(net('1'), net('2'))],
-  'switch-spdt': ({ net }) => [switched(net('2'), net('1')), switched(net('2'), net('3'))],
+  'switch-momentary': ({ net }) => [switched(net('1'), net('2'), 1)],
+  'switch-spdt': ({ net }) => [switched(net('2'), net('1'), 0), switched(net('2'), net('3'), 1)],
   fuse: ({ net }) => [contactPath(net('1'), net('2'))],
   buzzer: ({ net }) => [coil(net('1'), net('2'))],
-  relay: ({ net }) => [coil(net('COIL1'), net('COIL2')), ...RELAY_CONTACTS.map(([a, b]) => switched(net(a), net(b)))]
+  relay: ({ net }) => [coil(net('COIL1'), net('COIL2')), ...RELAY_CONTACTS.map(([a, b, closedIn]) => switched(net(a), net(b), closedIn))]
 } satisfies Partial<Record<ElectricalModelKind, (part: WiredPart) => PartPath[]>>;
 
 export const pathsThrough = (kind: string, part: WiredPart): ReadonlyArray<PartPath> => PART_PATHS[kind]?.(part) ?? [];

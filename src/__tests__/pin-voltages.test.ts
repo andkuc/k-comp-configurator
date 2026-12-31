@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, listBoards } from '../boards';
 import { listRailVoltages } from '../core/board-nets';
-import { assignPartPinNet } from '../core/circuit';
+import { assignPartPinNet, measureCircuit } from '../core/circuit';
 import { deriveWorkspace } from '../core/derive-workspace';
 import { pinVoltageRule } from '../core/hardware';
 import { listPinVoltages, pinLimitV } from '../core/power';
@@ -12,6 +12,7 @@ import { setLocale } from '../i18n/index';
 import type { CircuitDocument, WarningItem } from '../types';
 import { designWith, warningsOf } from './helpers/design';
 import { battery, circuitOf, motor, resistor, terminal, type Pins, type Placed } from './helpers/load-circuits';
+import { makeRandom } from './helpers/section-oracle';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];
@@ -22,6 +23,21 @@ const button = (a: string, b: string): Placed => ['button', { '1': a, '2': b }];
 const led = (anode: string, cathode: string): Placed => ['led', { A: anode, K: cathode }];
 const pot = (a: string, wiper: string, b: string): Placed => ['potentiometer', { '1': a, '2': wiper, '3': b }, { resistanceOhm: 10_000 }];
 const pnp = (pins: Pins): Placed => ['pnp', pins];
+const wire = (a: string, b: string): Placed => ['fuse', { '1': a, '2': b }];
+
+/** What a part with a switch in it is for the multimeter while that stands in one of its two positions. */
+const IN_POSITION: Readonly<Record<string, (pins: Pins, isTurned: boolean) => Placed[]>> = {
+  button: (pins, isTurned) => (isTurned ? [wire(pins['1'], pins['2'])] : []),
+  switch: (pins, isTurned) => [wire(pins['2'], pins[isTurned ? '3' : '1'])],
+  relay: (pins, isTurned) => [wire(pins.COM, pins[isTurned ? 'NO' : 'NC'])],
+  potentiometer: (pins, isTurned) => [resistor(pins['1'], pins['3'], 10_000), wire(pins['2'], pins[isTurned ? '3' : '1'])]
+};
+const RANDOM_PARTS: ReadonlyArray<(net: () => string) => Placed> = [
+  (net) => resistor(net(), net(), 1000), (net) => resistor(net(), net(), 10_000), (net) => resistor(net(), net(), 47_000),
+  (net) => ['diode', { A: net(), K: net() }], (net) => led(net(), net()), (net) => ['nmos', { G: net(), D: net(), S: 'GND' }],
+  (net) => button(net(), net()), (net) => button(net(), net()), (net) => ['switch', { '1': net(), '2': net(), '3': net() }],
+  (net) => ['relay', { COM: net(), NO: net(), NC: net() }], (net) => pot(net(), net(), net())
+];
 
 /** `D5 9.6 BT1 SW1`: the pin, the voltage, where it comes from and the part at the pin. */
 const voltagesAt = (board: typeof KCOMP, ...placed: ReadonlyArray<Placed>): string[] =>
@@ -54,7 +70,7 @@ describe('the voltage that arrives at a pin', () => {
 
   it.each([
     ['a divider', [nineVolts(), resistor('BAT', 'D5', 10_000), resistor('D5', 'GND', 10_000)], ['D5 4.8 BT1 R1']],
-    ['a divider with two resistors below', [nineVolts(), resistor('BAT', 'D5', 10_000), resistor('D5', 'N', 4700), resistor('N', 'GND', 4700)], ['D5 4.7 BT1 R1']],
+    ['a divider with two resistors below', [nineVolts(), resistor('BAT', 'D5', 10_000), resistor('D5', 'N', 4700), resistor('N', 'GND', 4700)], ['D5 4.6 BT1 R1']],
     ['a potentiometer behind a resistor', [nineVolts(), resistor('BAT', 'T', 10_000), pot('T', 'D5', 'GND')], ['D5 4.8 BT1 RV1']],
     ['an LED to GND beside the pin', [nineVolts(), resistor('BAT', 'D5', 1000), led('D5', 'GND')], ['D5 2.2 BT1 R1']]
   ] satisfies ReadonlyArray<[string, Placed[], string[]]>)('is small enough behind %s', (_, placed, expected) => {
@@ -69,7 +85,8 @@ describe('the voltage that arrives at a pin', () => {
     ['at the jack, when the battery is at VIN behind its diode', [nineVolts('VIN'), button('DC_IN', 'D5')]],
     ['behind a regulator without GND', [nineVolts(), ['lm78xx', { IN: 'BAT', OUT: 'D5' }, { regModel: 'LM7805' }]]],
     ['against the direction of a diode', [nineVolts(), ['diode', { A: 'D5', K: 'BAT' }]]],
-    ['beside a battery whose minus is open', [nineVolts('D5', 'BACK')]]
+    ['beside a battery whose minus is open', [nineVolts('D5', 'BACK')]],
+    ['that a MOSFET always holds at GND', [nineVolts(), resistor('BAT', 'D5', 10_000), ['nmos', { G: 'G', D: 'D5', S: 'GND' }], resistor('5V', 'G', 10_000)]]
   ] satisfies ReadonlyArray<[string, Placed[]]>)('is none at a pin %s', (_, placed) => {
     expect(voltagesAt(KCOMP, ...placed)).toEqual([]);
   });
@@ -81,11 +98,71 @@ describe('the voltage that arrives at a pin', () => {
   });
 
   it('is the highest one when several arrive, and each pin has its own', () => {
-    expect(voltagesAt(KCOMP, battery('LOW', 'GND', { cells: 2 }), nineVolts(), button('LOW', 'D5'), button('BAT', 'D5'), button('LOW', 'D6'))).toEqual(['D5 9.6 BT2 SW2', 'D6 3.2 BT1 SW3']);
+    expect(voltagesAt(KCOMP, battery('LOW', 'GND', { cells: 2 }), nineVolts(), button('LOW', 'D5'), button('BAT', 'D5'), button('OTHER', 'D6'), battery('OTHER', 'GND', { cells: 2 }))).toEqual(['D5 9.6 BT2 SW2', 'D6 3.2 BT3 SW3']);
+  });
+
+  it.each([
+    ['a button beside the upper resistor of a divider', 'D5 9.6 BT1', [resistor('BAT', 'D5', 10_000), resistor('D5', 'GND', 10_000), button('BAT', 'D5')]],
+    ['a button and a fuse beside it', 'D5 9.6 BT1', [resistor('BAT', 'D5', 10_000), resistor('D5', 'GND', 10_000), button('BAT', 'F'), wire('F', 'D5')]],
+    ['two buttons in a row beside it', 'D5 9.6 BT1', [resistor('BAT', 'D5', 10_000), resistor('D5', 'GND', 10_000), button('BAT', 'F'), button('F', 'D5')]],
+    ['a button beside one of two upper resistors', 'D5 8.7 BT1', [resistor('BAT', 'M', 10_000), resistor('M', 'D5', 1000), resistor('D5', 'GND', 10_000), button('BAT', 'M')]],
+    ['two buttons that add up when both are pressed', 'D5 6.4 BT1', [button('BAT', 'A'), resistor('A', 'D5', 10_000), button('BAT', 'B'), resistor('B', 'D5', 9_900), resistor('D5', 'GND', 10_000)]]
+  ] satisfies ReadonlyArray<[string, string, Placed[]]>)('finds %s, in whatever order they were drawn (#255)', (_, expected, placed) => {
+    const drawn = [[nineVolts(), ...placed], [...[...placed].reverse(), nineVolts()]];
+    for (const order of drawn) expect(voltagesAt(KCOMP, ...order)).toEqual([expect.stringMatching(new RegExp(`^${expected} `))]);
+  });
+
+  it('names the part that brings it, not the resistor beside that one', () => {
+    const divider = [resistor('BAT', 'D5', 10_000), resistor('D5', 'GND', 10_000)];
+    expect(voltagesAt(KCOMP, nineVolts(), ...divider, button('BAT', 'D5'))).toEqual(['D5 9.6 BT1 SW1']);
+    expect(voltagesAt(KCOMP, nineVolts(), button('BAT', 'D5'), ...divider)).toEqual(['D5 9.6 BT1 SW1']);
+  });
+
+  it('never passes a slide switch or a relay from one side to the other (#251)', () => {
+    const load = resistor('MID', 'GND', 10_000);
+    expect(voltagesAt(KCOMP, nineVolts(), ['switch', { '1': 'BAT', '2': 'MID', '3': 'D5' }], load)).toEqual([]);
+    expect(voltagesAt(KCOMP, nineVolts(), ['relay', { COM: 'MID', NO: 'BAT', NC: 'D5' }], load)).toEqual([]);
+    expect(voltagesAt(KCOMP, nineVolts(), ['switch', { '1': 'BAT', '2': 'D5', '3': 'GND' }])).toEqual(['D5 9.6 BT1 SW1']);
+    // The two contacts of a relay in a row close together, one that closes and one that opens never do
+    const inRow = (end: string): Placed => ['relay', { COM1: 'BAT', NO1: 'MID', COM2: 'MID', [end]: 'D5' }, { relayModel: 'finder4052' }];
+    expect(voltagesAt(KCOMP, nineVolts(), inRow('NO2'))).toEqual(['D5 9.6 BT1 K1']);
+    expect(voltagesAt(KCOMP, nineVolts(), inRow('NC2'))).toEqual([]);
+  });
+
+  it('counts a second battery that a button joins to the first one', () => {
+    expect(voltagesAt(KCOMP, battery('LOW', 'GND', { cells: 3 }), button('LOW', 'D5'), nineVolts(), button('BAT', 'LOW'))).toEqual(['D5 6.4 BT2 SW1']);
+  });
+
+  it('tries more switches than fit into one group', () => {
+    const inputs = Array.from({ length: 10 }, (_, i): Placed[] => [button('BAT', `N${i}`), resistor(`N${i}`, 'D5', 100_000)]).flat();
+    expect(voltagesAt(KCOMP, nineVolts(), ...inputs, resistor('D5', 'GND', 10_000))).toEqual([expect.stringMatching(/^D5 4\.8 BT1 R\d+$/)]);
+  });
+
+  it('is what the multimeter shows in the worst position of all switches', () => {
+    const rnd = makeRandom(255);
+    const pick = <T,>(list: ReadonlyArray<T>): T => list[Math.floor(rnd() * list.length)];
+    const NETS = ['BAT', 'BAT', 'TOP', 'GND', 'GND', 'D5', 'D5', '5V', 'A', 'B', 'C'];
+    let tooHigh = 0;
+    for (let i = 0; i < 150; i++) {
+      const adapters: Placed[] = [['dc-adapter', { '+': 'BAT', '-': 'GND' }, { volts: 9 }], ['dc-adapter', { '+': 'TOP', '-': pick(['GND', 'BAT']) }, { volts: 12 }]];
+      const placed = [...adapters, ...Array.from({ length: 3 + Math.floor(rnd() * 5) }, () => pick(RANDOM_PARTS)(() => pick(NETS)))];
+      const switches = placed.filter(([id]) => id in IN_POSITION);
+      const measured = Array.from({ length: 2 ** switches.length }, (_, choice) => {
+        const wires = placed.flatMap((p) => IN_POSITION[p[0]]?.(p[1], Boolean(choice & (1 << switches.indexOf(p)))) ?? [p]).filter(([, pins]) => new Set(Object.values(pins)).size > 1);
+        return measureCircuit(KCOMP, circuitOf(...wires)).nets.get('NET_D5')?.voltageV ?? 0;
+      });
+      const highest = Math.max(0, ...measured);
+      const [found] = listPinVoltages(KCOMP, circuitOf(...placed));
+      expect(Math.abs((found?.volts ?? 0) - highest), JSON.stringify(placed)).toBeLessThan(0.1 + 0.02 * highest);
+      if (highest > pinLimitV(KCOMP)) tooHigh++;
+    }
+    expect(tooHigh).toBeGreaterThan(40);
+    expect(tooHigh).toBeLessThan(110);
   });
 
   it('comes from a rail of the board or from a regulator, not from the battery before them', () => {
     expect(voltagesAt(ESP32, button('5V', 'D5'), resistor('D5', 'GND', 10_000))).toEqual(['D5 5 5V SW1']);
+    expect(voltagesAt(ESP32, resistor('5V', 'D5', 10_000), resistor('D5', 'GND', 10_000), button('5V', 'D5'))).toEqual(['D5 5 5V SW1']);
     expect(voltagesAt(ESP32, nineVolts(), ['lm78xx', { IN: 'BAT', OUT: 'OUT', GND: 'GND' }, { regModel: 'LM7805' }], button('OUT', 'D5'))).toEqual(['D5 5 U1 SW1']);
     expect(voltagesAt(KCOMP, battery('BAT', 'GND', { cells: 4 }), ['diode', { A: 'BAT', K: '5V' }], button('5V', 'D5'))).toEqual(['D5 5 5V SW1']);
     expect(voltagesAt(KCOMP, battery('5V', 'GND', { cells: 4 }), button('5V', 'D5'))).toEqual(['D5 5 5V SW1']);

@@ -107,8 +107,14 @@ export function solveNetwork(paths: ReadonlyArray<CurrentPath>, fixed: ReadonlyM
   return { undecided };
 }
 
-/** The current through a path, in either direction. */
-export function currentMaOf(path: CurrentPath, { voltages, conducting }: Exclude<Solution, { readonly undecided: unknown }>): number {
+export type Settled = Exclude<Solution, { readonly undecided: unknown }>;
+
+/** The current that a path brings to one of its two nets, negative when it takes it away from there. */
+export function currentMaInto(netId: string, path: CurrentPath, { voltages, conducting }: Settled): number {
   if (!conducting.has(path)) return 0;
-  return Math.abs((voltages.get(path.from)! - voltages.get(path.to)! - path.dropV) / path.ohm) * 1000;
+  const forward = ((voltages.get(path.from)! - voltages.get(path.to)! - path.dropV) / path.ohm) * 1000;
+  return path.to === netId ? forward : -forward;
 }
+
+/** The current through a path, in either direction. */
+export const currentMaOf = (path: CurrentPath, solution: Settled): number => Math.abs(currentMaInto(path.to, path, solution));
