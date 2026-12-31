@@ -38,23 +38,16 @@ import { state } from './helpers/project-state';
 import { until } from './helpers/waiting';
 
 const CRAWL_MS = 60_000;
-/** Shown at every level. The charter cuts long texts, so it is here with the ones it shows in full. */
-const SHOWN_EVERYWHERE = [
-  'name', 'proposal.slogan', 'proposal.userStories', 'proposal.workPackages[].goal',
-  'nodes[].circuit.customFootprints[].name', 'nodes[].circuit.customParts[].name', 'nodes[].circuit.customParts[].pins[].name',
-  'nodes[].circuit.nets[].label', 'nodes[].circuit.parts[].refDes', 'nodes[].circuit.parts[].valueLabel',
-  'nodes[].shield.graphics[].label', 'nodes[].shield.graphics[].text', 'nodes[].shield.parts[].refDes', 'nodes[].shield.parts[].valueLabel'
-];
 /** Fields that became markup, and all that were shown as text, since the last `startApp()`. */
 const became = new Set<string>();
 const shown = new Set<string>();
 /** Markup around a value that is not there: it shows nothing, never "null". */
 const leftOver = new Set<string>();
-const LEFT_OVER = /.{0,80}(?:>\s*(?:null|undefined|\[object Object\])\s*(?:<|$)|="(?:null|undefined|\[object Object\])")/gs;
+const LEFT_OVER = />\s*(?:null|undefined|\[object Object\])\s*(?:<|$)|="(?:null|undefined|\[object Object\])"/g;
 
 function look(root: ParentNode, text: string): void {
   for (const field of evilIn(root)) became.add(field);
-  for (const [piece] of text.matchAll(LEFT_OVER)) leftOver.add(piece);
+  for (const { 0: found, index } of text.matchAll(LEFT_OVER)) leftOver.add(text.slice(Math.max(0, index - 80), index + found.length));
   for (const [, field] of text.matchAll(new RegExp(`${EVIL_TAG} title=(?:"|&quot;)([\\w.[\\]*<>]+)(?:"|&quot;)`, 'g'))) shown.add(field);
 }
 
@@ -112,7 +105,7 @@ const WAYS: Readonly<Record<string, (doc: ProjectDocument) => Promise<void>>> = 
   }
 };
 
-/** The mouse goes over everything, so all tooltips come up. */
+/** The mouse goes over everything in there, so all its tooltips come up. */
 function hoverAll(root: ParentNode): void {
   for (const el of root.querySelectorAll('*')) {
     for (const step of ['enter', 'over', 'move', 'leave']) {
@@ -166,8 +159,28 @@ async function crawlShield(): Promise<void> {
   for (const { id } of graphics) select(() => { shieldSession.selectedGraphicId = id; });
   select(() => {});
   for (const tab of document.querySelectorAll<HTMLElement>('[data-shield-phase], [data-shield-tab]')) tab.click();
-  hoverAll(byId('workspaceStage') ?? document.body);
+  hoverAll(byId('workspaceStage'));
 }
+
+async function crawlStage(id: WorkspaceId): Promise<void> {
+  await activateWorkspace(id);
+  hoverAll(byId('workspaceStage'));
+}
+
+/** Where somebody gets to with an open project, and the texts of it that are shown there at every level. Program and Device have none. */
+const PLACES: Readonly<Record<string, readonly [crawl: () => Promise<void> | void, shows: readonly string[]]>> = {
+  Hardware: [crawlHardware, ['nodes[].circuit.parts[].refDes']],
+  Program: [() => crawlStage('program'), []],
+  Device: [() => crawlStage('device'), []],
+  Shield: [crawlShield, [
+    'nodes[].circuit.customFootprints[].name', 'nodes[].circuit.customParts[].name', 'nodes[].circuit.customParts[].pins[].name',
+    'nodes[].circuit.nets[].label', 'nodes[].circuit.parts[].refDes', 'nodes[].circuit.parts[].valueLabel',
+    'nodes[].shield.graphics[].label', 'nodes[].shield.graphics[].text', 'nodes[].shield.parts[].refDes', 'nodes[].shield.parts[].valueLabel'
+  ]],
+  // The charter cuts long texts, so these are the ones it shows in full
+  'dialogs and print views': [openDialogs, ['name', 'proposal.slogan', 'proposal.userStories', 'proposal.workPackages[].goal']],
+  'the assistant': [openAssistant, ['name', 'nodes[].circuit.nets[].label', 'nodes[].circuit.parts[].refDes']]
+};
 
 describe('a project with markup in every text', () => {
   it.each(Object.entries(WAYS))('%s: opens, and the page shows text', async (_, open) => {
@@ -179,23 +192,18 @@ describe('a project with markup in every text', () => {
     expect(shown.size).toBeGreaterThan(0);
   });
 
-  it.each(['beginner', 'professional'] as const)('all workspaces, dialogs and print views, level %s', async (level) => {
-    settingsStore.applyPreset(level, false);
-    await openAsFile(evil);
-    await crawlHardware();
-    openDialogs();
-    openAssistant();
-    for (const id of ['program', 'device'] as WorkspaceId[]) {
-      await activateWorkspace(id);
-      hoverAll(document.body);
-    }
-    await crawlShield();
-    look(document, document.body.innerHTML);
-    expect([...became]).toEqual([]);
-    expect([...leftOver]).toEqual([]);
-    // Something of every kind was there to be seen
-    expect([...shown]).toEqual(expect.arrayContaining(SHOWN_EVERYWHERE));
-  }, CRAWL_MS);
+  describe.each(['beginner', 'professional'] as const)('level %s', (level) => {
+    it.each(Object.entries(PLACES))('%s', async (_, [crawl, shows]) => {
+      settingsStore.applyPreset(level, false);
+      await openAsFile(evil);
+      shown.clear();
+      await crawl();
+      expect([...shown]).toEqual(expect.arrayContaining([...shows]));
+      look(document, document.body.innerHTML);
+      expect([...became]).toEqual([]);
+      expect([...leftOver]).toEqual([]);
+    }, CRAWL_MS);
+  });
 
   it('the picture of the canvas shows it as text', async () => {
     await openAsFile(evil);
