@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Where the current for a load can come from, and where it is home again (100% DOM-Free)
 import type { BoardProfile, CircuitDocument, CircuitPartInstance, SupplyLoad, SupplyStage } from '../../types';
-import { findInputAt, FIXED_RAIL_IDS, resolveBoardNet } from '../board-nets';
+import { findInputAt, FIXED_RAIL_IDS, listInputsBehind, resolveBoardNet } from '../board-nets';
 import {
   dropSpare, listLoadCircuits, listWaysTo, loadAtConnector, loadMaOf, terminalAt, type Load, type LoadCircuit, type Terminal, type Terminals
 } from './connector-loads';
@@ -46,20 +46,13 @@ export const loadOfBoard = (board: BoardProfile): Load => ({
 export const loadOfRails = (board: BoardProfile): Load =>
   ({ ...loadOfBoard(board), plusNets: FIXED_RAIL_IDS.filter((net) => !findInputAt(board, net)) });
 
-/** Inputs that lie behind the first parts of the one at `net`: `VIN` of the K-Comp V2 gets the voltage of the jack through D2. */
-function netsBehindInput(board: BoardProfile, net: string): string[] {
-  const passed = findInputAt(board, net)?.stages ?? [];
-  const inputs = (board.powerInputs ?? []).filter(({ stages }) =>
-    stages.length < passed.length && stages.every((s, i) => s.ref === passed[passed.length - stages.length + i].ref));
-  return inputs.map(({ plusPin }) => resolveBoardNet(board, plusPin).id);
-}
-
 /** Where loads can take the current of a source: at its plus, and at what the board has behind the inputs it leads to, unless the plus wire gets there itself. */
 export function feedsOf(board: BoardProfile, circuit: CircuitDocument, { pinNets: { '+': plus } }: CircuitPartInstance): Terminal[] {
   if (!plus) return [];
   const ways = listWaysTo(circuit, loadOfBoard(board), [plus]);
   const direct = ways.filter(({ stages }) => !stages.some(({ kind }) => kind === 'other'));
-  const behind = ways.flatMap(({ to, stages, nets, positions }) => netsBehindInput(board, to.net).map((net) => ({ net, stages, nets, positions, poles: net })));
+  const behind = ways.flatMap(({ to, stages, nets, positions }) =>
+    listInputsBehind(board, findInputAt(board, to.net)).map(({ netId: net, passed: onBoard }) => ({ net, stages, onBoard, nets, positions, poles: net })));
   const isReached = ({ net, positions }: Terminal): boolean => direct.some((way) => way.to.net === net && isPartOf(way.positions, positions));
   return [...dropSpare(behind.filter((feed) => !isReached(feed)), []), terminalAt(plus)];
 }

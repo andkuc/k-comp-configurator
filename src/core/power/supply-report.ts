@@ -26,7 +26,7 @@ import { canSwitchOff } from './connector-loads';
 import { partsOf, splitCurrent, type Branch, type CurrentSplit } from './current-split';
 import { peakMaOf, totalMaOf } from './load-peak';
 import { readSupplySource } from './source';
-import { traceSupplyLead, type ConnectorLead, type LoadLead, type SupplyLead } from './supply-path';
+import { leadRefsOf, traceSupplyLead, type ConnectorLead, type LoadLead, type SupplyLead } from './supply-path';
 
 /** Above this temperature rise a regulator without a heat sink burns fingers and soon switches itself off. */
 const MAX_RISE_K = 60;
@@ -350,14 +350,12 @@ export function computeSupplyStatuses(
     if (!read) continue;
     const { source, measuredMa } = read;
     const lead = traceSupplyLead(board, circuit, part, loads);
-    // A transistor or a relay switches the load, but is no part of the lead.
-    const inLead = [lead, ...lead.loads, ...lead.connectors, ...(lead.rail ? [lead.rail] : [])].flatMap((l) => l.stages).filter(({ kind }) => kind !== 'load-switch' && kind !== 'other');
     const base = {
       partId: part.id,
       refDes: part.refDes,
       source,
       state: lead.state,
-      leadRefs: [...new Set(inLead.map((s) => s.ref))],
+      leadRefs: leadRefsOf(lead),
       ...(lead.short ? { short: lead.short } : {}),
       ...(lead.unknownBehind.length > 0 ? { unknownBehind: lead.unknownBehind } : {}),
       ...suppliedRail(circuit, source, lead)

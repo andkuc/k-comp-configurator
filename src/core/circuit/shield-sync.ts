@@ -277,7 +277,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): { readon
   renameModules(nextParts, newParts, baseDoc);
 
   const moduleLoads = listModuleLoads(activeModules, (id) => compById.get(id));
-  const supplied = own ? listOwnSupplyNets(own, moduleLoads) : new Map<string, OwnSupplyNet>();
+  const supplied = own ? listOwnSupplyNets(board, own, moduleLoads) : new Map<string, OwnSupplyNet>();
   const currents = own ? listLoadCurrents(board, own, input.boardMa ?? 0, moduleLoads) : new Map<string, number>();
   return {
     doc: {

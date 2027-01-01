@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Battery measurement: where a source can be measured, and the divider the user has put there (100% DOM-Free)
-import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, MonitorDivider, SupplyStage } from '../../types';
-import { listWirableSignalPins, resolveBoardNet } from '../board-nets';
+import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, MonitorDivider } from '../../types';
+import { listInputsBehind, listWirableSignalPins, resolveBoardNet } from '../board-nets';
 import { canSwitchOff } from './connector-loads';
 import { traceSupplyLead } from './supply-path';
 
@@ -29,19 +29,10 @@ export function listAdcPins(board: BoardProfile): string[] {
     .filter((id) => board.pins[id].caps.includes('ANALOG'));
 }
 
-/**
- * The header pin behind a jack, reached through the diodes of the board: the plug of a jack has no pin of its own, but
- * `VIN` lies right behind its diode. Found by the parts both inputs have in common.
- */
+/** The pin behind a jack, reached through the diodes of the board: the plug of a jack has no pin of its own, but `VIN` lies right behind its diode. */
 export function findPinBehindJack(board: BoardProfile, jack: BoardPowerInput): { readonly netId: string; readonly dropV: number } | null {
-  const rest = (stages: ReadonlyArray<SupplyStage>): string => stages.map((s) => s.ref).join(' ');
-  for (let n = 1; n < jack.stages.length; n++) {
-    const passed = jack.stages.slice(0, n);
-    if (passed.some((s) => s.kind !== 'diode')) return null;
-    const pin = board.powerInputs?.find((i) => i.connector === 'pin-header' && rest(i.stages) === rest(jack.stages.slice(n)));
-    if (pin) return { netId: resolveBoardNet(board, pin.plusPin).id, dropV: passed.reduce((v, s) => v + (s.kind === 'diode' ? s.dropV : 0), 0) };
-  }
-  return null;
+  const behind = listInputsBehind(board, jack).find(({ passed }) => passed.every(({ kind }) => kind === 'diode'));
+  return behind ? { netId: behind.netId, dropV: behind.passed.reduce((v, s) => v + (s.kind === 'diode' ? s.dropV : 0), 0) } : null;
 }
 
 /**

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // A load at a connector or at a module pin: its largest current, and every closed circuit in which that current can flow (100% DOM-Free)
-import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, SupplyLoad, SupplyStage } from '../../types';
+import type { CircuitDocument, CircuitNetDef, CircuitPartInstance, PowerStage, SupplyLoad, SupplyStage } from '../../types';
 import { loadSteps, SHORT_STEPS } from './steps';
 import { areOpenTogether, isPartOf, listWays, type Positions, type StepTable } from './ways';
 
@@ -35,6 +35,8 @@ export const loadOfModule = ({ netId, groundNets, currentMa, stallMa }: SupplyLo
 export interface Terminal {
   readonly net: string;
   readonly stages: ReadonlyArray<SupplyStage>;
+  /** What the current passes on the board after `stages`, like D2 between the jack and `VIN`. */
+  readonly onBoard?: ReadonlyArray<PowerStage>;
   /** The nets between here and the source, that of the source included. */
   readonly nets: ReadonlyArray<string>;
   readonly positions: Positions;
@@ -119,8 +121,12 @@ export const dropSpare = <R extends Open & { readonly poles: string }>(routes: R
 
 /** What makes a way less sure, in lengths of a lead. */
 const DOUBTS: Partial<Record<SupplyStage['kind'], number>> = { 'load-switch': 1e3, other: 1e6 };
-/** A way through the lead of the source comes before one through transistors and relays, last one with unknown voltage, and the shorter one before the longer one. */
-const lengthOf = ({ stages, nets }: NetWay): number => stages.reduce((sum, { kind }) => sum + (DOUBTS[kind] ?? 0), nets.length);
+/**
+ * A way through the lead of the source comes before one through transistors and relays, last one with unknown voltage, and the shorter one
+ * before the longer one. What lies before the net a way starts at counts as well: nothing takes the way over the board beside a wire.
+ */
+const lengthOf = ({ from: { stages: before, onBoard = [], nets: first }, stages, nets }: NetWay): number =>
+  [...before, ...onBoard, ...stages].reduce((sum, { kind }) => sum + (DOUBTS[kind] ?? 0), first.length + onBoard.length + nets.length);
 const bySurest = (a: LoadCircuit, b: LoadCircuit): number => lengthOf(a.plus) + lengthOf(a.minus) - lengthOf(b.plus) - lengthOf(b.minus);
 export const pickSurest = (ways: ReadonlyArray<NetWay>): NetWay | undefined => [...ways].sort((a, b) => lengthOf(a) - lengthOf(b))[0];
 

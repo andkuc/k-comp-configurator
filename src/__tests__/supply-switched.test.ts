@@ -151,7 +151,7 @@ describe('what else follows from it', () => {
     const circuit = circuitOf(battery('BAT'), relay('BAT', 'X'));
     const status = statusIn(circuit, servoAt('X'));
     expect(pickOwnSupply(circuit, [status], servo)).toEqual({ supply: status, plusNet: 'NET_X' });
-    expect([...listOwnSupplyNets(circuit, servoAt('X'))].map(([net, { nominalVoltageV }]) => [net, nominalVoltageV])).toEqual([['NET_BAT', 6], ['NET_X', 6]]);
+    expect([...listOwnSupplyNets(BOARD, circuit, servoAt('X'))].map(([net, { nominalVoltageV }]) => [net, nominalVoltageV])).toEqual([['NET_BAT', 6], ['NET_X', 6]]);
   });
 
   it('without the relay pulled in nothing else gets current: only what draws the most together counts', () => {
@@ -216,7 +216,9 @@ describe('the card', () => {
 });
 
 describe('random circuits', () => {
-  const NETS = ['BAT', 'BAT', 'BACK', 'GND', 'VIN', 'VIN', 'X', 'Y', 'Z'];
+  const NETS = ['BAT', 'BAT', 'BACK', 'GND', 'VIN', 'VIN', 'DC_IN', 'X', 'Y', 'Z'];
+  /** On the board the jack leads to VIN. */
+  const D2 = diode('DC_IN', 'VIN');
   /** What a part joins at rest and in its other position, as parts of a lead. A transistor lets the current pass one way only. */
   const CLOSED: Readonly<Record<string, (pins: Pins) => readonly [rest: Placed[], on: Placed[]]>> = {
     switch: (p) => [[fuse(p['2'], p['1'])], [fuse(p['2'], p['3'])]],
@@ -235,7 +237,7 @@ describe('random circuits', () => {
   interface Look { readonly lead: string; readonly fed: string[] }
   const isShorted = (wires: ReadonlyArray<Placed>): boolean => {
     const nets = new Set(['BAT']);
-    for (const net of nets) for (const [id, pins] of wires) if ((id === 'fuse' || id === 'diode') && Object.values(pins).includes(net)) Object.values(pins).forEach((n) => nets.add(n));
+    for (const net of nets) for (const [id, pins] of [...wires, D2]) if ((id === 'fuse' || id === 'diode') && Object.values(pins).includes(net)) Object.values(pins).forEach((n) => nets.add(n));
     return nets.has('BACK') || nets.has('GND');
   };
 
@@ -244,7 +246,7 @@ describe('random circuits', () => {
     const counts = { board: 0, servo: 0, lamp: 0, nothing: 0 };
     for (let i = 0; i < 1500; i++) {
       const placed = [battery('BAT', dice.pick(['GND', 'BACK', 'BACK'])!), ...Array.from({ length: 1 + dice.below(4) }, () => rollPart(dice)), lamp(dice.pick(NETS)!, dice.pick(NETS)!)];
-      const loads = servoAt(dice.pick(['X', 'Y'])!, dice.pick(['GND', 'BACK', 'Z'])!);
+      const loads = servoAt(dice.pick(['X', 'Y', 'VIN'])!, dice.pick(['GND', 'BACK', 'Z'])!);
       const look = (wires: ReadonlyArray<Placed>): Look => {
         const { state: lead, report } = statusIn(circuitOf(...wires), loads);
         return { lead, fed: [...(report?.input ? ['board'] : []), ...(report?.consumers ?? []).map(() => 'servo'), ...(report?.connectorLoads ?? []).map(() => 'lamp')] };

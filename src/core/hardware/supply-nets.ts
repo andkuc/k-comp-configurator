@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Module pins on nets of the circuit: connect them, take them back, and let them follow the circuit, all inside of an edit of `changeProject()`
+import { boardOf } from '../../boards';
 import { t } from '../../i18n/index';
 import type {
   ActiveComponentInstance, CircuitDocument, ComponentDef, EditableDesign, EditableInstance, SupplyLoad, WarningQuickAction
@@ -81,7 +82,7 @@ export function syncModulesWithCircuit(
   next: CircuitDocument | null
 ): ComponentDef[] {
   const lost = new Map<string, ComponentDef>();
-  for (const { instanceId, pinId, netId } of followSupplyNets(prev, next, design.active, getCompDef)) {
+  for (const { instanceId, pinId, netId } of followSupplyNets(boardOf(design), prev, next, design.active, getCompDef)) {
     const inst = design.active.find((i) => i.instanceId === instanceId);
     const def = inst && getCompDef(inst.compId);
     if (!inst || !def) continue;

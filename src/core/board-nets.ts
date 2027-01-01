@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Single Source of Truth: which electrical net a board pin belongs to (always loaded, DOM-free)
-import type { BoardPowerInput, BoardProfile, ElectricalNetKind } from '../types';
+import type { BoardPowerInput, BoardProfile, ElectricalNetKind, PowerStage } from '../types';
 
 export interface BoardNet {
   readonly id: string;
@@ -86,6 +86,22 @@ export const findPowerInput = (board: BoardProfile, pinId: string): BoardPowerIn
 /** The supply input on a net. */
 export const findInputAt = (board: BoardProfile, netId: string): BoardPowerInput | undefined =>
   board.powerInputs?.find((i) => resolveBoardNet(board, i.plusPin).id === netId);
+
+/** The net of an input that gets its voltage from another one, over the parts `passed` of the board. */
+export interface InputBehind {
+  readonly netId: string;
+  readonly passed: ReadonlyArray<PowerStage>;
+}
+
+/** The inputs behind the first parts of another one: `VIN` of the K-Comp V2 gets the voltage of the jack through D2, and 5 V through D2 and IC4. */
+export function listInputsBehind(board: BoardProfile, from: BoardPowerInput | undefined): InputBehind[] {
+  const all = from?.stages ?? [];
+  return (board.powerInputs ?? []).flatMap(({ plusPin, stages }): InputBehind[] => {
+    const passed = all.slice(0, Math.max(0, all.length - stages.length));
+    const hasSameRest = stages.every(({ ref }, i) => ref === all[passed.length + i]?.ref);
+    return passed.length > 0 && hasSameRest ? [{ netId: resolveBoardNet(board, plusPin).id, passed }] : [];
+  });
+}
 
 /**
  * Board pin at which the wire of a circuit part ends. A net can have several pins the user has wired to (`boardPinIds`).

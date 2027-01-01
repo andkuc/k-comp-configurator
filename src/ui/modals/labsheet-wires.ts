@@ -46,10 +46,13 @@ function leadEnd({ circuit }: WiringContext, { partId, leadRefs }: SupplyStatus,
 export function pinDestination(inst: ActiveComponentInstance, pinId: string, ctx: WiringContext): string {
   const netId = inst.supplyNets?.[pinId];
   if (netId) {
-    const status = ctx.supplies.find((s) => s.report?.consumers.some((c) => c.instanceId === inst.instanceId));
-    const isPlus = status?.report?.consumers.some((c) => c.instanceId === inst.instanceId && c.pinId === pinId);
-    const end = status && (isPlus ? leadEnd(ctx, status, netId) : `${status.refDes} −`);
-    return end ? `${end} (${sourceLabel(status.source)})` : (ctx.circuit?.nets.find((n) => n.id === netId)?.label ?? t('print.unassigned'));
+    const feeding = ctx.supplies.flatMap((status) => (status.report?.consumers ?? []).filter((c) => c.instanceId === inst.instanceId)
+      .map((load) => ({ status, isPlus: load.pinId === pinId, plusEnd: leadEnd(ctx, status, load.netId) })));
+    // With two sources the one whose lead ends at the module. A source at the jack has a plug: a module at `VIN` gets its current over the board.
+    const from = feeding.find(({ plusEnd }) => plusEnd) ?? feeding[0];
+    const isPlugged = from?.status.report?.input?.connector === 'barrel-jack';
+    const end = from && (from.isPlus ? from.plusEnd : isPlugged ? null : `${from.status.refDes} −`);
+    return end ? `${end} (${sourceLabel(from.status.source)})` : (ctx.circuit?.nets.find((n) => n.id === netId)?.label ?? t('print.unassigned'));
   }
   const boardPin = inst.pinMap[pinId];
   return boardPin ? ctx.board.pins[boardPin]?.label || boardPin : t('print.unassigned');

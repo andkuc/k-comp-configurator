@@ -22,8 +22,10 @@ const GND = 'NET_GND';
 
 /** How a source feeds one of its loads. */
 interface Lead {
-  /** The parts in the plus wire up to the load, then those on the way home. */
+  /** The parts in the plus wire up to the load, those of the board it passes included, then those on the way home. */
   readonly stages: ReadonlyArray<SupplyStage>;
+  /** Those of `stages` that are on the board: D2, when a battery at the jack feeds a load at `VIN`. */
+  readonly onBoard?: ReadonlyArray<SupplyStage>;
   /** The parts in the plus wire in the order the current passes them, each with the net behind it. */
   readonly plusWay: ReadonlyArray<{ readonly stage: SupplyStage; readonly net: string }>;
   /** The positions of the switches in which the load draws its current from the source. Without them it always does. */
@@ -73,10 +75,18 @@ export interface SupplyLead extends Lead {
 
 const NO_LEAD = { stages: [], loads: [], connectors: [], hasCommonGnd: true, plusWay: [], unknownBehind: [] } as const;
 
-const leadOver = (plus: NetWay, minus?: NetWay): Lead => ({
-  stages: [...plus.from.stages, ...plus.stages, ...(minus ? [...minus.stages, ...minus.to.stages] : [])],
+const leadOver = ({ from: { stages, onBoard = [] }, ...plus }: NetWay, minus?: NetWay): Lead => ({
+  stages: [...stages, ...onBoard, ...plus.stages, ...(minus ? [...minus.stages, ...minus.to.stages] : [])],
+  onBoard,
   plusWay: plus.stages.map((stage, i) => ({ stage, net: plus.nets[i + 1] }))
 });
+
+/** The parts of the lead by name, each once. A transistor or a relay switches the load and is none of them, and what is on the board nobody has to fit. */
+export function leadRefsOf({ rail, ...lead }: SupplyLead): string[] {
+  const all: ReadonlyArray<Pick<Lead, 'stages' | 'onBoard'>> = [lead, ...lead.loads, ...lead.connectors, ...(rail ? [rail] : [])];
+  const inLead = all.flatMap(({ stages, onBoard = [] }) => stages.filter((stage) => !onBoard.includes(stage) && stage.kind !== 'load-switch' && stage.kind !== 'other'));
+  return [...new Set(inLead.map(({ ref }) => ref))];
+}
 
 /** What stands between a source and its loads. */
 interface SourceEnds {
@@ -179,7 +189,7 @@ export function traceSupplyLead(
   const atPlus: SourceEnds = { feeds: plus ? [plus] : [], homes: ends.homes };
   const way = findLead(circuit, loadOfBoard(board), atPlus);
   const modules = loads.flatMap((load): LoadLead[] => {
-    const lead = findLead(circuit, loadOfModule(load), atPlus);
+    const lead = findLead(circuit, loadOfModule(load), ends);
     // A ground pin without any wire is an open pin, and that is reported for the module.
     return lead ? [{ ...lead, load, hasWayBack: lead.hasWayBack || load.groundNets.length === 0 }] : [];
   });

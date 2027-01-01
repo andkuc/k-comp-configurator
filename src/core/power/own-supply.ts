@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Second supply for servos and motors: which source suits a module, and how module pins follow the circuit (100% DOM-Free)
-import type { CircuitDocument, CircuitPartInstance, SupplyLoad, SupplySource, SupplyStage, SupplyStatus } from '../../types';
+import type { BoardProfile, CircuitDocument, CircuitPartInstance, SupplyLoad, SupplySource, SupplyStage, SupplyStatus } from '../../types';
+import { findInputAt, FIXED_RAIL_IDS, listInputsBehind } from '../board-nets';
 import { getCellModel } from './cells';
 import { isShieldConnector } from './connectors';
 import { isSourcePart } from './source';
@@ -72,8 +73,9 @@ export function pickOwnSupply(circuit: CircuitDocument | null | undefined, suppl
   return choices(placesBesideModules)[0] ?? choices(placeAtFreeEnd)[0] ?? null;
 }
 
-/** Nets on which the plus wire of a source arrives, through whatever lies in between. */
-function netsWithSource(circuit: CircuitDocument): Set<string> {
+/** Nets on which the plus wire of a source arrives, through whatever lies in between. `VIN` also gets what is plugged in at the jack; 5 V is there without a source. */
+function netsWithSource(board: BoardProfile, circuit: CircuitDocument): Set<string> {
+  const passOn = (net: string): string[] => listInputsBehind(board, findInputAt(board, net)).map(({ netId }) => netId).filter((id) => !FIXED_RAIL_IDS.includes(id));
   const reached = new Set(circuit.parts.filter(isSourcePart).flatMap((p) => p.pinNets['+'] ?? []));
   for (let size = -1; size !== reached.size; ) {
     size = reached.size;
@@ -82,6 +84,7 @@ function netsWithSource(circuit: CircuitDocument): Set<string> {
       const nets = Object.values(part.pinNets).filter((n) => n && n !== GND);
       if (nets.some((n) => reached.has(n))) nets.forEach((n) => reached.add(n));
     }
+    [...reached].flatMap(passOn).forEach((net) => reached.add(net));
   }
   return reached;
 }
@@ -109,13 +112,14 @@ function followNet(prev: CircuitDocument, next: CircuitDocument, netId: string):
  * name, or it is gone together with its battery.
  */
 export function followSupplyNets(
+  board: BoardProfile,
   prev: CircuitDocument | null,
   next: CircuitDocument | null,
   active: ReadonlyArray<ModuleInstance>,
   getDef: ModuleLookup
 ): SupplyNetMove[] {
-  const live = next ? netsWithSource(next) : new Set<string>();
-  const wasLive = prev ? netsWithSource(prev) : new Set<string>();
+  const live = next ? netsWithSource(board, next) : new Set<string>();
+  const wasLive = prev ? netsWithSource(board, prev) : new Set<string>();
   return active.flatMap((inst) => {
     const plusPins = new Set(listSupplyPins(getDef(inst.compId)).map((p) => p.id));
     const nets = Object.entries(inst.supplyNets ?? {}).map(([pinId, netId]) => {
