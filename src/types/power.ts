@@ -299,6 +299,15 @@ export interface RaisedRail extends Arrival {
   readonly limitV: number;
 }
 
+/** A rail the board makes itself and takes from nobody (3.3 V), where a source is wired all the same: past the regulator of the board. */
+export interface SuppliedRail {
+  readonly net: CircuitNetDef;
+  /** The most a fresh source brings there. */
+  readonly freshV: number;
+  /** False for a battery with a way there without a diode: as soon as the board runs on something else, its regulator charges the battery. */
+  readonly isProtected: boolean;
+}
+
 /** One source of the circuit and what became of it. */
 export interface SupplyStatus {
   readonly partId: string;
@@ -313,10 +322,12 @@ export interface SupplyStatus {
   readonly short?: SupplyShort;
   /** The rails it brings too much voltage to (`SUP-12`), unless `SUP-03` in the report says so already. */
   readonly raises?: ReadonlyArray<RaisedRail>;
+  /** The rail it feeds that is no input of the board. Without a diode that is a fault (`SUP-13`). How long it lasts nobody calculates. */
+  readonly rail?: SuppliedRail;
   /** The connector it leads to instead, while nobody has said how much hangs there. */
   readonly waitsFor?: string;
   /**
-   * The LM317, coils and resistors on its way to the board or to a module. Which voltage is left behind them nobody calculates, so the
+   * The LM317, coils and resistors on its way to the board, to a rail or to a module. Which voltage is left behind them nobody calculates, so the
    * report says nothing about what hangs there, or there is none.
    */
   readonly unknownBehind?: ReadonlyArray<string>;

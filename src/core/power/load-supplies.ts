@@ -42,6 +42,10 @@ export const loadOfBoard = (board: BoardProfile): Load => ({
   minusNets: [GND]
 });
 
+/** What hangs on the rails the board makes itself and that are no input of it, like 3.3 V: a source can be wired there all the same. */
+export const loadOfRails = (board: BoardProfile): Load =>
+  ({ ...loadOfBoard(board), plusNets: FIXED_RAIL_IDS.filter((net) => !findInputAt(board, net)) });
+
 /** Inputs that lie behind the first parts of the one at `net`: `VIN` of the K-Comp V2 gets the voltage of the jack through D2. */
 function netsBehindInput(board: BoardProfile, net: string): string[] {
   const passed = findInputAt(board, net)?.stages ?? [];

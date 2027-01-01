@@ -6,12 +6,12 @@ import type {
 } from '../../types';
 import { findInputAt, FIXED_RAIL_IDS, isSupplyNetId } from '../board-nets';
 import {
-  canSwitchOff, listLoadCircuits, listWaysHome, listWaysTo, loadAtConnector, loadMaOf, loadOfModule, pickSurest, pinTerminal,
+  canSwitchOff, listClosed, listLoadCircuits, listWaysHome, listWaysTo, loadAtConnector, loadMaOf, loadOfModule, pickSurest, pinTerminal,
   type Load, type LoadCircuit, type NetWay, type Terminal, type Terminals
 } from './connector-loads';
 import { findSourceConnector, LOAD_CONNECTORS } from './connectors';
 import { pickPeak, type Draw } from './load-peak';
-import { feedsOf, groundReach, listHomesOf, listSourceCircuits, loadOfBoard } from './load-supplies';
+import { feedsOf, groundReach, listHomesOf, listSourceCircuits, loadOfBoard, loadOfRails } from './load-supplies';
 import { homesAtPins, isSignalNet, listPinLoads, runsFedByPins, type LoadRuns, type PinLoad } from './pin-loads';
 import { isSourcePart } from './source';
 import { findShort } from './source-short';
@@ -44,6 +44,15 @@ export interface ConnectorLead extends Lead {
   readonly hasWayBack: boolean;
 }
 
+/** A rail the source feeds although it is no input of the board. */
+export interface RailLead {
+  readonly netId: string;
+  /** The parts in the plus wire, then those on the way home. */
+  readonly stages: ReadonlyArray<SupplyStage>;
+  /** False when a way without a diode leads there, in at least one position of the switches. */
+  readonly hasDiode: boolean;
+}
+
 /** Of the board at `input`, when the source feeds it. */
 export interface SupplyLead extends Lead {
   readonly state: SupplyLeadState;
@@ -52,11 +61,13 @@ export interface SupplyLead extends Lead {
   /** Servos and motors the source feeds. */
   readonly loads: ReadonlyArray<LoadLead>;
   readonly connectors: ReadonlyArray<ConnectorLead>;
+  /** The rail it feeds that is no input of the board. */
+  readonly rail?: RailLead;
   /** The connector it leads to although nobody has said how much hangs there. Only when it feeds nothing else. */
   readonly waitsFor?: string;
   /** False when the minus wire is missing: board and modules have no ground in common with the source, or the current of a connector does not get home. */
   readonly hasCommonGnd: boolean;
-  /** The parts that change the voltage in a way nobody calculates, when the board or a module hangs behind them. */
+  /** The parts that change the voltage in a way nobody calculates, when the board, a rail of it or a module hangs behind them. */
   readonly unknownBehind: ReadonlyArray<string>;
 }
 
@@ -89,7 +100,26 @@ function findLead(circuit: CircuitDocument, load: Load, { feeds, homes }: Source
 }
 
 /** The parts behind which nobody knows the voltage. */
-const listUnknown = ({ stages }: Lead): string[] => stages.filter(({ kind }) => kind === 'other').map(({ ref }) => ref);
+const listUnknown = ({ stages }: Pick<Lead, 'stages'>): string[] => stages.filter(({ kind }) => kind === 'other').map(({ ref }) => ref);
+const isKnown = (lead: Pick<Lead, 'stages'>): boolean => listUnknown(lead).length === 0;
+
+/**
+ * How a source leads to a rail that is no input of the board. What leads on from another supply net of the board belongs to that net.
+ * A way without a diode comes first, because that is the dangerous one: it is still there with all diodes taken out. Without `homes`
+ * the minus wire is missing, and only the plus wire counts.
+ */
+function findRailLead(board: BoardProfile, circuit: CircuitDocument, feeds: Terminals, homes: Terminals): RailLead | null {
+  const load = loadOfRails(board);
+  const find = (hasDiode: boolean): RailLead[] => {
+    const wired = hasDiode ? circuit : { ...circuit, parts: circuit.parts.filter(({ partDefId }) => partDefId !== 'diode') };
+    const pairs: ReadonlyArray<{ readonly plus: NetWay; readonly minus?: NetWay }> =
+      homes.length > 0 ? listClosed(wired, load, feeds, homes) : listWaysTo(wired, load, feeds).map((plus) => ({ plus }));
+    const direct = pairs.filter(({ plus }) => !plus.nets.slice(0, -1).some(isSupplyNetId));
+    return direct.map(({ plus, minus }) => ({ netId: plus.to.net, stages: leadOver(plus, minus).stages, hasDiode }));
+  };
+  const [bare, any] = [find(false), find(true)];
+  return bare.find(isKnown) ?? any.find(isKnown) ?? any[0] ?? null;
+}
 
 /** The pins that lead the current of a load home, with all that lies between GND and the source. */
 const homesOverPins = (homes: ReadonlyArray<Terminal>, pinLoads: ReadonlyArray<PinLoad>, connector: CircuitPartInstance): Terminal[] =>
@@ -153,16 +183,18 @@ export function traceSupplyLead(
     // A ground pin without any wire is an open pin, and that is reported for the module.
     return lead ? [{ ...lead, load, hasWayBack: lead.hasWayBack || load.groundNets.length === 0 }] : [];
   });
-  const isKnown = (lead: Lead): boolean => listUnknown(lead).length === 0;
-  const unknownBehind = [...new Set([...(way ? [way] : []), ...modules].flatMap(listUnknown))];
+  // Board and modules need the ground of the board. A motor on a relay has a circuit of its own, and that only has to be closed.
+  const isGrounded = listWaysHome(circuit, loadOfBoard(board), reached).length > 0;
+  const toRail = findRailLead(board, circuit, atPlus.feeds, isGrounded ? reached : []);
+  const unknownBehind = [...new Set([way, toRail, ...modules].flatMap((lead) => (lead ? listUnknown(lead) : [])))];
+  const rail = toRail && isKnown(toRail) ? toRail : null;
   const toBoard = way && isKnown(way) ? way : null;
   const fed = modules.filter(isKnown);
   const pinLoads = listPinLoads(board, circuit);
   const connectors = listConnectorLeads(circuit, ends, pinLoads);
-  // Board and modules need the ground of the board. A motor on a relay has a circuit of its own, and that only has to be closed.
-  const isGrounded = listWaysHome(circuit, loadOfBoard(board), reached).length > 0;
   const hasCommonGnd = (isGrounded || !(toBoard || fed.length > 0)) && connectors.every((c) => c.hasWayBack);
-  const lead = { ...noLead, unknownBehind, loads: fed, connectors, hasCommonGnd, state: hasCommonGnd && fed.every((l) => l.hasWayBack) ? 'connected' : 'no-gnd' } as const;
+  const common = { ...noLead, unknownBehind, ...(rail && isGrounded ? { rail } : {}) };
+  const lead = { ...common, loads: fed, connectors, hasCommonGnd, state: hasCommonGnd && fed.every((l) => l.hasWayBack) ? 'connected' : 'no-gnd' } as const;
 
   if (toBoard) {
     const { stages, plusWay, runs, end } = toBoard;
@@ -170,8 +202,9 @@ export function traceSupplyLead(
   }
   const [first] = [...fed, ...connectors];
   if (first) return { ...lead, plusWay: first.plusWay };
+  if (rail) return { ...common, state: isGrounded ? 'connected' : 'no-gnd' };
   const waitsFor = findSilentConnector(circuit, part, ends, pinLoads);
-  return { ...noLead, unknownBehind, state: 'open', ...(waitsFor ? { waitsFor } : {}) };
+  return { ...common, state: 'open', ...(waitsFor ? { waitsFor } : {}) };
 }
 
 /**

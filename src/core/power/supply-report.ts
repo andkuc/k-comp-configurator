@@ -26,7 +26,7 @@ import { canSwitchOff } from './connector-loads';
 import { partsOf, splitCurrent, type Branch, type CurrentSplit } from './current-split';
 import { peakMaOf, totalMaOf } from './load-peak';
 import { readSupplySource } from './source';
-import { traceSupplyLead, type ConnectorLead, type LoadLead } from './supply-path';
+import { traceSupplyLead, type ConnectorLead, type LoadLead, type SupplyLead } from './supply-path';
 
 /** Above this temperature rise a regulator without a heat sink burns fingers and soon switches itself off. */
 const MAX_RISE_K = 60;
@@ -326,6 +326,12 @@ function findBatteryMonitor(board: BoardProfile, circuit: CircuitDocument, part:
   };
 }
 
+function suppliedRail(circuit: CircuitDocument, source: SupplySource, { rail }: SupplyLead): Pick<SupplyStatus, 'rail'> {
+  const net = circuit.nets.find(({ id }) => id === rail?.netId);
+  if (!rail || !net) return {};
+  return { rail: { net, freshV: behindLead(rail.stages, sourceVoltages(source).fresh), isProtected: source.kind !== 'battery' || rail.hasDiode } };
+}
+
 /**
  * Every source of a circuit with the state of its lead, and a report for those that reach the board, a module or a load at a connector.
  * `boardMa` is the current of the board without the pins in `loads`.
@@ -345,7 +351,7 @@ export function computeSupplyStatuses(
     const { source, measuredMa } = read;
     const lead = traceSupplyLead(board, circuit, part, loads);
     // A transistor or a relay switches the load, but is no part of the lead.
-    const inLead = [lead, ...lead.loads, ...lead.connectors].flatMap((l) => l.stages).filter(({ kind }) => kind !== 'load-switch' && kind !== 'other');
+    const inLead = [lead, ...lead.loads, ...lead.connectors, ...(lead.rail ? [lead.rail] : [])].flatMap((l) => l.stages).filter(({ kind }) => kind !== 'load-switch' && kind !== 'other');
     const base = {
       partId: part.id,
       refDes: part.refDes,
@@ -353,7 +359,8 @@ export function computeSupplyStatuses(
       state: lead.state,
       leadRefs: [...new Set(inLead.map((s) => s.ref))],
       ...(lead.short ? { short: lead.short } : {}),
-      ...(lead.unknownBehind.length > 0 ? { unknownBehind: lead.unknownBehind } : {})
+      ...(lead.unknownBehind.length > 0 ? { unknownBehind: lead.unknownBehind } : {}),
+      ...suppliedRail(circuit, source, lead)
     };
     if (!lead.input && lead.loads.length === 0 && lead.connectors.length === 0) {
       out.push({ ...base, ...(lead.waitsFor ? { waitsFor: lead.waitsFor } : {}) });

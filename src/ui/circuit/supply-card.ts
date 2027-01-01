@@ -5,7 +5,7 @@ import { boardOf } from '../../boards';
 import { canConnectToJack, canMeasureBattery, listShieldConnectors, type LeadPartKind } from '../../core/circuit';
 import {
   formatHours, formatNumber, formatVolts, getCompDef, getDisplayLabel, heaviestOnBoard, inputLabel, monitorText, pickBatteryPin, railLabel, sourceLabel,
-  supplyFindingText, wiringFaultTexts
+  supplyFindingText, supplyNotes, wiringFaultTexts
 } from '../../core/hardware';
 import { html, type Html } from '../../core/html';
 import { batteryWarnV } from '../../core/patterns';
@@ -35,14 +35,11 @@ let isOpen = false;
 
 const STATION_TEXT = { fuse: 'supply.fuse', diode: 'supply.diode', 'linear-regulator': 'supply.regulator' } as const;
 
-const unknownBehindText = ({ unknownBehind }: SupplyStatus): string | null =>
-  (unknownBehind ? t('supply.unknownBehind', { parts: unknownBehind.join(', ') }) : null);
-
 function summarize(board: BoardProfile, status: SupplyStatus): { readonly light: Light; readonly text: string } {
   const r = status.report;
-  const [fault] = wiringFaultTexts(status);
+  const [fault] = wiringFaultTexts(board, status);
   if (fault) return { light: 'bad', text: fault };
-  if (!r) return { light: 'off', text: unknownBehindText(status) ?? (status.waitsFor ? t('supply.waitsFor', { ref: status.waitsFor }) : t('supply.open')) };
+  if (!r) return { light: 'off', text: supplyNotes(status)[0] ?? (status.waitsFor ? t('supply.waitsFor', { ref: status.waitsFor }) : t('supply.open')) };
   const first = r.findings.find((f) => f.severity === 'error') ?? r.findings.find((f) => f.severity === 'warning');
   if (first) return { light: first.severity === 'error' ? 'bad' : 'warn', text: supplyFindingText(board, status, r, first) };
   if (!r.input) return { light: 'ok', text: moduleSupplySummary(r) };
@@ -144,7 +141,7 @@ function renderDetailsHtml(board: BoardProfile, r: SupplyReport, monitorLine: st
 /** All that is wrong besides the sentence at the top. Without a fault of the wires, the findings stand there together once there are two. */
 function renderFindingsHtml(board: BoardProfile, status: SupplyStatus): Html | '' {
   const { report } = status;
-  const [fault, ...moreFaults] = wiringFaultTexts(status);
+  const [fault, ...moreFaults] = wiringFaultTexts(board, status);
   const findings = report ? report.findings.filter((f) => f.severity !== 'hint').map((f) => supplyFindingText(board, status, report, f)) : [];
   const texts = fault || findings.length > 1 ? [...moreFaults, ...findings] : [];
   return texts.length > 0 ? html`<ul class="supply-findings">${texts.map((text) => html`<li>${text}</li>`)}</ul>` : '';
@@ -193,11 +190,11 @@ export function renderSupplyCardHtml(design: Design, doc: CircuitDocument, statu
     ...monitor.buttons.map(({ action, label }) =>
       html`<button type="button" class="btn btn-xs${action === 'fit' ? ' btn-primary' : ''}" data-supply-monitor-action="${action}" data-supply-part="${status.partId}">${t(label)}</button>`)
   ].filter(Boolean);
-  const unknownBehind = status.report ? unknownBehindText(status) : null;
+  const notes = supplyNotes(status).filter((note) => note !== text);
   const body = status.report
     ? html`<details class="supply-details" ${isOpen ? 'open' : ''}><summary>${summary}</summary>${renderDetailsHtml(board, status.report, monitor.text, showExpert)}${renderFindingsHtml(board, status)}</details>`
     : html`<div>${summary}</div>${renderFindingsHtml(board, status)}`;
-  return frame(html`${body}${unknownBehind && html`<p>${unknownBehind}</p>`}${renderShortCircuitNote(status.report)}${hintHtml}${buttons.length > 0 && html`<div class="supply-actions">${buttons}</div>`}${renderShieldWayHtml(board, doc, status)}`);
+  return frame(html`${body}${notes.map((note) => html`<p>${note}</p>`)}${renderShortCircuitNote(status.report)}${hintHtml}${buttons.length > 0 && html`<div class="supply-actions">${buttons}</div>`}${renderShieldWayHtml(board, doc, status)}`);
 }
 
 export function bindSupplyCardEvents(host: HTMLElement, cb: SupplyCardCallbacks): void {

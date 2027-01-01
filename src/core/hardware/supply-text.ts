@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The one place that puts a supply report into words, for the warnings bar, the supply card and the lab sheet
 import { getLocale, t } from '../../i18n/index';
-import type { Arrival, BatteryMonitor, BoardPowerInput, BoardProfile, HourRange, RaisedRail, SupplyFinding, SupplyReport, SupplySource, SupplyStatus } from '../../types';
+import type { Arrival, BatteryMonitor, BoardPowerInput, BoardProfile, HourRange, RaisedRail, SuppliedRail, SupplyFinding, SupplyReport, SupplySource, SupplyStatus } from '../../types';
 import { resolveBoardNet } from '../board-nets';
 import { formatOhm } from '../format-ohm';
 import { cellPackLabel, readSupplySource } from '../power';
@@ -85,11 +85,32 @@ export function raisedRailText({ net, limitV, volts, from, refs }: RaisedRail): 
   return t(refs.length > 0 ? 'warn.railVoltage' : 'warn.railVoltageDirect', values);
 }
 
+/** The rail a source feeds past the regulator of the board. When it brings too much voltage there, that is the fault, and nothing else is worth saying. */
+const fedRail = ({ rail, raises = [] }: SupplyStatus): SuppliedRail | null => (rail && !raises.some(({ net }) => net.id === rail.net.id) ? rail : null);
+
+/** A battery without a diode at 3.3 V, and where it belongs. */
+function chargedText(board: BoardProfile, status: SupplyStatus): string | null {
+  const rail = fedRail(status);
+  if (!rail || rail.isProtected) return null;
+  const [input] = board.powerInputs ?? [];
+  return [t('supply.sup13', { ref: status.refDes, rail: rail.net.label }), input ? t('supply.useInput', { input: inputLabel(board, input) }) : ''].filter(Boolean).join(' ');
+}
+
 /** Everything its wires do wrong, the finding of the report not included. While it is always shorted, it brings no voltage anywhere. */
-export function wiringFaultTexts(status: SupplyStatus): string[] {
+export function wiringFaultTexts(board: BoardProfile, status: SupplyStatus): string[] {
   const own = wiringFaultText(status);
-  const raises = status.short?.isClosed ? [] : (status.raises ?? []);
-  return [...(own ? [own] : []), ...raises.map(raisedRailText)];
+  const atRails = status.short?.isClosed ? [] : [...(status.raises ?? []).map(raisedRailText), chargedText(board, status)];
+  return [own, ...atRails].filter((text) => text !== null);
+}
+
+/** What the card says about a source besides faults and report: what hangs there and nobody calculates. */
+export function supplyNotes(status: SupplyStatus): string[] {
+  const { unknownBehind } = status;
+  const rail = fedRail(status);
+  return [
+    ...(unknownBehind ? [t('supply.unknownBehind', { parts: unknownBehind.join(', ') })] : []),
+    ...(rail?.isProtected ? [t('supply.atRail', { rail: rail.net.label, volts: formatNumber(rail.freshV, 1) })] : [])
+  ];
 }
 
 type LoadFindingId = Exclude<SupplyFinding['id'], 'SUP-04' | 'SUP-06' | 'SUP-09'>;
