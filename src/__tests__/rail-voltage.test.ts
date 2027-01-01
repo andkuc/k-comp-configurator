@@ -154,15 +154,20 @@ describe('the limit', () => {
 });
 
 describe('every board', () => {
-  const RAILS: ReadonlyArray<[boardId: string, pinId: string, label: string, max: string]> = [
-    ['kcomp-v2', 'PWR_5V', '+5V', '6.0'], ['kcomp-v2', 'PWR_3V3', '+3.3V', '3.6'], ['esp32-s3-devkit', '3V3_L1', '+3.3V', '3.6'], ['tinyarcbuddy', 'VCC', '+3.3V', '5.5']
+  const RAISED = 'V, but up to 12.0 V arrive there from PS1 (12 V DC) through SW1. That can destroy the board and everything connected to it. Change the wiring before the board gets power.';
+  // At an input of the board the lead ends, so there it is the report that says it (SUP-03)
+  const RAILS: ReadonlyArray<[boardId: string, pinId: string, text: string]> = [
+    ['kcomp-v2', 'PWR_5V', 'PS1 (12 V DC) delivers up to 12.0 V, but Pin +5V must stay below 6.0 V (ATmega328P). Use the DC jack.'],
+    ['kcomp-v2', 'PWR_3V3', `+3.3V must stay below 3.6 ${RAISED}`],
+    ['esp32-s3-devkit', '3V3_L1', `+3.3V must stay below 3.6 ${RAISED}`],
+    ['tinyarcbuddy', 'VCC', 'PS1 (12 V DC) delivers up to 12.0 V, but Pin +3.3V must stay below 5.5 V (ATtiny85).']
   ];
 
   it('has a rail in the list below', () => {
     expect([...new Set(RAILS.map(([boardId]) => boardId))].sort()).toEqual(listBoards().map(({ id }) => id).sort());
   });
 
-  it.each(RAILS)('%s: 12 V behind a button at %s, wired in the editor', (boardId, railPinId, label, max) => {
+  it.each(RAILS)('%s: 12 V behind a button at %s, wired in the editor', (boardId, railPinId, text) => {
     const board = BOARDS[boardId];
     const ground = listWirableSharedNets(board).find(({ net }) => net.kind === 'gnd')!;
     const source = addDiscretePart(createEmptyCircuit(board.id), 'dc-adapter', { params: { volts: 12 } });
@@ -172,11 +177,9 @@ describe('every board', () => {
     const fromPlus = assignPartPinNet(atRail, board, source.part.id, '+', { kind: 'new-node' });
     const netId = fromPlus.parts.find((p) => p.id === source.part.id)!.pinNets['+'];
     const circuit = assignPartPinNet(fromPlus, board, closing.part.id, '1', { kind: 'net', netId });
-    expect(deriveWorkspace(designWith(board.id, { circuit })).warnings.filter(({ text }) => text.includes('must stay below'))).toEqual([{
-      critical: true,
-      text: `${label} must stay below ${max} V, but up to 12.0 V arrive there from PS1 (12 V DC) through SW1. That can destroy the board and everything connected to it. Change the wiring before the board gets power.`,
-      target: { circuitPartId: source.part.id, panIfOffscreen: true }
-    }]);
+    const [warning, ...others] = deriveWorkspace(designWith(board.id, { circuit })).warnings.filter((w) => w.text.includes('must stay below'));
+    expect(warning).toMatchObject({ critical: true, text, target: { circuitPartId: source.part.id, panIfOffscreen: true } });
+    expect(others).toEqual([]);
   });
 });
 
@@ -237,9 +240,10 @@ describe('card and warnings', () => {
   });
 
   it('name every rail, the first one at the top of the card and the other one below', () => {
-    const { card, summary, warnings } = shown(nineVolts('BAT'), button('BAT', '5V'), button('BAT', '3V3'));
-    expect(warnings).toEqual([expect.stringMatching(/^!5V must stay below 6\.0 V.* through SW1\./), expect.stringMatching(/^!3V3 must stay below 3\.6 V.* through SW2\./)]);
-    expect([summary, ...[...card.querySelectorAll('.supply-findings li')].map(textOf)].map((text) => `!${text}`)).toEqual(warnings);
+    // The lead ends at the jack, and two buttons lead past it
+    const { card, summary, warnings } = shown(nineVolts('BAT'), fuse('BAT', 'DC_IN'), button('BAT', '5V'), button('BAT', '3V3'));
+    expect(warnings.slice(0, 2)).toEqual([expect.stringMatching(/^!5V must stay below 6\.0 V.* through SW1\./), expect.stringMatching(/^!3V3 must stay below 3\.6 V.* through SW2\./)]);
+    expect([summary, ...[...card.querySelectorAll('.supply-findings li')].map(textOf)]).toEqual(warnings.map((text) => text.replace(/^!/, '')));
   });
 
   it('leave it to SUP-03 at the input the lead ends at', () => {

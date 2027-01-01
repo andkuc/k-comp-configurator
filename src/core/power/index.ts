@@ -16,7 +16,7 @@ export {
   readBatteryParams,
   readSupplySource
 } from './source';
-export { listHomes, listSourceCircuits, listSupplies, type LoadSupplies, type LoadSupply } from './load-supplies';
+export { listHomes, listSourceCircuits, listSupplies, loadOfBoard, type LoadSupplies, type LoadSupply } from './load-supplies';
 export { boardCurrentOf, canUseSupplyNet, listModuleLoads, listSupplyPins, type ModuleInstance, type ModuleLookup, type SupplyPinSpec } from './module-loads';
 export { endOfMinusWire, followSupplyNets, loadAt, pickOwnSupply, PROPOSED_SOURCE, type SupplyChoice, type SupplyNetMove } from './own-supply';
 export { listOwnSupplyNets, type OwnSupplyNet } from './own-supply-nets';

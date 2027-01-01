@@ -52,8 +52,8 @@ export const terminalAt = (at: string | Terminal): Terminal => (typeof at === 's
 export const pinTerminal = ({ id, label }: CircuitNetDef, level: 0 | 1): Terminal =>
   ({ net: id, stages: [{ kind: 'load-switch', ref: label }], nets: [], positions: new Map([[id, level]]) });
 
-/** A way with the net it starts at. The stage of a part that only lets the current pass is `null`. */
-export interface NetWay<S = SupplyStage | null> {
+/** A way with the net it starts at. */
+export interface NetWay<S = SupplyStage> {
   readonly from: Terminal;
   readonly to: Terminal;
   readonly nets: ReadonlyArray<string>;
@@ -63,13 +63,19 @@ export interface NetWay<S = SupplyStage | null> {
 }
 
 /** The ways from one of `starts` to one of `ends`. */
-function waysBetween<S>(circuit: CircuitDocument, starts: Terminals, steps: StepTable<S>, ends: Terminals): Array<NetWay<S>> {
+function waysBetween<S>(circuit: CircuitDocument, starts: Terminals, steps: StepTable<S>, ends: Terminals, isHome?: (net: string) => boolean): Array<NetWay<S>> {
   const goals = ends.map(terminalAt);
   return starts.map(terminalAt).flatMap((from) =>
-    listWays(circuit, from.net, steps, from.positions).flatMap(({ end, stages, nets, positions }) =>
+    listWays(circuit, from.net, steps, from.positions, isHome).flatMap(({ end, stages, nets, positions }) =>
       goals
         .filter((to) => to.net === end && areOpenTogether(positions, to.positions))
         .map((to): NetWay<S> => ({ from, to, nets: [from.net, ...nets], stages, positions: new Map([...positions, ...to.positions]) }))));
+}
+
+/** A supply that reaches GND only through a relay or a transistor, or in one position of a switch, is not at home there: the current can go on to its minus. */
+function homeAmong(homes: Terminals): (net: string) => boolean {
+  const isHome = homes.map(terminalAt).some(({ net, isStray, positions }) => net === GND && !isStray && positions.size === 0);
+  return (net) => isHome && net === GND;
 }
 
 /** The ways to a load. */
@@ -78,7 +84,7 @@ export const listWaysTo = (circuit: CircuitDocument, { ma, plusNets }: Load, fee
 
 /** The ways from a load home. */
 export const listWaysHome = (circuit: CircuitDocument, { ma, minusNets }: Load, homes: Terminals): NetWay[] =>
-  waysBetween(circuit, minusNets, loadSteps(ma), homes);
+  waysBetween(circuit, minusNets, loadSteps(ma), homes, homeAmong(homes));
 
 /** A way from a feed home on which nothing draws current: while it is closed, the supply is shorted. */
 export interface Short {
@@ -88,13 +94,13 @@ export interface Short {
 }
 
 export const listShorts = (circuit: CircuitDocument, feeds: Terminals, homes: Terminals): Short[] =>
-  waysBetween(circuit, feeds, SHORT_STEPS, homes).map(({ from, stages, to, positions }) => {
+  waysBetween(circuit, feeds, SHORT_STEPS, homes, homeAmong(homes)).map(({ from, stages, to, positions }) => {
     const refsOf = (at: Terminal): string[] => at.stages.map(({ ref }) => ref);
     return { refs: [...refsOf(from), ...stages, ...refsOf(to).reverse()], positions };
   });
 
 /** True when something on the way can take the load off the source, by hand or by the board. */
-export const canSwitchOff = (stages: ReadonlyArray<SupplyStage | null>): boolean => stages.some((s) => s?.kind === 'switch' || s?.kind === 'load-switch');
+export const canSwitchOff = (stages: ReadonlyArray<SupplyStage>): boolean => stages.some(({ kind }) => kind === 'switch' || kind === 'load-switch');
 
 /** A closed circuit: from a feed to one pole of the load, and from another pole home, with every switch in one position. */
 export interface LoadCircuit {
@@ -111,22 +117,32 @@ type Open = Pick<LoadCircuit, 'positions'>;
 export const dropSpare = <R extends Open & { readonly poles: string }>(routes: ReadonlyArray<R>, others: ReadonlyArray<Open>): R[] =>
   routes.filter((route, i) => ![...others, ...routes.slice(0, i).filter(({ poles }) => poles === route.poles)].some(({ positions }) => isPartOf(positions, route.positions)));
 
-/** A way through the lead of the source comes before one through transistors and relays, and the shorter one before the longer one. */
-const lengthOf = ({ stages, nets }: NetWay): number => stages.filter((s) => s === null || s.kind === 'load-switch').length * 1000 + nets.length;
+/** What makes a way less sure, in lengths of a lead. */
+const DOUBTS: Partial<Record<SupplyStage['kind'], number>> = { 'load-switch': 1e3, other: 1e6 };
+/** A way through the lead of the source comes before one through transistors and relays, last one with unknown voltage, and the shorter one before the longer one. */
+const lengthOf = ({ stages, nets }: NetWay): number => stages.reduce((sum, { kind }) => sum + (DOUBTS[kind] ?? 0), nets.length);
 const bySurest = (a: LoadCircuit, b: LoadCircuit): number => lengthOf(a.plus) + lengthOf(a.minus) - lengthOf(b.plus) - lengthOf(b.minus);
+export const pickSurest = (ways: ReadonlyArray<NetWay>): NetWay | undefined => [...ways].sort((a, b) => lengthOf(a) - lengthOf(b))[0];
+
+/** All circuits of a load between `feeds` and `homes`, whatever else is closed with them. */
+export function listClosed(circuit: CircuitDocument, load: Load, feeds: Terminals, homes: Terminals): LoadCircuit[] {
+  const waysHome = listWaysHome(circuit, load, homes);
+  return listWaysTo(circuit, load, feeds).flatMap((plus) => waysHome
+    .filter((minus) => minus.from.net !== plus.to.net && areOpenTogether(plus.positions, minus.positions))
+    .map((minus): LoadCircuit => ({ plus, minus, poles: `${plus.to.net} ${minus.from.net}`, positions: new Map([...plus.positions, ...minus.positions]) })));
+}
 
 /**
  * The circuits of a load between `feeds` and `homes`, the surest first. A longer one between the same two poles is in the list only
  * when it is closed in a position in which the shorter one is not: there it carries the whole current. In a position that shorts the
  * supply, as the two transistors of a bridge can, no load gets any. Without this, the current of a motor would run through the bridge
- * of another one.
+ * of another one. A home the supply does not reach counts only while no circuit is closed without it.
  */
 export function listLoadCircuits(circuit: CircuitDocument, load: Load, feeds: Terminals, homes: Terminals): LoadCircuit[] {
-  const waysHome = listWaysHome(circuit, load, homes);
-  const closed = listWaysTo(circuit, load, feeds).flatMap((plus) => waysHome
-    .filter((minus) => minus.from.net !== plus.to.net && areOpenTogether(plus.positions, minus.positions))
-    .map((minus): LoadCircuit => ({ plus, minus, poles: `${plus.to.net} ${minus.from.net}`, positions: new Map([...plus.positions, ...minus.positions]) })));
-  return dropSpare(closed.sort(bySurest), listShorts(circuit, feeds, homes));
+  const closed = listClosed(circuit, load, feeds, homes);
+  const shorts = listShorts(circuit, feeds, homes);
+  const atHome = dropSpare(closed.filter(({ minus }) => !minus.to.isStray).sort(bySurest), shorts);
+  return atHome.length > 0 ? atHome : dropSpare(closed.sort(bySurest), shorts);
 }
 
 /** The surest circuit of the load at a connector between `feeds` and `homes`, `null` while none is closed. */

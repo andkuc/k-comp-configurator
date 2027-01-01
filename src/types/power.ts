@@ -87,11 +87,13 @@ export interface FuseModel {
   readonly maxV: number;
 }
 
-/** What the current passes on its way: the parts in the lead, those on the board, and the transistor or relay that switches a load. */
+/** What the current passes on its way: the parts in the lead, those on the board, and what switches a load (`load-switch`): a transistor, a relay or a button. */
 export type SupplyStage =
   | PowerStage
   | { readonly kind: 'switch'; readonly ref: string }
   | { readonly kind: 'load-switch'; readonly ref: string }
+  /** An LM317, a coil or a resistor: it lets the current pass, but which voltage is left behind it nobody calculates. */
+  | { readonly kind: 'other'; readonly ref: string }
   | { readonly kind: 'fuse'; readonly ref: string; readonly ohm: number; readonly holdMa: number };
 
 export interface SupplyVoltages {
@@ -225,6 +227,8 @@ export interface SupplyReport {
   readonly loadMeasured: boolean;
   /** True when board and loads never draw all at the same time, because a switch or a transistor gives only one of them current. */
   readonly takesTurns: boolean;
+  /** The relays, transistors and buttons on the way to the board, when there are any: it runs only while they let the current pass. */
+  readonly switchedBy?: ReadonlyArray<string>;
   /** The most the servos and motors draw together while they start or are blocked. */
   readonly stallMa: number;
   /** Share of the capacity after which the rail loses its full voltage (0 to 1). */
@@ -311,6 +315,11 @@ export interface SupplyStatus {
   readonly raises?: ReadonlyArray<RaisedRail>;
   /** The connector it leads to instead, while nobody has said how much hangs there. */
   readonly waitsFor?: string;
+  /**
+   * The LM317, coils and resistors on its way to the board or to a module. Which voltage is left behind them nobody calculates, so the
+   * report says nothing about what hangs there, or there is none.
+   */
+  readonly unknownBehind?: ReadonlyArray<string>;
   /** Present when a divider leads from this battery to an analog pin. */
   readonly monitor?: BatteryMonitor;
 }

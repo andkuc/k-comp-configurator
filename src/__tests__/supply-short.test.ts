@@ -129,8 +129,10 @@ describe('this is no short circuit', () => {
 describe('a random circuit', () => {
   const NETS = ['BAT', 'BACK', 'GND', 'X', 'Y'];
   const joins = (source: CircuitPartInstance, plus: ReadonlyArray<Contact>, minus: ReadonlyArray<Contact>): boolean => {
-    const home = netsFrom(source.pinNets['-'], minus);
-    return [...netsFrom(source.pinNets['+'], plus)].some((net) => home.has(net));
+    // GND is home only when the minus wire leads there. Otherwise the current can go on from GND to the minus, through a diode for instance
+    const [from, to] = [source.pinNets['+'], source.pinNets['-']];
+    const home = netsFrom(to, minus);
+    return [...netsFrom(from, plus, to)].some((net) => home.has(net));
   };
 
   /** Tries every position of the slide switches, and one other moving part at a time. */

@@ -4,96 +4,112 @@
 import type {
   BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, ConnectorLoad, SupplyLeadState, SupplyLoad, SupplyShort, SupplyStage
 } from '../../types';
-import { FIXED_RAIL_IDS, isSupplyNetId, resolveBoardNet } from '../board-nets';
-import { canSwitchOff, listLoadCircuits, loadAtConnector, loadMaOf, loadOfModule, pinTerminal, type Load, type LoadCircuit, type Terminal, type Terminals } from './connector-loads';
+import { findInputAt, FIXED_RAIL_IDS, isSupplyNetId } from '../board-nets';
+import {
+  canSwitchOff, listLoadCircuits, listWaysHome, listWaysTo, loadAtConnector, loadMaOf, loadOfModule, pickSurest, pinTerminal,
+  type Load, type LoadCircuit, type NetWay, type Terminal, type Terminals
+} from './connector-loads';
 import { findSourceConnector, LOAD_CONNECTORS } from './connectors';
 import { pickPeak, type Draw } from './load-peak';
-import { feedsOf, findWayToBoard, groundReach, homesOf, listSourceCircuits } from './load-supplies';
+import { feedsOf, groundReach, listHomesOf, listSourceCircuits, loadOfBoard } from './load-supplies';
 import { homesAtPins, isSignalNet, listPinLoads, runsFedByPins, type LoadRuns, type PinLoad } from './pin-loads';
 import { isSourcePart } from './source';
 import { findShort } from './source-short';
-import { LEAD_STEPS } from './steps';
-import { areOpenTogether, findWay, listWays, type Positions, type Way } from './ways';
+import { loadSteps } from './steps';
+import { areOpenTogether, listWays, type Positions } from './ways';
 
 const GND = 'NET_GND';
 
-/** The positions of the switches in which a load draws its current from the source. Without them it always does. */
-type Runs = Pick<Draw, 'runs'>;
-
-/** A module pin the source feeds, with the parts in the plus wire up to it and those in the minus wire. */
-export interface LoadLead extends Runs {
-  readonly load: SupplyLoad;
+/** How a source feeds one of its loads. */
+interface Lead {
+  /** The parts in the plus wire up to the load, then those on the way home. */
   readonly stages: ReadonlyArray<SupplyStage>;
-  readonly plusWay: SupplyLead['plusWay'];
+  /** The parts in the plus wire in the order the current passes them, each with the net behind it. */
+  readonly plusWay: ReadonlyArray<{ readonly stage: SupplyStage; readonly net: string }>;
+  /** The positions of the switches in which the load draws its current from the source. Without them it always does. */
+  readonly runs?: Draw['runs'];
+}
+
+/** A module pin the source feeds. */
+export interface LoadLead extends Lead {
+  readonly load: SupplyLoad;
   /** False when its ground pin hangs on a net that leads neither to the minus of the source nor to GND. */
   readonly hasWayBack: boolean;
 }
 
-/** A load at a connector the source feeds. `plusWay` holds the parts of the lead only, not what switches the load. */
-export interface ConnectorLead extends Runs {
+/** A load at a connector the source feeds. */
+export interface ConnectorLead extends Lead {
   readonly load: ConnectorLoad;
-  readonly stages: ReadonlyArray<SupplyStage>;
-  readonly plusWay: SupplyLead['plusWay'];
   /** False when its current reaches the GND of the board, but not the minus of the source. */
   readonly hasWayBack: boolean;
 }
 
-export interface SupplyLead {
+/** Of the board at `input`, when the source feeds it. */
+export interface SupplyLead extends Lead {
   readonly state: SupplyLeadState;
   readonly short?: SupplyShort;
   readonly input?: BoardPowerInput;
-  /** Of the board at this input. */
-  readonly runs?: Draw['runs'];
-  readonly stages: ReadonlyArray<SupplyStage>;
-  /** Servos and motors the plus wire leads to. */
+  /** Servos and motors the source feeds. */
   readonly loads: ReadonlyArray<LoadLead>;
   readonly connectors: ReadonlyArray<ConnectorLead>;
   /** The connector it leads to although nobody has said how much hangs there. Only when it feeds nothing else. */
   readonly waitsFor?: string;
   /** False when the minus wire is missing: board and modules have no ground in common with the source, or the current of a connector does not get home. */
   readonly hasCommonGnd: boolean;
-  /** The parts in the plus wire in the order the current passes them, each with the net behind it. */
-  readonly plusWay: ReadonlyArray<{ readonly stage: SupplyStage; readonly net: string }>;
+  /** The parts that change the voltage in a way nobody calculates, when the board or a module hangs behind them. */
+  readonly unknownBehind: ReadonlyArray<string>;
 }
 
-const NO_LEAD = { stages: [], loads: [], connectors: [], hasCommonGnd: true, plusWay: [] } as const;
+const NO_LEAD = { stages: [], loads: [], connectors: [], hasCommonGnd: true, plusWay: [], unknownBehind: [] } as const;
 
-const toPlusWay = (way: Way<SupplyStage, unknown>): SupplyLead['plusWay'] => way.stages.map((stage, i) => ({ stage, net: way.nets[i] }));
+const leadOver = (plus: NetWay, minus?: NetWay): Lead => ({
+  stages: [...plus.from.stages, ...plus.stages, ...(minus ? [...minus.stages, ...minus.to.stages] : [])],
+  plusWay: plus.stages.map((stage, i) => ({ stage, net: plus.nets[i + 1] }))
+});
 
-/** What stands between a source and the loads at connectors. */
+/** What stands between a source and its loads. */
 interface SourceEnds {
   readonly feeds: Terminals;
   readonly homes: ReadonlyArray<Terminal>;
-  /** The loads that have no way home but over a signal pin of the board, which leads to GND. */
-  readonly pinLoads: ReadonlyArray<PinLoad>;
 }
 
+interface FoundLead extends Lead {
+  /** The net of the load it arrives at. */
+  readonly end: string;
+  readonly hasWayBack: boolean;
+}
+
+/** The surest way from a source to a load. While no circuit is closed, the wire home is missing or the source is shorted: that is reported, and the current counts all the same. */
+function findLead(circuit: CircuitDocument, load: Load, { feeds, homes }: SourceEnds): FoundLead | null {
+  const circuits = listLoadCircuits(circuit, load, feeds, homes);
+  const plus = circuits[0]?.plus ?? pickSurest(listWaysTo(circuit, load, feeds));
+  const minus = circuits[0]?.minus ?? pickSurest(listWaysHome(circuit, load, homes));
+  const runs = circuits.length > 0 ? { runs: circuits.map(({ positions }) => positions) } : {};
+  return plus ? { ...leadOver(plus, minus), ...runs, end: plus.to.net, hasWayBack: minus !== undefined } : null;
+}
+
+/** The parts behind which nobody knows the voltage. */
+const listUnknown = ({ stages }: Lead): string[] => stages.filter(({ kind }) => kind === 'other').map(({ ref }) => ref);
+
 /** The pins that lead the current of a load home, with all that lies between GND and the source. */
-const homesOverPins = ({ homes, pinLoads }: SourceEnds, connector: CircuitPartInstance): Terminal[] =>
+const homesOverPins = (homes: ReadonlyArray<Terminal>, pinLoads: ReadonlyArray<PinLoad>, connector: CircuitPartInstance): Terminal[] =>
   homesAtPins(pinLoads, connector).flatMap((pin) => homes.filter(({ net }) => net === GND).map((gnd) =>
     ({ ...gnd, net: pin.net, stages: [...pin.stages, ...gnd.stages], positions: new Map([...gnd.positions, ...pin.positions]) })));
 
-/** The circuits of a load from the source, also those that lead home over a signal pin. */
-const circuitsFrom = (ends: SourceEnds, circuit: CircuitDocument, connector: CircuitPartInstance): LoadCircuit[] =>
-  listSourceCircuits(circuit, connector, ends.feeds, [...ends.homes, ...homesOverPins(ends, connector)]);
+/** The circuits of a load at a connector from the source, also those that lead home over a signal pin: when it has no other way, `pinLoads` has it. */
+const circuitsFrom = (circuit: CircuitDocument, { feeds, homes }: SourceEnds, pinLoads: ReadonlyArray<PinLoad>, connector: CircuitPartInstance): LoadCircuit[] =>
+  listSourceCircuits(circuit, connector, feeds, [...homes, ...homesOverPins(homes, pinLoads, connector)]);
 
-/** For the board or a module. When its circuit is not closed, the wire home is missing: that is reported, and its current counts. */
-function runsOf(ends: SourceEnds, circuit: CircuitDocument, load: Load): Runs {
-  const found = listLoadCircuits(circuit, load, ends.feeds, ends.homes);
-  return found.length > 0 ? { runs: found.map(({ positions }) => positions) } : {};
-}
-
-function listConnectorLeads(circuit: CircuitDocument, ends: SourceEnds): ConnectorLead[] {
+function listConnectorLeads(circuit: CircuitDocument, ends: SourceEnds, pinLoads: ReadonlyArray<PinLoad>): ConnectorLead[] {
   return circuit.parts.flatMap((part): ConnectorLead[] => {
     const currentMa = loadMaOf(part);
-    const circuits = currentMa > 0 ? circuitsFrom(ends, circuit, part) : [];
+    const circuits = currentMa > 0 ? circuitsFrom(circuit, ends, pinLoads, part) : [];
     if (circuits.length === 0) return [];
     const [{ plus, minus }] = circuits;
-    const stages = [...plus.from.stages, ...plus.stages, ...minus.stages, ...minus.to.stages].filter((s) => s !== null);
+    const lead = leadOver(plus, minus);
     return [{
-      load: { partId: part.id, ref: part.refDes, currentMa, isSwitched: canSwitchOff(stages) },
-      stages,
-      plusWay: plus.stages.flatMap((stage, i) => (stage && stage.kind !== 'load-switch' ? [{ stage, net: plus.nets[i + 1] }] : [])),
+      ...lead,
+      load: { partId: part.id, ref: part.refDes, currentMa, isSwitched: canSwitchOff(lead.stages) },
       hasWayBack: !minus.to.isStray,
       runs: circuits.map(({ positions }) => positions)
     }];
@@ -101,9 +117,18 @@ function listConnectorLeads(circuit: CircuitDocument, ends: SourceEnds): Connect
 }
 
 /** A connector the source leads to, but not the one it is plugged in at. */
-function findSilentConnector(circuit: CircuitDocument, source: CircuitPartInstance, ends: SourceEnds): string | undefined {
+function findSilentConnector(circuit: CircuitDocument, source: CircuitPartInstance, ends: SourceEnds, pinLoads: ReadonlyArray<PinLoad>): string | undefined {
   const own = findSourceConnector(circuit, source);
-  return circuit.parts.find((p) => p !== own && LOAD_CONNECTORS.includes(p.partDefId) && loadMaOf(p) === 0 && circuitsFrom(ends, circuit, p).length > 0)?.refDes;
+  return circuit.parts.find((p) => p !== own && LOAD_CONNECTORS.includes(p.partDefId) && loadMaOf(p) === 0 && circuitsFrom(circuit, ends, pinLoads, p).length > 0)?.refDes;
+}
+
+/** Plus is where minus belongs, and minus is at a supply net of the board, or where the source would feed something with its wires changed over. */
+function isReversed(circuit: CircuitDocument, { pinNets: { '+': plus, '-': minus } }: CircuitPartInstance, loads: ReadonlyArray<SupplyLoad>): boolean {
+  const homes = groundReach(circuit, plus, loads).filter(({ net }) => net === GND || loads.some((l) => l.groundNets.includes(net)));
+  if (!minus || homes.length === 0) return false;
+  const isFed = (net: string): boolean => isSupplyNetId(net) || loads.some((l) => l.netId === net);
+  return listWays(circuit, minus, loadSteps(0)).some(({ end, positions }) => isFed(end) && homes.some((home) => areOpenTogether(positions, home.positions)))
+    || listConnectorLeads(circuit, { feeds: [minus], homes }, []).length > 0;
 }
 
 /** Where the two wires of a source lead. `loads` are the module pins that hang on nets of the circuit; the connectors stand in the circuit itself. */
@@ -113,53 +138,40 @@ export function traceSupplyLead(
   part: CircuitPartInstance,
   loads: ReadonlyArray<SupplyLoad> = []
 ): SupplyLead {
-  const isGround = (netId: string): boolean => netId === GND || loads.some((l) => l.groundNets.includes(netId));
-  const loadAt = (netId: string): SupplyLoad | undefined => loads.find((l) => l.netId === netId);
   const plus = part.pinNets['+'];
-  const minus = part.pinNets['-'];
-
-  /** Plus is where minus belongs, and minus is at a supply net of the board, or where the source would feed something with its wires changed over. */
-  const isReversed = (): boolean => {
-    const homes = groundReach(circuit, plus, loads).filter(({ net }) => isGround(net));
-    if (!minus || homes.length === 0) return false;
-    return listWays(circuit, minus, LEAD_STEPS).some(({ end, positions }) => (isSupplyNetId(end) || loadAt(end)) && homes.some((home) => areOpenTogether(positions, home.positions)))
-      || listConnectorLeads(circuit, { feeds: [minus], homes, pinLoads: [] }).length > 0;
-  };
-  const reach = groundReach(circuit, minus, loads);
-  const back = reach.find(({ net }) => net === GND);
-  const atGnd = groundReach(circuit, GND, loads);
-  const way = findWayToBoard(board, circuit, part);
-  const ends: SourceEnds = {
-    feeds: feedsOf(board, circuit, part),
-    homes: homesOf(reach),
-    pinLoads: listPinLoads(board, circuit)
-  };
-  const short = findShort(circuit, ends.feeds, reach);
+  const ends: SourceEnds = { feeds: feedsOf(board, circuit, part), homes: listHomesOf(circuit, part, loads) };
+  const reached = ends.homes.filter(({ isStray }) => !isStray);
+  const connected = circuit.parts.filter((p) => loadMaOf(p) > 0).map(loadAtConnector);
+  const short = findShort(circuit, ends.feeds, reached, [loadOfBoard(board), ...loads.map(loadOfModule), ...connected]);
   const noLead = { ...NO_LEAD, ...(short ? { short } : {}) };
-  if (isReversed()) return { ...noLead, state: 'reversed' };
-  const fed = loads.flatMap((load): LoadLead[] => {
-    const wayTo = findWay(circuit, plus, LEAD_STEPS, (net) => (net === load.netId ? true : undefined));
-    if (!wayTo) return [];
-    const home = load.groundNets.map((net) => reach.find((r) => r.net === net)).find((r) => r !== undefined);
-    // A ground pin without any wire is an open pin, and that is reported for the module.
-    const hasWayBack = load.groundNets.length === 0 || home !== undefined || atGnd.some(({ net }) => load.groundNets.includes(net));
-    return [{ load, stages: [...wayTo.stages, ...(home?.stages ?? [])], plusWay: toPlusWay(wayTo), hasWayBack, ...runsOf(ends, circuit, loadOfModule(load)) }];
-  });
-  const connectors = listConnectorLeads(circuit, ends);
-  // Board and modules need the ground of the board. A motor on a relay has a circuit of its own, and that only has to be closed.
-  const hasCommonGnd = (back !== undefined || !(way || fed.length > 0)) && connectors.every((c) => c.hasWayBack);
-  const lead = { ...noLead, loads: fed, connectors, hasCommonGnd, state: hasCommonGnd && fed.every((l) => l.hasWayBack) ? 'connected' : 'no-gnd' } as const;
+  if (isReversed(circuit, part, loads)) return { ...noLead, state: 'reversed' };
 
-  if (way) {
-    const toBoard = { ...lead, plusWay: toPlusWay(way) };
-    if (!back) return toBoard;
-    const asLoad: Load = { ma: 0, plusNets: [resolveBoardNet(board, way.end.plusPin).id], minusNets: [GND] };
-    return { ...toBoard, input: way.end, stages: [...way.stages, ...back.stages], ...runsOf(ends, circuit, asLoad) };
+  const atPlus: SourceEnds = { feeds: plus ? [plus] : [], homes: ends.homes };
+  const way = findLead(circuit, loadOfBoard(board), atPlus);
+  const modules = loads.flatMap((load): LoadLead[] => {
+    const lead = findLead(circuit, loadOfModule(load), atPlus);
+    // A ground pin without any wire is an open pin, and that is reported for the module.
+    return lead ? [{ ...lead, load, hasWayBack: lead.hasWayBack || load.groundNets.length === 0 }] : [];
+  });
+  const isKnown = (lead: Lead): boolean => listUnknown(lead).length === 0;
+  const unknownBehind = [...new Set([...(way ? [way] : []), ...modules].flatMap(listUnknown))];
+  const toBoard = way && isKnown(way) ? way : null;
+  const fed = modules.filter(isKnown);
+  const pinLoads = listPinLoads(board, circuit);
+  const connectors = listConnectorLeads(circuit, ends, pinLoads);
+  // Board and modules need the ground of the board. A motor on a relay has a circuit of its own, and that only has to be closed.
+  const isGrounded = listWaysHome(circuit, loadOfBoard(board), reached).length > 0;
+  const hasCommonGnd = (isGrounded || !(toBoard || fed.length > 0)) && connectors.every((c) => c.hasWayBack);
+  const lead = { ...noLead, unknownBehind, loads: fed, connectors, hasCommonGnd, state: hasCommonGnd && fed.every((l) => l.hasWayBack) ? 'connected' : 'no-gnd' } as const;
+
+  if (toBoard) {
+    const { stages, plusWay, runs, end } = toBoard;
+    return isGrounded ? { ...lead, plusWay, input: findInputAt(board, end), stages, ...(runs ? { runs } : {}) } : { ...lead, plusWay };
   }
   const [first] = [...fed, ...connectors];
   if (first) return { ...lead, plusWay: first.plusWay };
-  const waitsFor = findSilentConnector(circuit, part, ends);
-  return { ...noLead, state: 'open', ...(waitsFor ? { waitsFor } : {}) };
+  const waitsFor = findSilentConnector(circuit, part, ends, pinLoads);
+  return { ...noLead, unknownBehind, state: 'open', ...(waitsFor ? { waitsFor } : {}) };
 }
 
 /**

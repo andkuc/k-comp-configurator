@@ -100,7 +100,7 @@ function buildStations(setup: SupplySetup, stages: ReadonlyArray<SupplyStage>, r
   let here = { fresh, limit: requiredV, empty };
   const out: SupplyStation[] = [{ ref: setup.sourceRef, kind: 'source', ...here }];
   for (const stage of stages) {
-    if (stage.kind === 'switch' || stage.kind === 'load-switch' || stage.kind === 'selector') continue;
+    if (stage.kind === 'switch' || stage.kind === 'load-switch' || stage.kind === 'selector' || stage.kind === 'other') continue;
     const ma = into(stage);
     here = {
       fresh: voltageBehind(stage, here.fresh, ma),
@@ -193,12 +193,13 @@ function findLoadLimit(source: SupplySource, parts: ReadonlyArray<SupplyStage>, 
 /**
  * An adapter has a switch-off of its own and is unplugged; a battery delivers until it is empty. A motor battery only
  * misses its switch: it starts with a multiple of the running current, so a fuse for it is a science of its own.
- * `boardLead` is the lead to the board, if there is one; otherwise `branches` are the ways to the motors.
+ * `boardLead` is the lead to the board, if there is one; otherwise `branches` are the ways to the motors. A relay or a transistor
+ * takes the battery off as well as a switch.
  */
 function findMissingInLead(source: SupplySource, boardLead: ReadonlyArray<SupplyStage> | null, branches: ReadonlyArray<Branch>): LeadProtection[] {
   if (source.kind !== 'battery') return [];
   if (!boardLead) return branches.every((b) => canSwitchOff(b.stages)) ? [] : ['switch'];
-  return (['switch', 'fuse'] as const).filter((kind) => !boardLead.some((s) => s.kind === kind));
+  return [...(canSwitchOff(boardLead) ? [] : ['switch' as const]), ...(boardLead.some(({ kind }) => kind === 'fuse') ? [] : ['fuse' as const])];
 }
 
 const NOT_THE_PACK: ReadonlyArray<SupplyFinding['id']> = ['SUP-04', 'SUP-07', 'SUP-08'];
@@ -279,6 +280,7 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
 
   const longest = motors.reduce<ReadonlyArray<SupplyStage>>((best, l) => (l.stages.length > best.length ? l.stages : best), []);
   const way = input ? stages : longest;
+  const switchedBy = [...new Set(lead.filter(({ kind }) => kind === 'load-switch').map(({ ref }) => ref))];
   const draft: Draft = {
     source,
     ...(input ? { input } : {}),
@@ -295,6 +297,7 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
     ...findLoadLimit(source, allParts, split),
     loadMeasured: setup.measuredMa > 0,
     takesTurns: peakMaOf(branches) < totalMaOf(branches),
+    ...(switchedBy.length > 0 ? { switchedBy } : {}),
     stallMa: peakMaOf(loads.map(({ load, runs }) => ({ ma: load.stallMa, runs }))),
     cleanShare,
     runtime,
@@ -342,9 +345,15 @@ export function computeSupplyStatuses(
     const { source, measuredMa } = read;
     const lead = traceSupplyLead(board, circuit, part, loads);
     // A transistor or a relay switches the load, but is no part of the lead.
-    const inLead = [lead, ...lead.loads, ...lead.connectors].flatMap((l) => l.stages).filter((s) => s.kind !== 'load-switch');
+    const inLead = [lead, ...lead.loads, ...lead.connectors].flatMap((l) => l.stages).filter(({ kind }) => kind !== 'load-switch' && kind !== 'other');
     const base = {
-      partId: part.id, refDes: part.refDes, source, state: lead.state, leadRefs: [...new Set(inLead.map((s) => s.ref))], ...(lead.short ? { short: lead.short } : {})
+      partId: part.id,
+      refDes: part.refDes,
+      source,
+      state: lead.state,
+      leadRefs: [...new Set(inLead.map((s) => s.ref))],
+      ...(lead.short ? { short: lead.short } : {}),
+      ...(lead.unknownBehind.length > 0 ? { unknownBehind: lead.unknownBehind } : {})
     };
     if (!lead.input && lead.loads.length === 0 && lead.connectors.length === 0) {
       out.push({ ...base, ...(lead.waitsFor ? { waitsFor: lead.waitsFor } : {}) });

@@ -23,6 +23,9 @@ type Contact = readonly [from: string, to: string, at?: 0 | 1];
 const oneWay = <S>(stageOf: StageOf<S>, ...[from, to, at]: Contact): StepsOf<S> => (part, net) =>
   (part.pinNets[from] === net ? [{ to: part.pinNets[to], stage: stageOf(part), ...(at === undefined ? {} : { needs: { partId: part.id, at } }) }] : []);
 
+/** The current takes such a part only where nothing else leads: beside a fuse, a resistor carries next to nothing. */
+const asDetour = <S>(stepsOf: StepsOf<S>): StepsOf<S> => (part, net) => stepsOf(part, net).map((step) => ({ ...step, isDetour: true }));
+
 /** Contacts, coils and fuses do not ask for the direction. */
 function bothWays<S>(stageOf: StageOf<S>, ...contacts: ReadonlyArray<Contact>): StepsOf<S> {
   const ways = contacts.flatMap(([a, b, at]) => [oneWay(stageOf, a, b, at), oneWay(stageOf, b, a, at)]);
@@ -48,18 +51,16 @@ export const LEAD_STEPS: StepTable<SupplyStage> = {
   }
 };
 
-type LoadSteps = StepTable<SupplyStage | null>;
-
 /** A resistor that would lose more than this is not on the way of a load: a shunt carries a motor, a gate resistor or a pull-up does not. */
 const MAX_RESISTOR_V = 5;
 
 const switching: StageOf<SupplyStage> = ({ refDes }) => ({ kind: 'load-switch', ref: refDes });
-const passing: StageOf<null> = () => null;
+const passing: StageOf<SupplyStage> = ({ refDes }) => ({ kind: 'other', ref: refDes });
 
 /** What the current passes without being used: the parts of a lead, and those that switch a load. */
-const JOINING_STEPS: LoadSteps = {
+const JOINING_STEPS: StepTable<SupplyStage> = {
   ...LEAD_STEPS,
-  lm317: oneWay(passing, 'IN', 'OUT'),
+  lm317: asDetour(oneWay(passing, 'IN', 'OUT')),
   nmos: oneWay(switching, 'D', 'S', 1),
   npn: oneWay(switching, 'C', 'E', 1),
   pnp: oneWay(switching, 'E', 'C', 1),
@@ -67,11 +68,11 @@ const JOINING_STEPS: LoadSteps = {
   relay: bothWays(switching, ...RELAY_CONTACTS)
 };
 /** Everything a load can hang on. */
-const LOAD_STEPS: LoadSteps = { ...JOINING_STEPS, inductor: bothWays(passing, ['1', '2']) };
-const throughResistor = bothWays(passing, ['1', '2']);
+const LOAD_STEPS: StepTable<SupplyStage> = { ...JOINING_STEPS, inductor: asDetour(bothWays(passing, ['1', '2'])) };
+const throughResistor = asDetour(bothWays(passing, ['1', '2']));
 
 /** What the current `ma` of a load can lead through. While it is not known (0), a resistor is no way. */
-export const loadSteps = (ma: number): LoadSteps => ({
+export const loadSteps = (ma: number): StepTable<SupplyStage> => ({
   ...LOAD_STEPS,
   resistor: (part, net) => (ma > 0 && (ma / 1000) * Number(part.params.resistanceOhm) <= MAX_RESISTOR_V ? throughResistor(part, net) : [])
 });

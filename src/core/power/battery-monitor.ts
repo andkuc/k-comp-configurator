@@ -3,6 +3,7 @@
 // Battery measurement: where a source can be measured, and the divider the user has put there (100% DOM-Free)
 import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, MonitorDivider, SupplyStage } from '../../types';
 import { listWirableSignalPins, resolveBoardNet } from '../board-nets';
+import { canSwitchOff } from './connector-loads';
 import { traceSupplyLead } from './supply-path';
 
 const GND = 'NET_GND';
@@ -12,7 +13,7 @@ export interface MonitorTap {
   readonly netId: string;
   /** What the diodes before it take away. The small drop of a fuse is left out. */
   readonly dropV: number;
-  /** Behind the last switch and fuse: only here the divider does not drain a battery that is switched off. */
+  /** Behind the last fuse and the last part that switches: only here the divider does not drain a battery that is switched off. */
   readonly isProtected: boolean;
 }
 
@@ -53,7 +54,7 @@ export function listMonitorTaps(board: BoardProfile, circuit: CircuitDocument, s
   if (!input || !plus) return [];
   if (board.mcu.adcMaxV === undefined && ![...stages, ...input.stages].some((s) => s.kind === 'linear-regulator')) return [];
 
-  const lastGuard = plusWay.reduce((last, { stage }, i) => (stage.kind === 'switch' || stage.kind === 'fuse' ? i : last), -1);
+  const lastGuard = plusWay.reduce((last, { stage }, i) => (canSwitchOff([stage]) || stage.kind === 'fuse' ? i : last), -1);
   const taps: MonitorTap[] = [{ netId: plus, dropV: 0, isProtected: lastGuard < 0 }];
   let dropV = 0;
   for (const [i, { stage, net }] of plusWay.entries()) {

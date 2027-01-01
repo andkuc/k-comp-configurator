@@ -6,7 +6,7 @@ import { getCellModel } from './cells';
 import { isShieldConnector } from './connectors';
 import { isSourcePart } from './source';
 import { listModuleLoads, listSupplyPins, type ModuleInstance, type ModuleLookup } from './module-loads';
-import { LEAD_STEPS, TWO_WAY } from './steps';
+import { LEAD_STEPS, loadSteps, TWO_WAY } from './steps';
 import { computeSupplyReport, MOTOR_PACK } from './supply-report';
 import { listWays, type Way } from './ways';
 
@@ -24,9 +24,9 @@ export function loadAt(active: ReadonlyArray<ModuleInstance>, getDef: ModuleLook
 /** Where a module can join a source, and what lies in the lead up to there. No net: the plus wire of the source is still open. */
 type Place = Pick<Way<SupplyStage, string | undefined>, 'end' | 'stages'>;
 
-/** Every net the plus wire of a source reaches. A switch can lead to GND as well, but that is no place for a plus pin. */
+/** Every net the plus wire of a source reaches with a known voltage. A switch can lead to GND as well, but that is no place for a plus pin. */
 const listPlaces = (circuit: CircuitDocument, source: CircuitPartInstance): Array<Way<SupplyStage, string>> =>
-  listWays(circuit, source.pinNets['+'], LEAD_STEPS).filter(({ end }) => end !== GND);
+  listWays(circuit, source.pinNets['+'], loadSteps(0)).filter(({ end, stages }) => end !== GND && !stages.some(({ kind }) => kind === 'other'));
 
 /** The far end of the minus wire, behind its switch and its fuse: there a module and the ground of the board join it. */
 export function endOfMinusWire(circuit: CircuitDocument, source: CircuitPartInstance): string | undefined {

@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { listLoadCurrents } from '../core/circuit';
 import { resolveBoardNet } from '../core/board-nets';
-import { computeSupplyStatuses, listBoardLoads, listLoadCircuits, listWaysTo, loadAtConnector, loadMaOf } from '../core/power';
+import { computeSupplyStatuses, listBoardLoads, listLoadCircuits, loadAtConnector, loadMaOf } from '../core/power';
 import { currentMaInto, solveNetwork, type CurrentPath } from '../core/power/network';
 import type { CircuitPartInstance, SupplyLoad } from '../types';
 import { createDice } from './design-record/dice';
@@ -153,24 +153,33 @@ it('the plus of a battery carries what its card says, whatever hangs on it', () 
   const nets = ['BAT', 'BAT', 'VIN', 'DC_IN', '5V', 'GND', 'X', 'Y'];
   const board = BOARDS['kcomp-v2'];
   const inputs = (board.powerInputs ?? []).map(({ plusPin }) => resolveBoardNet(board, plusPin).id);
-  let compared = 0;
+  const BASE_MA = board.electrical.baseCurrentMa;
+  const MINUS_WIRES: ReadonlyArray<Placed> = [['fuse', { '1': 'BACK', '2': 'GND' }], ['relay', { COM: 'GND', NO: 'BACK' }], ['nmos', { D: 'GND', S: 'BACK' }]];
+  let [compared, exact] = [0, 0];
   for (let i = 0; i < 3000; i++) {
     const lamps = Array.from({ length: dice.below(4) }, () => terminal({ '1': dice.pick(nets)!, '2': dice.pick([...nets, 'GND', 'GND', 'GND'])! }, dice.pick([100, 200, 300])!));
-    const rolled = circuitOf(battery('BAT', 'BACK'), ['fuse', { '1': 'BACK', '2': 'GND' }], ...rollParts(dice, nets).filter(([id]) => id !== 'pnp' && id !== 'npn'), ...lamps);
+    // The bridge would lead a load at 5 V to the minus of the battery past GND (#270)
+    const parts = rollParts(dice, nets).filter(([id]) => id !== 'pnp' && id !== 'npn');
+    const rolled = circuitOf(battery('BAT', 'BACK'), dice.pick(MINUS_WIRES)!, ...parts, ...lamps);
     // A lamp whose other wire is not drawn yet counts on the Shield, but not on the card
     const isClosed = (part: CircuitPartInstance): boolean => listLoadCircuits(rolled, loadAtConnector(part), ['NET_BAT', ...inputs], ['NET_GND', 'NET_BACK']).length > 0;
     const circuit = { ...rolled, parts: rolled.parts.filter((part) => loadMaOf(part) === 0 || isClosed(part)) };
-    const boardMa = 45 + listBoardLoads(board, circuit, []).reduce((sum, part) => sum + loadMaOf(part), 0);
+    const boardMa = BASE_MA + listBoardLoads(board, circuit, []).reduce((sum, part) => sum + loadMaOf(part), 0);
     const [{ report, short }] = computeSupplyStatuses(board, circuit, boardMa, []);
-    // The card knows no way to the board through a relay or a transistor yet (#268)
-    const isSwitched = listWaysTo(circuit, { ma: 0, plusNets: inputs, minusNets: [] }, ['NET_BAT']).some(({ stages }) => stages.some((stage) => stage?.kind === 'load-switch'));
-    if (!report || short || isSwitched) continue;
+    if (!report || short) continue;
     compared++;
     const counted = listLoadCurrents(board, circuit, boardMa);
     const text = JSON.stringify(circuit.parts.map(({ refDes, pinNets, params }) => [refDes, pinNets, params.loadMa]));
-    expect([counted.get('NET_BAT'), counted.get('NET_BACK')], text).toEqual([report.loadMa - report.ownMa, report.loadMa - report.ownMa]);
+    const drawnMa = report.loadMa - report.ownMa;
+    // A load at 5 V of the board whose way leads over a wire of the battery, too, counts twice there (#270)
+    const mostMa = drawnMa + boardMa - BASE_MA;
+    for (const net of ['NET_BAT', 'NET_BACK']) {
+      expect(counted.get(net), `${net} in ${text}`).toBeGreaterThanOrEqual(drawnMa);
+      expect(counted.get(net), `${net} in ${text}`).toBeLessThanOrEqual(mostMa);
+    }
+    if (counted.get('NET_BAT') === drawnMa && counted.get('NET_BACK') === drawnMa) exact++;
   }
-  expect(compared).toBeGreaterThan(250);
+  expect([compared > 250, exact > 0.95 * compared], `${exact} of ${compared}`).toEqual([true, true]);
 });
 
 it('several loads: a net gets the most that flows there in one of the positions', () => {

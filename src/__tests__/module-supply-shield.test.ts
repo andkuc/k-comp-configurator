@@ -176,7 +176,8 @@ describe('every net that carries the current of a module, and its voltage (#258)
     ['two batteries at a slide switch: the middle has the higher voltage and carries the servo once', [six, nine, slide('A', 'COM', 'B')], 'COM', ['A 6V 600', 'B 9V 600', 'COM 9V 600']],
     ['two ways from one battery', [nine, fuse('B', 'P'), ['lm78xx', { IN: 'B', OUT: 'Q', GND: 'GND' }], slide('P', 'VM', 'Q')], 'VM', ['B 9V 600', 'P 9V 600', 'Q 5V 600', 'VM 9V 600']],
     ['a fuse in the minus wire', [battery('A', 'BACK'), fuse('BACK', 'GND')], 'A', ['A 6V 600', 'BACK 600']],
-    ['behind a relay, which is no part of the lead', [six, relay('A', 'OUT')], 'OUT', ['A 600', 'OUT 600']],
+    ['behind a relay', [six, relay('A', 'OUT')], 'OUT', ['A 6V 600', 'OUT 6V 600']],
+    ['behind an LM317, where nobody knows the voltage', [nine, ['lm317', { IN: 'B', OUT: 'OUT', ADJ: 'ADJ' }]], 'OUT', ['B 600', 'OUT 600']],
     ['a power supply at a connector', [terminal({ '1': 'IN', '2': 'GND' }), fuse('IN', 'VM')], 'VM', ['IN 600', 'VM 600']],
     ['over VIN of the board, which passes the current on', [six, fuse('A', 'VIN'), fuse('VIN', 'F')], 'F', ['A 6V 600', 'F 6V 600', 'VIN 600']],
     ['5V of the board, behind a fuse', [fuse('5V', 'F')], 'F', ['F 600']]

@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Where the current for a load can come from, and where it is home again (100% DOM-Free)
-import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, SupplyLoad, SupplyStage } from '../../types';
+import type { BoardProfile, CircuitDocument, CircuitPartInstance, SupplyLoad, SupplyStage } from '../../types';
 import { findInputAt, FIXED_RAIL_IDS, resolveBoardNet } from '../board-nets';
-import { listLoadCircuits, loadAtConnector, loadMaOf, terminalAt, type LoadCircuit, type Terminal, type Terminals } from './connector-loads';
+import {
+  dropSpare, listLoadCircuits, listWaysTo, loadAtConnector, loadMaOf, terminalAt, type Load, type LoadCircuit, type Terminal, type Terminals
+} from './connector-loads';
 import { isConnector } from './connectors';
 import { isSourcePart } from './source';
-import { LEAD_STEPS, TWO_WAY } from './steps';
-import { findWay, listWays, stepsFrom, walk, type Way } from './ways';
+import { loadSteps, TWO_WAY } from './steps';
+import { isPartOf, listWays, stepsFrom, walk } from './ways';
 
 const GND = 'NET_GND';
 
@@ -19,32 +21,43 @@ export function groundReach(circuit: CircuitDocument, minus: string | undefined,
   return ways.map(({ end, stages, nets, positions }) => ({ net: end, stages: stages.filter((stage) => stage !== null), nets: minus ? [minus, ...nets] : nets, positions }));
 }
 
-/** Where the current of a source goes home. The GND of the board always counts: when the source does not reach it, the common ground is missing. */
-export function homesOf(reach: ReadonlyArray<Terminal>): Terminal[] {
-  return reach.some(({ net }) => net === GND) ? [...reach] : [...reach, { net: GND, stages: [], nets: [], positions: new Map(), isStray: true }];
+/**
+ * Where the current of a source goes home: to its minus, and to what that wire reaches. When GND is not among it, all that hangs
+ * together with the GND of the board counts as well: the wire for the common ground is missing there.
+ */
+export function listHomesOf(circuit: CircuitDocument, source: CircuitPartInstance, loads: ReadonlyArray<SupplyLoad>): Terminal[] {
+  const reach = groundReach(circuit, source.pinNets['-'], loads);
+  if (reach.some(({ net }) => net === GND)) return reach;
+  return [...reach, ...groundReach(circuit, GND, loads).map((at): Terminal => ({ ...at, isStray: true }))];
 }
 
 /** GND and the minus of every battery or adapter. */
 export const listHomes = (circuit: CircuitDocument): string[] =>
   [GND, ...circuit.parts.filter(isSourcePart).flatMap((p) => p.pinNets['-'] ?? [])];
 
-/** The way of a source to the first input of the board it leads to. */
-export const findWayToBoard = (board: BoardProfile, circuit: CircuitDocument, { pinNets }: CircuitPartInstance): Way<SupplyStage, BoardPowerInput> | null =>
-  findWay(circuit, pinNets['+'], LEAD_STEPS, (net) => findInputAt(board, net));
+/** The board is a load like any other, at each of its inputs. Whether a resistor can be on its way follows from the current it draws at least. */
+export const loadOfBoard = (board: BoardProfile): Load => ({
+  ma: board.electrical.baseCurrentMa,
+  plusNets: [...new Set((board.powerInputs ?? []).map(({ plusPin }) => resolveBoardNet(board, plusPin).id))],
+  minusNets: [GND]
+});
 
-/** Inputs that lie behind the first parts of another one: `VIN` of the K-Comp V2 gets the voltage of the jack through D2. */
-function netsBehindInput(board: BoardProfile, input: BoardPowerInput): string[] {
-  const isBehind = ({ stages }: BoardPowerInput): boolean =>
-    stages.length < input.stages.length && stages.every((s, i) => s.ref === input.stages[input.stages.length - stages.length + i].ref);
-  return (board.powerInputs ?? []).filter(isBehind).map((i) => resolveBoardNet(board, i.plusPin).id);
+/** Inputs that lie behind the first parts of the one at `net`: `VIN` of the K-Comp V2 gets the voltage of the jack through D2. */
+function netsBehindInput(board: BoardProfile, net: string): string[] {
+  const passed = findInputAt(board, net)?.stages ?? [];
+  const inputs = (board.powerInputs ?? []).filter(({ stages }) =>
+    stages.length < passed.length && stages.every((s, i) => s.ref === passed[passed.length - stages.length + i].ref));
+  return inputs.map(({ plusPin }) => resolveBoardNet(board, plusPin).id);
 }
 
-/** Where loads can take the current of a source: at its plus, and at what the board has behind the input it leads to. */
-export function feedsOf(board: BoardProfile, circuit: CircuitDocument, source: CircuitPartInstance): Terminal[] {
-  const plus = source.pinNets['+'];
+/** Where loads can take the current of a source: at its plus, and at what the board has behind the inputs it leads to, unless the plus wire gets there itself. */
+export function feedsOf(board: BoardProfile, circuit: CircuitDocument, { pinNets: { '+': plus } }: CircuitPartInstance): Terminal[] {
   if (!plus) return [];
-  const way = findWayToBoard(board, circuit, source);
-  return [...(way ? netsBehindInput(board, way.end).map((net) => ({ net, stages: way.stages, nets: [plus, ...way.nets], positions: way.positions })) : []), terminalAt(plus)];
+  const ways = listWaysTo(circuit, loadOfBoard(board), [plus]);
+  const direct = ways.filter(({ stages }) => !stages.some(({ kind }) => kind === 'other'));
+  const behind = ways.flatMap(({ to, stages, nets, positions }) => netsBehindInput(board, to.net).map((net) => ({ net, stages, nets, positions, poles: net })));
+  const isReached = ({ net, positions }: Terminal): boolean => direct.some((way) => way.to.net === net && isPartOf(way.positions, positions));
+  return [...dropSpare(behind.filter((feed) => !isReached(feed)), []), terminalAt(plus)];
 }
 
 /**
@@ -79,8 +92,8 @@ export interface LoadSupplies {
 /** Everything that can feed the load at `connector`, or without one that at a module pin. `modules` can join two grounds. */
 export function listSupplies(board: BoardProfile, circuit: CircuitDocument, modules: ReadonlyArray<SupplyLoad>, connector?: CircuitPartInstance): LoadSupplies {
   const sources = circuit.parts.filter(isSourcePart).map((source): LoadSupply =>
-    ({ feeds: feedsOf(board, circuit, source), homes: homesOf(groundReach(circuit, source.pinNets['-'], modules)) }));
-  const fed = new Set(sources.flatMap(({ feeds }) => feeds).flatMap((feed) => listWays(circuit, feed.net, LEAD_STEPS)).map(({ end }) => end));
+    ({ feeds: feedsOf(board, circuit, source), homes: listHomesOf(circuit, source, modules) }));
+  const fed = new Set(sources.flatMap(({ feeds }) => feeds).flatMap((feed) => listWays(circuit, feed.net, loadSteps(0))).map(({ end }) => end));
   const railsWhere = (isFed: boolean): LoadSupply[] =>
     circuit.nets.filter((n) => n.scope === 'board' && n.kind === 'power' && fed.has(n.id) === isFed).map(({ id }) => ({ feeds: [terminalAt(id)], homes: [GND] }));
   /** Each of these nets can be the plus, the others are then the way home. */

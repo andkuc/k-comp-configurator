@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Which nets carry the current of the board, of a servo, a motor or a lamp: from its supply to the load, and home to the supply (100% DOM-Free)
 import type { BoardProfile, CircuitDocument, CircuitNetDef, CircuitPartInstance, SupplyLoad } from '../../types';
-import { FIXED_RAIL_IDS, isSupplyNetId, resolveBoardNet } from '../board-nets';
+import { FIXED_RAIL_IDS, isSupplyNetId } from '../board-nets';
 import {
-  dropSpare, listHomes, listLoadCircuits, listSourceCircuits, listSupplies, listWaysHome, listWaysTo, loadAtConnector, loadMaOf, loadOfModule, peakMaOf,
+  dropSpare, listHomes, listLoadCircuits, listSourceCircuits, listSupplies, listWaysHome, listWaysTo, loadAtConnector, loadMaOf, loadOfBoard, loadOfModule, peakMaOf,
   type Draw, type Load, type LoadCircuit, type LoadSupplies, type LoadSupply, type Positions
 } from '../power';
-
-const GND = 'NET_GND';
 
 /** What the current passes in one position of the switches, from one pole of the load to another. */
 interface Passed {
@@ -49,10 +47,8 @@ function listPassed(circuit: CircuitDocument, load: Load, { sources, rails, gues
 
 /** The board itself: every source that leads to one of its inputs feeds it. No guesses here, because USB can always do that. */
 function passedByBoard(board: BoardProfile, circuit: CircuitDocument, boardMa: number, { sources }: LoadSupplies): Passing {
-  const inputs = (board.powerInputs ?? []).map(({ plusPin }) => resolveBoardNet(board, plusPin).id);
-  const load: Load = { ma: boardMa, plusNets: [...new Set(inputs)], minusNets: [GND] };
   // Only from the plus of the source: what the board has behind an input, it feeds itself
-  const passed = sources.flatMap(({ feeds, homes }) => listLoadCircuits(circuit, load, feeds.filter(({ nets }) => nets.length === 0), homes).map(toRoute));
+  const passed = sources.flatMap(({ feeds, homes }) => listLoadCircuits(circuit, loadOfBoard(board), feeds.filter(({ nets }) => nets.length === 0), homes).map(toRoute));
   return { ma: boardMa, passed };
 }
 

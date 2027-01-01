@@ -35,11 +35,14 @@ let isOpen = false;
 
 const STATION_TEXT = { fuse: 'supply.fuse', diode: 'supply.diode', 'linear-regulator': 'supply.regulator' } as const;
 
+const unknownBehindText = ({ unknownBehind }: SupplyStatus): string | null =>
+  (unknownBehind ? t('supply.unknownBehind', { parts: unknownBehind.join(', ') }) : null);
+
 function summarize(board: BoardProfile, status: SupplyStatus): { readonly light: Light; readonly text: string } {
   const r = status.report;
   const [fault] = wiringFaultTexts(status);
   if (fault) return { light: 'bad', text: fault };
-  if (!r) return { light: 'off', text: status.waitsFor ? t('supply.waitsFor', { ref: status.waitsFor }) : t('supply.open') };
+  if (!r) return { light: 'off', text: unknownBehindText(status) ?? (status.waitsFor ? t('supply.waitsFor', { ref: status.waitsFor }) : t('supply.open')) };
   const first = r.findings.find((f) => f.severity === 'error') ?? r.findings.find((f) => f.severity === 'warning');
   if (first) return { light: first.severity === 'error' ? 'bad' : 'warn', text: supplyFindingText(board, status, r, first) };
   if (!r.input) return { light: 'ok', text: moduleSupplySummary(r) };
@@ -131,6 +134,7 @@ function renderDetailsHtml(board: BoardProfile, r: SupplyReport, monitorLine: st
     ${renderStationsHtml(r)}
     ${limit ? html`<p>${limit}</p>` : ''}
     ${renderRuntimeHtml(r)}
+    ${r.switchedBy ? html`<p>${t('supply.switchedBy', { parts: r.switchedBy.join(', ') })}</p>` : ''}
     ${renderModuleLoadsHtml(r)}
     ${monitorLine ? html`<p data-supply-monitor>${monitorLine}</p>` : ''}
     ${heat}
@@ -189,10 +193,11 @@ export function renderSupplyCardHtml(design: Design, doc: CircuitDocument, statu
     ...monitor.buttons.map(({ action, label }) =>
       html`<button type="button" class="btn btn-xs${action === 'fit' ? ' btn-primary' : ''}" data-supply-monitor-action="${action}" data-supply-part="${status.partId}">${t(label)}</button>`)
   ].filter(Boolean);
+  const unknownBehind = status.report ? unknownBehindText(status) : null;
   const body = status.report
     ? html`<details class="supply-details" ${isOpen ? 'open' : ''}><summary>${summary}</summary>${renderDetailsHtml(board, status.report, monitor.text, showExpert)}${renderFindingsHtml(board, status)}</details>`
     : html`<div>${summary}</div>${renderFindingsHtml(board, status)}`;
-  return frame(html`${body}${renderShortCircuitNote(status.report)}${hintHtml}${buttons.length > 0 && html`<div class="supply-actions">${buttons}</div>`}${renderShieldWayHtml(board, doc, status)}`);
+  return frame(html`${body}${unknownBehind && html`<p>${unknownBehind}</p>`}${renderShortCircuitNote(status.report)}${hintHtml}${buttons.length > 0 && html`<div class="supply-actions">${buttons}</div>`}${renderShieldWayHtml(board, doc, status)}`);
 }
 
 export function bindSupplyCardEvents(host: HTMLElement, cb: SupplyCardCallbacks): void {

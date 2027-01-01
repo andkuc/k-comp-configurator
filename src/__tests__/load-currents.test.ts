@@ -137,6 +137,10 @@ describe('every position in which the current flows', () => {
     expect(currents(battery('A', 'BACK'), fuse('BACK', 'GND'), battery('B'), ...motor('B', 'M', 3000))).toEqual({ B: 3000, M: 3000 });
   });
 
+  it('a battery that does not feed the load carries nothing home', () => {
+    expect(currentsOf(0, [battery('BAT', 'BACK'), fuse('BACK', 'GND')], [servoAt('X', 600)])).toEqual({});
+  });
+
   it('a module that joins two grounds is such a way, too', () => {
     const circuit = circuitOf(battery('A', 'BACK'), ...motor('A', 'M', 3000));
     const driver = { groundNets: ['NET_BACK', 'NET_GND'] } as unknown as SupplyLoad;
@@ -219,6 +223,20 @@ describe('the board is a load, too (#261)', () => {
     const atJack = [battery('BAT'), fuse('BAT', 'DC_IN')];
     expect(currentsOf(100, [...atJack, terminal({ '1': 'VIN', '2': 'M' }, 300)])).toEqual({ BAT: 400, DC_IN: 400, VIN: 300 });
     expect(currentsOf(100, [...atJack, lamp('VIN', 300), fuse('VIN', 'F'), fuse('F', '5V')])).toEqual({ BAT: 400, DC_IN: 400, VIN: 300 });
+  });
+
+  it.each([
+    ['not when a fuse leads to VIN as well', fuse('BAT', 'VIN'), 100],
+    ['but when that way has a relay, which can be open', relay('BAT', 'VIN'), 400],
+    ['and when that way has an LM317, which makes another voltage', ['lm317', { IN: 'BAT', OUT: 'VIN', ADJ: 'ADJ' }], 400]
+  ] satisfies ReadonlyArray<[string, Placed, number]>)('the jack carries the current of a lamp at VIN, %s', (_, second, jackMa) => {
+    const placed = [battery('BAT'), fuse('BAT', 'DC_IN'), second, lamp('VIN', 300)];
+    expect(currentsOf(100, placed).DC_IN).toBe(jackMa);
+    expect(currentsOf(100, [...placed].reverse()).DC_IN).toBe(jackMa);
+  });
+
+  it('of two inputs the source reaches one after the other, the first one carries what hangs at 5V', () => {
+    expect(currentsOf(0, [battery('BAT'), resistor('BAT', 'VIN', 1), resistor('VIN', 'DC_IN', 1), terminal({ '1': '5V', '2': 'M' }, 300)])).toEqual({ BAT: 300, VIN: 300 });
   });
 
   it('nothing without a way from a source to the board: then it runs on USB', () => {

@@ -26,9 +26,9 @@ export function slideSettings(parts: ReadonlyArray<CircuitPartInstance>): Contac
   return Array.from({ length: 2 ** slides.length }, (_, n) => slides.flatMap((p, i) => contactsOf(p, ((n >> i) & 1) as 0 | 1)));
 }
 
-/** All nets the current reaches from `start`. Behind GND it is at home. */
-export function netsFrom(start: string, contacts: ReadonlyArray<Contact>): Set<string> {
+/** All nets the current reaches from `start`. Behind `home` it does not go on. */
+export function netsFrom(start: string, contacts: ReadonlyArray<Contact>, home = 'NET_GND'): Set<string> {
   const seen = new Set([start]);
-  for (const net of seen) if (net !== 'NET_GND') for (const [a, b] of contacts) if (a === net && b) seen.add(b);
+  for (const net of seen) if (net !== home) for (const [a, b] of contacts) if (a === net && b) seen.add(b);
   return seen;
 }

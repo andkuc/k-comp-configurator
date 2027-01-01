@@ -20,6 +20,8 @@ export interface Step<S> {
   readonly stage: S;
   /** Only for a part that opens and closes. */
   readonly needs?: Position;
+  /** True for a part the current passes only where no other way leads. */
+  readonly isDetour?: true;
 }
 
 /** By the ID of a part: the position it stands in while the current takes a way. */
@@ -53,9 +55,9 @@ export function stepsFrom<S>(circuit: CircuitDocument, steps: StepTable<S>, net:
 const WAYS_PER_NET = 16;
 
 /**
- * The ways to every net that `stepsAt` leads to, the shortest first and `start` itself included. No way needs a part in both of its
- * positions. A longer way to a net is in the list only when it does without a position that each shorter one needs: it can lead on
- * where those cannot. `given` are the positions of the parts before `start`.
+ * The ways to every net that `stepsAt` leads to, the shortest first, those with a detour last, and `start` itself included. No way
+ * needs a part in both of its positions. A later way to a net is in the list only when it does without a position that each earlier
+ * one needs: it can lead on where those cannot. `given` are the positions of the parts before `start`.
  */
 export function walk<S>(
   start: string | undefined,
@@ -65,34 +67,27 @@ export function walk<S>(
   if (!start) return [];
   const ways: Array<Way<S, string>> = [{ end: start, stages: [], nets: [], positions: given }];
   const known = new Map<string, Positions[]>([[start, [given]]]);
+  const goOn = ({ stages, nets, positions: before }: Way<S, string>, { to, stage, needs }: Step<S> & { readonly to: string }): void => {
+    if (needs && (before.get(needs.partId) ?? needs.at) !== needs.at) return;
+    const positions: Positions = needs ? new Map([...before, [needs.partId, needs.at]]) : before;
+    const others = known.get(to) ?? [];
+    if (others.length >= WAYS_PER_NET || others.some((other) => isPartOf(other, positions))) return;
+    known.set(to, [...others, positions]);
+    ways.push({ end: to, stages: [...stages, stage], nets: [...nets, to], positions });
+  };
+  const detours: Array<() => void> = [];
   // The list grows while the loop runs: every new way is one to go on from.
-  for (const { end: net, stages, nets, positions: before } of ways) {
-    for (const { to, stage, needs } of stepsAt(net)) {
-      if (needs && (before.get(needs.partId) ?? needs.at) !== needs.at) continue;
-      const positions: Positions = needs ? new Map([...before, [needs.partId, needs.at]]) : before;
-      const others = known.get(to) ?? [];
-      if (others.length >= WAYS_PER_NET || others.some((other) => isPartOf(other, positions))) continue;
-      known.set(to, [...others, positions]);
-      ways.push({ end: to, stages: [...stages, stage], nets: [...nets, to], positions });
+  for (const way of ways) {
+    for (const step of stepsAt(way.end)) {
+      if (step.isDetour) detours.push(() => goOn(way, step));
+      else goOn(way, step);
     }
+    while (way === ways.at(-1) && detours.length > 0) detours.shift()?.();
   }
   return ways;
 }
 
-/** All ways of the current from a net. Behind GND it is at home, so none leads through that. */
-export const listWays = <S>(circuit: CircuitDocument, start: string | undefined, steps: StepTable<S>, given?: Positions): Array<Way<S, string>> =>
-  walk(start, (net) => (net === GND ? [] : stepsFrom(circuit, steps, net)), given);
-
-/** The shortest way from a net to one that `arrive` accepts. */
-export function findWay<S, T>(
-  circuit: CircuitDocument,
-  start: string | undefined,
-  steps: StepTable<S>,
-  arrive: (netId: string) => T | undefined
-): Way<S, T> | null {
-  for (const way of listWays(circuit, start, steps)) {
-    const end = arrive(way.end);
-    if (end !== undefined) return { ...way, end };
-  }
-  return null;
-}
+/** All ways of the current from a net. At GND it is at home, so none leads on from there, unless `isHome` says something else. */
+export const listWays = <S>(
+  circuit: CircuitDocument, start: string | undefined, steps: StepTable<S>, given?: Positions, isHome = (net: string): boolean => net === GND
+): Array<Way<S, string>> => walk(start, (net) => (isHome(net) ? [] : stepsFrom(circuit, steps, net)), given);
