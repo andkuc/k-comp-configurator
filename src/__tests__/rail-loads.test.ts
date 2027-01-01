@@ -32,6 +32,12 @@ describe('the current of the board', () => {
     expect(usbCurrent.lines.slice(1).map((l) => `${l.label}: ${l.amount}`)).toEqual(['Load at J1: 30', 'Load at J3: 5']);
   });
 
+  it('with more switches than it can try, all loads count: rather too much than too little', () => {
+    const sides = (count: number): Placed[] => Array.from({ length: count }, (_, i): Placed[] =>
+      [['switch', { '2': '5V', '1': `A${i}`, '3': `B${i}` }], terminal({ '1': `A${i}`, '2': 'GND' }, 1), terminal({ '1': `B${i}`, '2': 'GND' }, 2)]).flat();
+    expect([10, 11].map((count) => added(...sides(count)))).toEqual([20, 33]);
+  });
+
   it('counts nothing while the circuit is open, and nothing that hangs on another supply', () => {
     expect(added(terminal({ '1': '5V', '2': 'M' }, 300))).toBe(0);
     expect(added(terminal({ '1': '5V', '2': 'GND' }))).toBe(0);

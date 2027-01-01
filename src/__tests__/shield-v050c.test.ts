@@ -15,7 +15,6 @@ import {
   cmdChangeDesignRules,
   cmdNormalizeTraceWidthsToRules,
   cmdNormalizeViasToRules,
-  cmdPlacePart,
   cmdResizeNetTraces,
   computeShieldConnectivity,
   computeShieldCopperPours,
@@ -248,7 +247,7 @@ describe('Pure DOM-Free ERC, DRC, IPC-2221 Physics, 1-Click Fixes & Pre-Flight C
     expect(doc.traces.find((t) => t.id === 'tr_drain_thin')!.widthUm).toBe(300);
   });
 
-  it('enforces Fab-Standard vs Lab-CNC rules with 1-click trace/via normalization and detects ERC polarity/resistor faults', () => {
+  it('enforces Fab-Standard vs Lab-CNC rules with 1-click trace/via normalization', () => {
     const board = BOARDS['kcomp-v2'];
     let doc = createShieldFromBoard(board);
     const stack = new ShieldCommandStack();
@@ -273,22 +272,20 @@ describe('Pure DOM-Free ERC, DRC, IPC-2221 Physics, 1-Click Fixes & Pre-Flight C
     doc = stack.execute({ doc }, cmdNormalizeTraceWidthsToRules(doc)).doc;
     doc = stack.execute({ doc }, cmdNormalizeViasToRules(doc)).doc;
     expect(runShieldDrc(doc, board)).toEqual([]);
+  });
 
-    // ERC detects reversed LED polarity & missing series resistor
-    const badLed = {
-      ...createPlacedPart(doc, 'LED_D5mm', 35000, 42000)!,
-      padNets: { A: 'NET_GND', K: 'NET_5V' }
+  it('ERC checks the board, not the circuit: both pads on one net count, polarity, resistor and voltage rating do not (#276)', () => {
+    let doc = createShieldFromBoard(BOARDS['kcomp-v2']);
+    const place = (footprintId: string, xUm: number, padNets: Record<string, string>): string => {
+      const part = { ...createPlacedPart(doc, footprintId, xUm, 42000)!, padNets };
+      doc = { ...doc, parts: [...doc.parts, part] };
+      return part.id;
     };
-    const bareLed = {
-      ...createPlacedPart({ ...doc, parts: [...doc.parts, badLed] }, 'LED_D5mm', 45000, 42000)!,
-      padNets: { A: 'NET_5V', K: 'NET_GND' }
-    };
-    doc = stack.execute({ doc }, cmdPlacePart(badLed)).doc;
-    doc = stack.execute({ doc }, cmdPlacePart(bareLed)).doc;
-
-    const erc = runShieldErc(doc, computeShieldConnectivity(doc));
-    expect(erc.some((i) => i.code === 'ERC_REVERSED_POLARITY' && i.partId === badLed.id)).toBe(true);
-    expect(erc.some((i) => i.code === 'ERC_LED_MISSING_RESISTOR' && i.partId === bareLed.id)).toBe(true);
+    place('LED_D5mm', 35000, { A: 'NET_GND', K: 'NET_5V' });
+    place('LED_D5mm', 45000, { A: 'NET_5V', K: 'NET_GND' });
+    const shorted = place('LED_D5mm', 55000, { A: 'NET_5V', K: 'NET_5V' });
+    const erc = runShieldErc(doc, computeShieldConnectivity(doc)).filter(({ category }) => category === 'erc');
+    expect(erc.map(({ code, partId }) => [code, partId])).toEqual([['ERC_SHORTED_PART', shorted]]);
   });
 
   it('detects DRC copper clearance and ESP32-S3 ANTENNA_KEEPOUT violations', () => {

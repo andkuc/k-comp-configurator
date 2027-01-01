@@ -103,13 +103,9 @@ describe('card and warnings', () => {
     expect(shown(two('3V3', 'BACK'))).toMatchObject({ card: NO_MINUS, text: NO_MINUS, warnings: [[true, NO_MINUS]] });
   });
 
-  it.each([
-    ['too much voltage', [battery('3V3', 'GND', { cells: 6 })], '3V3 must stay below 3.6 V'],
-    ['too much voltage behind a diode', [battery('BAT', 'GND', { cells: 6 }), diode('BAT', '3V3')], '3V3 must stay below 3.6 V'],
-    ['a short circuit', [two('3V3'), fuse('3V3', 'GND')], 'Short circuit through F1']
-  ] satisfies ReadonlyArray<[string, Placed[], string]>)('%s is the only thing they say', (_name, placed, start) => {
-    const { text, warnings } = shown(...placed);
-    expect(text.startsWith(start)).toBe(true);
+  it('a short circuit is the only thing they say', () => {
+    const { text, warnings } = shown(two('3V3'), fuse('3V3', 'GND'));
+    expect(text).toMatch(/^Short circuit through F1/);
     expect(text).not.toMatch(/No diode|past the regulator/);
     expect(warnings).toEqual([[true, text]]);
   });

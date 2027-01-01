@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The voltages of all nets, from the ways the current can take: Kirchhoff's current law at every net, solved exactly
+// The voltages of all nets, from the ways the current can take: Kirchhoff's current law at every net, solved exactly. A second
+// opinion for the random circuits in load-currents-random.test.ts; the app itself does not calculate voltages any more (#276)
 
 /** The way of the current through a part, from one net to another. */
 export interface CurrentPath {
@@ -11,19 +12,17 @@ export interface CurrentPath {
   readonly dropV: number;
   /** A diode: nothing flows back, and nothing before its forward voltage is there. */
   readonly oneWay?: true;
-  /** A MOSFET: conducts only above this voltage between two nets, gate and source. */
-  readonly gate?: { readonly plus: string; readonly minus: string; readonly volts: number };
 }
 
-type Solution =
-  | { readonly voltages: ReadonlyMap<string, number>; readonly conducting: ReadonlySet<CurrentPath> }
-  /** A MOSFET that switches off when it is on, and on when it is off. */
-  | { readonly undecided: CurrentPath };
+interface Solution {
+  readonly voltages: ReadonlyMap<string, number>;
+  readonly conducting: ReadonlySet<CurrentPath>;
+}
 
 const GND = 'NET_GND';
 /** Every net leaks a little to GND, as on a real board. So a net with no other way has a voltage, too. */
 const LEAK_SIEMENS = 1e-10;
-/** A diode or MOSFET keeps its state this close to its threshold: far above what rounding does, far below what the leaks do. */
+/** A diode keeps its state this close to its threshold: far above what rounding does, far below what the leaks do. */
 const TOLERANCE_V = 1e-12;
 const MAX_STEPS = 1000;
 
@@ -82,35 +81,27 @@ function voltagesOf(paths: Iterable<CurrentPath>, fixed: ReadonlyMap<string, num
 }
 
 /** By how much the voltage is above the point from which on this path conducts. */
-function spareVolts({ from, to, dropV, gate }: CurrentPath, voltages: ReadonlyMap<string, number>): number {
-  const at = (netId: string): number => voltages.get(netId) ?? 0;
-  return gate ? at(gate.plus) - at(gate.minus) - gate.volts : at(from) - at(to) - dropV;
-}
+const spareVolts = ({ from, to, dropV }: CurrentPath, voltages: ReadonlyMap<string, number>): number =>
+  (voltages.get(from) ?? 0) - (voltages.get(to) ?? 0) - dropV;
 
 /**
- * All voltages, and which paths conduct. Starts with every diode and MOSFET blocked and turns over one at a time: the first in
- * the list whose state does not fit the voltages. For diodes this always comes to an end, at the only solution there is
- * (Murty's rule), so they stand first and are settled again before the next MOSFET switches. Only a MOSFET that acts on its
- * own gate or source can go on forever.
+ * All voltages, and which paths conduct. Starts with every diode blocked and turns over one at a time: the first in the list whose
+ * state does not fit the voltages. This always comes to an end, at the only solution there is (Murty's rule).
  */
 export function solveNetwork(paths: ReadonlyArray<CurrentPath>, fixed: ReadonlyMap<string, number>): Solution {
-  const switching = [...paths.filter((p) => p.oneWay), ...paths.filter((p) => p.gate)];
-  const conducting = new Set(paths.filter((p) => !p.oneWay && !p.gate));
-  let undecided = switching[0];
+  const diodes = paths.filter((p) => p.oneWay);
+  const conducting = new Set(paths.filter((p) => !p.oneWay));
   for (let step = 0; step < MAX_STEPS; step++) {
     const voltages = voltagesOf(conducting, fixed);
-    const wrong = switching.find((path) => spareVolts(path, voltages) * (conducting.has(path) ? -1 : 1) > TOLERANCE_V);
+    const wrong = diodes.find((path) => spareVolts(path, voltages) * (conducting.has(path) ? -1 : 1) > TOLERANCE_V);
     if (!wrong) return { voltages, conducting };
     if (!conducting.delete(wrong)) conducting.add(wrong);
-    if (wrong.gate) undecided = wrong;
   }
-  return { undecided };
+  throw new Error(`No solution after ${MAX_STEPS} steps`);
 }
 
-export type Settled = Exclude<Solution, { readonly undecided: unknown }>;
-
 /** The current that a path brings to one of its two nets, negative when it takes it away from there. */
-export function currentMaInto(netId: string, path: CurrentPath, { voltages, conducting }: Settled): number {
+export function currentMaInto(netId: string, path: CurrentPath, { voltages, conducting }: Solution): number {
   if (!conducting.has(path)) return 0;
   const forward = ((voltages.get(path.from)! - voltages.get(path.to)! - path.dropV) / path.ohm) * 1000;
   return path.to === netId ? forward : -forward;

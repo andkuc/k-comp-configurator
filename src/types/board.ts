@@ -37,11 +37,6 @@ export interface BoardMcuSpec {
    * the range ends at `adcRefV`, and a sinking rail makes readings too high.
    */
   adcMaxV?: number;
-  /**
-   * Most current (mA) one signal pin can carry, from the data sheet: the absolute maximum rating, or the drive strength a pin has
-   * from the start when no such rating is named.
-   */
-  pinMaxMa: number;
 }
 
 export type I2CHeaderPinRole = 'VCC' | 'GND' | 'SCL' | 'SDA';

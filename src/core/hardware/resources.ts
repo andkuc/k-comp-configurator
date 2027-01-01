@@ -5,9 +5,8 @@ import { boardOf, getActiveOnboardVariant } from '../../boards';
 import { getDriverById, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { t, tOnboard } from '../../i18n/index';
 import type {
-  BoardOnboardModeVariant, BoardOnboardPeripheral, BoardProfile, BudgetLine, CurrentBudget, CurrentLine, Design, RaisedRail, SramBreakdown, SupplyLoad, SupplyStatus, UsbCurrentEstimate
+  BoardOnboardModeVariant, BoardOnboardPeripheral, BoardProfile, BudgetLine, CurrentBudget, CurrentLine, Design, SramBreakdown, SupplyLoad, SupplyStatus, UsbCurrentEstimate
 } from '../../types';
-import { findInputAt } from '../board-nets';
 import { computeCodeBlocksSramFromList } from '../code-blocks-sram';
 import { normalizeCodeProfile } from '../code-profiles';
 import { boardCurrentOf, computeSupplyStatuses, listBoardLoads, loadMaOf } from '../power';
@@ -80,14 +79,8 @@ export function computeUsbCurrent(design: Design, supplyLoads: ReadonlyArray<Sup
 export const listModulePinIds = ({ active }: Pick<Design, 'active'>): string[] => active.flatMap((inst) => Object.values(inst.pinMap ?? {}).filter((id) => id !== null));
 
 /** Batteries and adapters of the circuit, judged with the estimated current of the board (`boardMa`) and of the modules on them. */
-export function computeSupplies(design: Design, boardMa: number, loads: ReadonlyArray<SupplyLoad>, raisedRails: ReadonlyArray<RaisedRail>): SupplyStatus[] {
-  const board = boardOf(design);
-  const isInReport = ({ report }: SupplyStatus, { net }: RaisedRail): boolean =>
-    report?.input !== undefined && findInputAt(board, net.id) === report.input && report.findings.some(({ id, load }) => id === 'SUP-03' && !load);
-  return computeSupplyStatuses(board, design.circuit, boardMa, listModulePinIds(design), loads).map((status) => {
-    const raises = raisedRails.filter((raised) => 'part' in raised.from && raised.from.part.id === status.partId && !isInReport(status, raised));
-    return raises.length > 0 ? { ...status, raises } : status;
-  });
+export function computeSupplies(design: Design, boardMa: number, loads: ReadonlyArray<SupplyLoad>): SupplyStatus[] {
+  return computeSupplyStatuses(boardOf(design), design.circuit, boardMa, listModulePinIds(design), loads);
 }
 
 /** Current and its limit: those of the source that feeds the board (`ref`), otherwise those of USB. A second supply never counts. */

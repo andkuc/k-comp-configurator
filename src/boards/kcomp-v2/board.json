@@ -17,8 +17,7 @@
     "id": "atmega328p",
     "family": "avr",
     "adcBits": 10,
-    "adcRefV": 5,
-    "pinMaxMa": 40
+    "adcRefV": 5
   },
   "viewBox": {
     "width": 532,

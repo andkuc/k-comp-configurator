@@ -204,6 +204,13 @@
   font-size: var(--fs-2xs);
   color: var(--accent-ink);
 }
+/* Only batteries, adapters and the parts of their lead are calculated, no other part is (#276) */
+.circuit-part-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--muted);
+}
 .circuit-subsec {
   display: flex;
   flex-direction: column;

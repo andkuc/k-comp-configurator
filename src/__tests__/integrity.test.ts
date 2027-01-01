@@ -776,7 +776,7 @@ describe('Driver-Pack v3 Sync & Integrity Gate (kcomp-avr-v2)', () => {
       badge: 'TAB',
       author: 'Andreas Kucher',
       license: 'PolyForm-Noncommercial-1.0.0',
-      mcu: { id: 'attiny85', family: 'avr', adcBits: 10, adcRefV: 5, pinMaxMa: 40 },
+      mcu: { id: 'attiny85', family: 'avr', adcBits: 10, adcRefV: 5 },
       viewBox: { width: 200, height: 140 },
       canvasPlacement: { tx: 400, ty: 150, scale: 1.5 },
       electrical: { logicVoltage: 5, sramBytes: 512, sramBaseOverheadBytes: 64, flashBytes: 8192, usbMaxMa: 500, baseCurrentMa: 25 },

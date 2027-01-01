@@ -30,7 +30,7 @@ export function listAdcPins(board: BoardProfile): string[] {
 }
 
 /** The pin behind a jack, reached through the diodes of the board: the plug of a jack has no pin of its own, but `VIN` lies right behind its diode. */
-export function findPinBehindJack(board: BoardProfile, jack: BoardPowerInput): { readonly netId: string; readonly dropV: number } | null {
+function findPinBehindJack(board: BoardProfile, jack: BoardPowerInput): { readonly netId: string; readonly dropV: number } | null {
   const behind = listInputsBehind(board, jack).find(({ passed }) => passed.every(({ kind }) => kind === 'diode'));
   return behind ? { netId: behind.netId, dropV: behind.passed.reduce((v, s) => v + (s.kind === 'diode' ? s.dropV : 0), 0) } : null;
 }

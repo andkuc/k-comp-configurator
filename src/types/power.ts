@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Contracts for the external supply of a board: its inputs and the parts the current passes on the way to a rail
-import type { CircuitNetDef, CircuitPartInstance } from './circuit';
+import type { CircuitNetDef } from './circuit';
 
 /** One part between a supply input and the rail it feeds, in the order the current passes them. */
 export type PowerStage =
@@ -291,24 +291,6 @@ export interface SupplyShort {
   readonly isClosed: boolean;
 }
 
-/** The highest voltage that can arrive at a net of the board. */
-export interface Arrival {
-  readonly volts: number;
-  /** The battery, adapter or regulator it comes from, or the rail of the board. */
-  readonly from: { readonly part: CircuitPartInstance } | { readonly rail: CircuitNetDef };
-  /** Reference designators of the parts on the way from there. None when the source itself hangs on the net. */
-  readonly refs: ReadonlyArray<string>;
-  /** The part that is wired to the net. */
-  readonly via: CircuitPartInstance;
-}
-
-/** 5 V or 3.3 V of the board, when more can arrive there than it takes. */
-export interface RaisedRail extends Arrival {
-  readonly net: CircuitNetDef;
-  /** The voltage has to stay below this value. */
-  readonly limitV: number;
-}
-
 /** A rail the board makes itself and takes from nobody (3.3 V), where a source is wired all the same: past the regulator of the board. */
 export interface SuppliedRail {
   readonly net: CircuitNetDef;
@@ -330,8 +312,6 @@ export interface SupplyStatus {
   readonly report?: SupplyReport;
   /** Present when plus and minus are joined (`SUP-10`). While that is so all the time, nothing in the report comes true. */
   readonly short?: SupplyShort;
-  /** The rails it brings too much voltage to (`SUP-12`), unless `SUP-03` in the report says so already. */
-  readonly raises?: ReadonlyArray<RaisedRail>;
   /** The rail it feeds that is no input of the board. Without a diode that is a fault (`SUP-13`). How long it lasts nobody calculates. */
   readonly rail?: SuppliedRail;
   /** The connector it leads to instead, while nobody has said how much hangs there. */

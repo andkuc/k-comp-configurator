@@ -6,7 +6,7 @@ import type { CircuitDocument, CircuitPartInstance } from '../../types';
 const GND = 'NET_GND';
 
 /**
- * A part that opens and closes (by its ID) and the position it has to stand in, as `closedIn` in `part-paths.ts` counts them: 1 is a
+ * A part that opens and closes (by its ID) and the position it has to stand in, as the contacts in `steps.ts` count them: 1 is a
  * relay that is on, a transistor that conducts or a button somebody presses. A signal pin of the board (by the ID of its net) is one, too: 1 is HIGH.
  */
 export interface Position {

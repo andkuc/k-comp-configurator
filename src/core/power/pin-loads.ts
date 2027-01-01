@@ -3,7 +3,7 @@
 // Motors and lamps whose current leads through a signal pin of the board, because the circuit has no other way for it (100% DOM-Free)
 import type { BoardProfile, CircuitDocument, CircuitNetDef, CircuitPartInstance } from '../../types';
 import { findLoadCircuit, listLoadCircuits, loadAtConnector, loadMaOf, pinTerminal, type Terminal } from './connector-loads';
-import { pickPeak, totalMaOf, type Draw } from './load-peak';
+import type { Draw } from './load-peak';
 import { listHomes, listSupplies } from './load-supplies';
 import type { Positions } from './ways';
 
@@ -17,9 +17,6 @@ export interface PinLoad {
   readonly net: CircuitNetDef;
   /** Every connector whose load it can carry, with the positions in which it does. Its own position is among them: 1 is HIGH. */
   readonly loads: ReadonlyArray<LoadRuns>;
-  /** Those of them that draw the most at the same time, and their current together. */
-  readonly peak: ReadonlyArray<CircuitPartInstance>;
-  readonly currentMa: number;
 }
 
 export const isSignalNet = ({ scope, kind }: CircuitNetDef): boolean => scope === 'board' && kind !== 'power' && kind !== 'gnd';
@@ -44,15 +41,14 @@ function listRunsOverPins(board: BoardProfile, circuit: CircuitDocument, signals
   });
 }
 
-/** Every signal pin that has to carry a load, and the most it carries at the same time. */
+/** Every signal pin that has to carry a load. */
 export function listPinLoads(board: BoardProfile, circuit: CircuitDocument | null | undefined): PinLoad[] {
   if (!circuit || circuit.boardId !== board.id) return [];
   const signals = circuit.nets.filter(isSignalNet);
   const overPins = listRunsOverPins(board, circuit, signals);
   return signals.flatMap((net): PinLoad[] => {
     const loads = overPins.map((load) => ({ ...load, runs: load.runs.filter((run) => run.has(net.id)) })).filter(({ runs }) => runs.length > 0);
-    const peak = pickPeak(loads);
-    return loads.length > 0 ? [{ net, loads, peak: peak.map(({ part }) => part), currentMa: totalMaOf(peak) }] : [];
+    return loads.length > 0 ? [{ net, loads }] : [];
   });
 }
 

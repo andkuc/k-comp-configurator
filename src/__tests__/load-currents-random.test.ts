@@ -6,10 +6,10 @@ import { BOARDS } from '../boards';
 import { listLoadCurrents } from '../core/circuit';
 import { resolveBoardNet } from '../core/board-nets';
 import { computeSupplyStatuses, listBoardLoads, listLoadCircuits, loadAtConnector, loadMaOf } from '../core/power';
-import { currentMaInto, solveNetwork, type CurrentPath } from '../core/power/network';
 import type { CircuitPartInstance, SupplyLoad } from '../types';
 import { createDice } from './design-record/dice';
 import { battery, circuitOf, terminal, type Pins, type Placed } from './helpers/load-circuits';
+import { currentMaInto, solveNetwork, type CurrentPath } from './helpers/network';
 
 /** What is joined at rest, what in the other position, and what always. A transistor and a diode let the current pass one way only. */
 const CONTACTS: Readonly<Record<string, { readonly rest?: string[]; readonly on?: string[]; readonly always?: string[]; readonly oneWay?: true }>> = {
@@ -52,7 +52,6 @@ function calculate(placed: ReadonlyArray<Placed>, load: CurrentPath): { inPositi
       const supply: CurrentPath = { from: source['-'], to: source['+'], ohm: 0.1, dropV: -9 };
       const wires = [...paths, supply, load];
       const solved = solveNetwork(wires, new Map([[source['-'], 0]]));
-      if ('undecided' in solved) throw new Error('No transistor here has a gate');
       const into = (net: string, path: CurrentPath): number => (path.from === net || path.to === net ? currentMaInto(net, path, solved) : 0);
       const loadMa = Math.abs(into(load.to, load));
       const supplyMa = into(supply.to, supply);

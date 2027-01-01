@@ -3,7 +3,6 @@
 // Which parts let the current pass, and in which direction: in the lead of a source, and on the way through a load (100% DOM-Free)
 import type { CircuitPartInstance, SupplyStage } from '../../types';
 import { FUSE_PART_ID, getFuseModel } from './fuse';
-import { RELAY_CONTACTS, SLIDE_CONTACTS } from './part-paths';
 import type { StepTable } from './ways';
 
 const GND = 'NET_GND';
@@ -31,6 +30,11 @@ function bothWays<S>(stageOf: StageOf<S>, ...contacts: ReadonlyArray<Contact>): 
   const ways = contacts.flatMap(([a, b, at]) => [oneWay(stageOf, a, b, at), oneWay(stageOf, b, a, at)]);
   return (part, net) => ways.flatMap((way) => way(part, net));
 }
+
+/** The contacts of a slide switch: 0 is its first end. */
+const SLIDE_CONTACTS = [['2', '1', 0], ['2', '3', 1]] as const;
+/** The same for a relay with one or two contacts: 0 is a relay at rest. */
+const RELAY_CONTACTS = [['COM', 'NO', 1], ['COM', 'NC', 0], ['COM1', 'NO1', 1], ['COM1', 'NC1', 0], ['COM2', 'NO2', 1], ['COM2', 'NC2', 0]] as const;
 
 /** Parts that pass the current both ways, so they may also lie in the minus wire. */
 export const TWO_WAY: StepTable<SupplyStage> = {

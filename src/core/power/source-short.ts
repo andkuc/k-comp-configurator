@@ -11,7 +11,7 @@ import { isPartOf } from './ways';
  * are what every half of a motor bridge could do: there the program has to take care, and the wiring is right. Not so when one of the
  * `loads` can run only while the supply is shorted, as behind a relay in the plus and one in the minus wire.
  */
-export function findShort(circuit: CircuitDocument, feeds: Terminals, homes: Terminals, loads: ReadonlyArray<Load> = []): SupplyShort | null {
+export function findShort(circuit: CircuitDocument, feeds: Terminals, homes: Terminals, loads: ReadonlyArray<Load>): SupplyShort | null {
   const shorts = listShorts(circuit, feeds, homes);
   const withEveryRun = loads.flatMap((load) => {
     const closed = listClosed(circuit, load, feeds, homes).map((run) => shorts.filter(({ positions }) => isPartOf(positions, run.positions)));

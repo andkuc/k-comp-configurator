@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The one place that puts a supply report into words, for the warnings bar, the supply card and the lab sheet
 import { getLocale, t } from '../../i18n/index';
-import type { Arrival, BatteryMonitor, BoardPowerInput, BoardProfile, HourRange, RaisedRail, SuppliedRail, SupplyFinding, SupplyReport, SupplySource, SupplyStatus } from '../../types';
+import type { BatteryMonitor, BoardPowerInput, BoardProfile, HourRange, SupplyFinding, SupplyReport, SupplySource, SupplyStatus } from '../../types';
 import { resolveBoardNet } from '../board-nets';
 import { formatOhm } from '../format-ohm';
-import { cellPackLabel, readSupplySource } from '../power';
+import { cellPackLabel } from '../power';
 import { getCompDef, getDisplayLabel } from './catalog-queries';
 
 export function formatNumber(value: number, minDigits = 0, maxDigits = minDigits): string {
@@ -17,13 +17,6 @@ export const formatVolts = (volts: number): string => formatNumber(volts, 1, 2);
 /** `6× AA`, `9 V` or `9 V DC`: the same short name as on the canvas. */
 export function sourceLabel(source: SupplySource): string {
   return source.kind === 'adapter' ? `${formatNumber(source.volts, 0, 1)} V DC` : cellPackLabel(source.cell, source.cells);
-}
-
-/** Where a voltage comes from: `BT1 (6× AA)`, `U1 (LM7805)` or `+5V`. */
-export function originLabel(from: Arrival['from']): string {
-  if ('rail' in from) return from.rail.label;
-  const source = readSupplySource(from.part)?.source;
-  return `${from.part.refDes} (${source ? sourceLabel(source) : from.part.valueLabel})`;
 }
 
 export function inputLabel(board: BoardProfile, input: BoardPowerInput): string {
@@ -80,34 +73,21 @@ function wiringFaultText({ refDes: ref, state, short, report }: SupplyStatus): s
   return state === 'no-gnd' && !report ? t('supply.noGnd', { ref }) : null;
 }
 
-export function raisedRailText({ net, limitV, volts, from, refs }: RaisedRail): string {
-  const values = { rail: net.label, max: formatNumber(limitV, 1), volts: formatNumber(volts, 1), from: originLabel(from), parts: refs.join(', ') };
-  return t(refs.length > 0 ? 'warn.railVoltage' : 'warn.railVoltageDirect', values);
-}
-
-/** The rail a source feeds past the regulator of the board. When it brings too much voltage there, that is the fault, and nothing else is worth saying. */
-const fedRail = ({ rail, raises = [] }: SupplyStatus): SuppliedRail | null => (rail && !raises.some(({ net }) => net.id === rail.net.id) ? rail : null);
-
 /** A battery without a diode at 3.3 V, and where it belongs. */
-function chargedText(board: BoardProfile, status: SupplyStatus): string | null {
-  const rail = fedRail(status);
+function chargedText(board: BoardProfile, { refDes: ref, rail }: SupplyStatus): string | null {
   if (!rail?.charging) return null;
   const [input] = board.powerInputs ?? [];
   const { over } = rail.charging;
-  return [t(over.length > 0 ? 'supply.sup13Over' : 'supply.sup13', { ref: status.refDes, rail: rail.net.label, parts: over.join(', ') }), input ? t('supply.useInput', { input: inputLabel(board, input) }) : ''].filter(Boolean).join(' ');
+  return [t(over.length > 0 ? 'supply.sup13Over' : 'supply.sup13', { ref, rail: rail.net.label, parts: over.join(', ') }), input ? t('supply.useInput', { input: inputLabel(board, input) }) : ''].filter(Boolean).join(' ');
 }
 
 /** Everything its wires do wrong, the finding of the report not included. While it is always shorted, it brings no voltage anywhere. */
 export function wiringFaultTexts(board: BoardProfile, status: SupplyStatus): string[] {
-  const own = wiringFaultText(status);
-  const atRails = status.short?.isClosed ? [] : [...(status.raises ?? []).map(raisedRailText), chargedText(board, status)];
-  return [own, ...atRails].filter((text) => text !== null);
+  return [wiringFaultText(status), status.short?.isClosed ? null : chargedText(board, status)].filter((text) => text !== null);
 }
 
 /** What the card says about a source besides faults and report: what hangs there and nobody calculates. */
-export function supplyNotes(status: SupplyStatus): string[] {
-  const { unknownBehind } = status;
-  const rail = fedRail(status);
+export function supplyNotes({ unknownBehind, rail }: SupplyStatus): string[] {
   return [
     ...(unknownBehind ? [t('supply.unknownBehind', { parts: unknownBehind.join(', ') })] : []),
     ...(rail && !rail.charging ? [t('supply.atRail', { rail: rail.net.label, volts: formatNumber(rail.freshV, 1) })] : [])

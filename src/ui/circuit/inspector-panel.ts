@@ -197,6 +197,7 @@ export function renderCircuitInspectorHtml(
   const selectedPart = (selectedPartId ? parts.find((p) => p.id === selectedPartId) : null) || parts[0];
   const selectedDef = selectedPart ? getDiscretePartDef(selectedPart.partDefId, doc?.customParts) : undefined;
   const status = supplies.find((s) => s.partId === selectedPart?.id);
+  const isPartAt = (place: Place): boolean => Boolean(doc && selectedPart && isAt(place, doc, selectedPart, supplies));
 
   // Sources and their cables lie beside the board: with nothing else in the circuit, the Shield would open empty.
   const hasShieldParts = parts.some((p) => !isOffBoardPart(p, doc?.customParts));
@@ -222,7 +223,8 @@ export function renderCircuitInspectorHtml(
             <button type="button" class="btn btn-xs btn-danger" data-remove-cpart="${selectedPart.id}" title="${t('circuit.removePart')}">✕</button>
           </div>
           ${renderSupplyCardHtml(design, doc, status, settingsStore.getBasePreset() === 'professional')}
-          ${renderValueEditorHtml(selectedPart, selectedDef, (place) => isAt(place, doc, selectedPart, supplies))}
+          ${status || isPartAt('lead') ? '' : html`<p class="circuit-part-note">${t('circuit.notChecked')}</p>`}
+          ${renderValueEditorHtml(selectedPart, selectedDef, isPartAt)}
           ${renderHolderSectionHtml(selectedPart, status, settingsStore.getBasePreset())}
           ${renderPinWiringHtml(board, doc, selectedPart, selectedDef, pendingPinKey)}
         </div>`

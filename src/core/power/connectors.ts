@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Connectors on the Shield for the lead of a source (100% DOM-Free)
 import type { CircuitDocument, CircuitPartInstance } from '../../types';
-import { kindOfPart } from './part-paths';
 
 /** The connectors a load can hang on. */
 export const LOAD_CONNECTORS: ReadonlyArray<string> = ['terminal', 'jst-xh', 'pin-header'];
@@ -21,7 +20,10 @@ export function isShieldConnector(partDefId: string): partDefId is ShieldConnect
 }
 
 /** Any connector, also one the project brings along itself. */
-export const isConnector = (circuit: CircuitDocument, { partDefId }: CircuitPartInstance): boolean => kindOfPart(circuit, partDefId) === 'connector';
+export const isConnector = ({ customParts }: Pick<CircuitDocument, 'customParts'>, { partDefId }: Pick<CircuitPartInstance, 'partDefId'>): boolean => {
+  const own = customParts?.find(({ id }) => id === partDefId);
+  return own ? own.modelKind === 'connector' : LOAD_CONNECTORS.includes(partDefId) || isShieldConnector(partDefId);
+};
 
 /** The connector on the Shield both wires of a source end in. */
 export function findSourceConnector(doc: CircuitDocument, source: CircuitPartInstance): CircuitPartInstance | undefined {

@@ -18,8 +18,7 @@
     "family": "esp32",
     "adcBits": 12,
     "adcRefV": 3.3,
-    "adcMaxV": 2.9,
-    "pinMaxMa": 20
+    "adcMaxV": 2.9
   },
   "viewBox": {
     "width": 264,
