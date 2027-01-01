@@ -178,7 +178,7 @@ describe('every net that carries the current of a module, and its voltage (#258)
     ['a fuse in the minus wire', [battery('A', 'BACK'), fuse('BACK', 'GND')], 'A', ['A 6V 600', 'BACK 600']],
     ['behind a relay, which is no part of the lead', [six, relay('A', 'OUT')], 'OUT', ['A 600', 'OUT 600']],
     ['a power supply at a connector', [terminal({ '1': 'IN', '2': 'GND' }), fuse('IN', 'VM')], 'VM', ['IN 600', 'VM 600']],
-    ['over VIN of the board, which keeps its own values', [six, fuse('A', 'VIN'), fuse('VIN', 'F')], 'F', ['A 6V 600', 'F 6V 600']],
+    ['over VIN of the board, which passes the current on', [six, fuse('A', 'VIN'), fuse('VIN', 'F')], 'F', ['A 6V 600', 'F 6V 600', 'VIN 600']],
     ['5V of the board, behind a fuse', [fuse('5V', 'F')], 'F', ['F 600']]
   ] satisfies ReadonlyArray<[string, Placed[], string, string[]]>)('%s', (_, placed, plus, expected) => {
     expect(netsOf(placed, servo(plus))).toEqual(expected);

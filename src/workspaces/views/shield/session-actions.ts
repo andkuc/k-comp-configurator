@@ -39,6 +39,7 @@ import {
   transformLocalToWorldUm,
   type ShieldCommand
 } from '../../../core/shield';
+import { getDerived } from '../../../store/derived';
 import { state } from '../../../store/state';
 import { equipHoleWithStandoffAction } from './session-mounting';
 
@@ -47,6 +48,17 @@ export interface ShieldActionHost {
   board: BoardProfile | null;
   execute(cmd: ShieldCommand): void;
 }
+
+/** The Shield with the modules and the circuit of the project as they are today. `existing` is the one so far, without it a new one starts. */
+export const syncWithProject = (board: BoardProfile, existing: ShieldDocument | null): ShieldDocument =>
+  syncHardwareAndCircuitToShield({
+    board,
+    catalog: CATALOG,
+    activeModules: state.active,
+    circuit: state.circuit,
+    existingShield: existing,
+    boardMa: getDerived().usbCurrent.total
+  }).doc;
 
 export function toggleSilkscreenQrAction(host: ShieldActionHost, text: string): void {
   if (!host.doc || !host.board) return;
@@ -154,17 +166,11 @@ export function changeModuleBridgeModeAction(
     ...host.doc,
     parts: host.doc.parts.map((p) => (p.id === partId ? { ...p, moduleBridgeMode: nextMode } : p))
   };
-  const synced = syncHardwareAndCircuitToShield({
-    board: host.board,
-    catalog: CATALOG,
-    activeModules: state.active,
-    circuit: state.circuit,
-    existingShield: patched
-  });
+  const synced = syncWithProject(host.board, patched);
   const prevDoc = host.doc;
   host.execute({
     label: `Switch Module Mode (${nextMode})`,
-    apply: () => synced.doc,
+    apply: () => synced,
     undo: () => prevDoc
   });
 }

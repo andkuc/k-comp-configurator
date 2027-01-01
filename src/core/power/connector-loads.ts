@@ -45,7 +45,8 @@ export interface Terminal {
 /** Nets at which a way begins or ends: with what lies behind them, or just the nets. */
 export type Terminals = ReadonlyArray<string | Terminal>;
 
-const terminalAt = (at: string | Terminal): Terminal => (typeof at === 'string' ? { net: at, stages: [], nets: [], positions: new Map() } : at);
+/** A net with nothing behind it, when it is not known more exactly. */
+export const terminalAt = (at: string | Terminal): Terminal => (typeof at === 'string' ? { net: at, stages: [], nets: [], positions: new Map() } : at);
 
 /** A signal pin of the board, which is a switch inside the chip: HIGH it feeds a load, LOW it is the way home. */
 export const pinTerminal = ({ id, label }: CircuitNetDef, level: 0 | 1): Terminal =>

@@ -19,7 +19,6 @@ import type {
   ShieldSilkscreenOptions,
   ShieldStandoffParams
 } from '../../../types';
-import { syncHardwareAndCircuitToShield } from '../../../core/circuit';
 import {
   EMPTY_GROUP_SELECTION,
   boardSupportsShield,
@@ -48,7 +47,6 @@ import {
   type ShieldDesign,
   type ShieldGroupSelection
 } from '../../../core/shield';
-import { CATALOG } from '../../../catalog';
 import { state } from '../../../store/state';
 import { setShield } from '../../../store/project';
 import { createSectionState } from './section/state';
@@ -106,18 +104,12 @@ export class ShieldSessionStore extends ShieldSessionViewState {
     // would add its parts a second time (#130). The same content (undo of something else) keeps them.
     if (this.doc && existing && existing !== this.doc && JSON.stringify(existing) !== JSON.stringify(this.doc)) this.commands.clear();
 
-    const synced = syncHardwareAndCircuitToShield({
-      board,
-      catalog: CATALOG,
-      activeModules: state.active,
-      circuit: state.circuit,
-      existingShield: existing
-    });
+    const synced = act.syncWithProject(board, existing);
 
     const isFresh = boardChanged || !this.doc || !existing || this.designReplaced;
     this.designReplaced = false;
-    this.doc = synced.doc;
-    setShield(synced.doc);
+    this.doc = synced;
+    setShield(synced);
     if (isFresh) {
       this.commands.clear();
       this.clearSelection();

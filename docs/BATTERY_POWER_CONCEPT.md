@@ -290,6 +290,7 @@ A source without wires offers two ways: to the jack of the board, or through the
 
 - **The DC jack has round holes of Ø3.2 mm** instead of slots of 1.0 × 3.0 mm, because no export knows slots yet (`#190`). Its third contact stays free: it opens when a plug goes in.
 - **A new connector goes to the edge of the Shield with its opening outwards** when there is room (`#192`). One that is on the Shield already stays; the coach says when something stands in front of it.
+- **The traces of the lead are as wide as the board needs them** (`#261`): every net from the connector to the input of the board, and those of the minus wire, carry the current the card of the battery counts, with all lamps and motors behind them.
 - **Not on the Tiny Arc Buddy:** its `VCC` is on no header of the Shield.
 
 ### 6.4 A Second Supply for Servos and Motors

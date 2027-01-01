@@ -28,17 +28,17 @@ export const isSignalNet = ({ scope, kind }: CircuitNetDef): boolean => scope ==
  * The loads that run only over signal pins: switched to HIGH a pin is the plus, switched to LOW it is the way home. A load whose
  * circuit is closed without a pin, like one behind a transistor, does not count: there the pin only controls or measures.
  */
-function listRunsOverPins(circuit: CircuitDocument, signals: ReadonlyArray<CircuitNetDef>): LoadRuns[] {
+function listRunsOverPins(board: BoardProfile, circuit: CircuitDocument, signals: ReadonlyArray<CircuitNetDef>): LoadRuns[] {
   const lows = signals.map((net) => pinTerminal(net, 0));
   const homes = [...listHomes(circuit), ...lows];
   return circuit.parts.filter((part) => loadMaOf(part) > 0).flatMap((part): LoadRuns[] => {
-    const { drawn, guesses } = listSupplies(circuit, [], part);
-    const supplies = [...drawn, ...guesses.flat()].filter(({ plus }) => !signals.some(({ id }) => id === plus));
-    if (supplies.some((supply) => findLoadCircuit(circuit, part, [supply.plus], supply.homes))) return [];
+    const { sources, rails, guesses } = listSupplies(board, circuit, [], part);
+    const supplies = [...sources, ...rails, ...guesses.flat()].filter(({ feeds }) => !feeds.some(({ net }) => signals.some(({ id }) => id === net)));
+    if (supplies.some((supply) => findLoadCircuit(circuit, part, supply.feeds, supply.homes))) return [];
     const load = loadAtConnector(part);
     const circuits = [
       ...signals.flatMap((net) => listLoadCircuits(circuit, load, [pinTerminal(net, 1)], homes)),
-      ...supplies.flatMap(({ plus }) => listLoadCircuits(circuit, load, [plus], lows))
+      ...supplies.flatMap(({ feeds }) => listLoadCircuits(circuit, load, feeds, lows))
     ];
     return [{ part, ma: load.ma, runs: circuits.map(({ positions }) => positions) }];
   });
@@ -48,7 +48,7 @@ function listRunsOverPins(circuit: CircuitDocument, signals: ReadonlyArray<Circu
 export function listPinLoads(board: BoardProfile, circuit: CircuitDocument | null | undefined): PinLoad[] {
   if (!circuit || circuit.boardId !== board.id) return [];
   const signals = circuit.nets.filter(isSignalNet);
-  const overPins = listRunsOverPins(circuit, signals);
+  const overPins = listRunsOverPins(board, circuit, signals);
   return signals.flatMap((net): PinLoad[] => {
     const loads = overPins.map((load) => ({ ...load, runs: load.runs.filter((run) => run.has(net.id)) })).filter(({ runs }) => runs.length > 0);
     const peak = pickPeak(loads);

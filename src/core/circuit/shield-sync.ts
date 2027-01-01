@@ -49,6 +49,8 @@ export interface ShieldSyncInput {
   readonly activeModules: ReadonlyArray<ActiveComponentInstance>;
   readonly circuit?: CircuitDocument | null;
   readonly existingShield?: ShieldDocument | null;
+  /** What the board draws, with all that hangs on it: the nets between a battery and the board carry it. Without it only the loads count that hang on the circuit. */
+  readonly boardMa?: number;
   /** Keep batteries, adapters and modules in a slot of the board: only for the schematic, which draws the whole circuit. */
   readonly includeOffBoard?: boolean;
 }
@@ -276,7 +278,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): { readon
 
   const moduleLoads = listModuleLoads(activeModules, (id) => compById.get(id));
   const supplied = own ? listOwnSupplyNets(own, moduleLoads) : new Map<string, OwnSupplyNet>();
-  const currents = own ? listLoadCurrents(own, moduleLoads) : new Map<string, number>();
+  const currents = own ? listLoadCurrents(board, own, input.boardMa ?? 0, moduleLoads) : new Map<string, number>();
   return {
     doc: {
       ...baseDoc,

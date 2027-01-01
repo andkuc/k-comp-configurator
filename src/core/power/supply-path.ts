@@ -4,11 +4,11 @@
 import type {
   BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, ConnectorLoad, SupplyLeadState, SupplyLoad, SupplyShort, SupplyStage
 } from '../../types';
-import { findInputAt, FIXED_RAIL_IDS, isSupplyNetId, resolveBoardNet } from '../board-nets';
-import { canSwitchOff, listLoadCircuits, loadAtConnector, loadMaOf, loadOfModule, pinTerminal, type Load, type LoadCircuit, type Terminal } from './connector-loads';
+import { FIXED_RAIL_IDS, isSupplyNetId, resolveBoardNet } from '../board-nets';
+import { canSwitchOff, listLoadCircuits, loadAtConnector, loadMaOf, loadOfModule, pinTerminal, type Load, type LoadCircuit, type Terminal, type Terminals } from './connector-loads';
 import { findSourceConnector, LOAD_CONNECTORS } from './connectors';
 import { pickPeak, type Draw } from './load-peak';
-import { groundReach, homesOf } from './load-supplies';
+import { feedsOf, findWayToBoard, groundReach, homesOf, listSourceCircuits } from './load-supplies';
 import { homesAtPins, isSignalNet, listPinLoads, runsFedByPins, type LoadRuns, type PinLoad } from './pin-loads';
 import { isSourcePart } from './source';
 import { findShort } from './source-short';
@@ -62,7 +62,7 @@ const toPlusWay = (way: Way<SupplyStage, unknown>): SupplyLead['plusWay'] => way
 
 /** What stands between a source and the loads at connectors. */
 interface SourceEnds {
-  readonly feeds: ReadonlyArray<Terminal | string>;
+  readonly feeds: Terminals;
   readonly homes: ReadonlyArray<Terminal>;
   /** The loads that have no way home but over a signal pin of the board, which leads to GND. */
   readonly pinLoads: ReadonlyArray<PinLoad>;
@@ -73,11 +73,9 @@ const homesOverPins = ({ homes, pinLoads }: SourceEnds, connector: CircuitPartIn
   homesAtPins(pinLoads, connector).flatMap((pin) => homes.filter(({ net }) => net === GND).map((gnd) =>
     ({ ...gnd, net: pin.net, stages: [...pin.stages, ...gnd.stages], positions: new Map([...gnd.positions, ...pin.positions]) })));
 
-/** The circuits of a load, the surest first, unless it hangs on a rail of the board: then its current is that of the board. */
-function circuitsFrom(ends: SourceEnds, circuit: CircuitDocument, connector: CircuitPartInstance): LoadCircuit[] {
-  const found = listLoadCircuits(circuit, loadAtConnector(connector), ends.feeds, [...ends.homes, ...homesOverPins(ends, connector)]);
-  return found[0]?.plus.nets.some((net) => FIXED_RAIL_IDS.includes(net)) ? [] : found;
-}
+/** The circuits of a load from the source, also those that lead home over a signal pin. */
+const circuitsFrom = (ends: SourceEnds, circuit: CircuitDocument, connector: CircuitPartInstance): LoadCircuit[] =>
+  listSourceCircuits(circuit, connector, ends.feeds, [...ends.homes, ...homesOverPins(ends, connector)]);
 
 /** For the board or a module. When its circuit is not closed, the wire home is missing: that is reported, and its current counts. */
 function runsOf(ends: SourceEnds, circuit: CircuitDocument, load: Load): Runs {
@@ -108,13 +106,6 @@ function findSilentConnector(circuit: CircuitDocument, source: CircuitPartInstan
   return circuit.parts.find((p) => p !== own && LOAD_CONNECTORS.includes(p.partDefId) && loadMaOf(p) === 0 && circuitsFrom(ends, circuit, p).length > 0)?.refDes;
 }
 
-/** Inputs that lie behind the first parts of another one: `VIN` of the K-Comp V2 gets the voltage of the jack through D2. */
-function netsBehindInput(board: BoardProfile, input: BoardPowerInput): string[] {
-  const isBehind = ({ stages }: BoardPowerInput): boolean =>
-    stages.length < input.stages.length && stages.every((s, i) => s.ref === input.stages[input.stages.length - stages.length + i].ref);
-  return (board.powerInputs ?? []).filter(isBehind).map((i) => resolveBoardNet(board, i.plusPin).id);
-}
-
 /** Where the two wires of a source lead. `loads` are the module pins that hang on nets of the circuit; the connectors stand in the circuit itself. */
 export function traceSupplyLead(
   board: BoardProfile,
@@ -122,7 +113,6 @@ export function traceSupplyLead(
   part: CircuitPartInstance,
   loads: ReadonlyArray<SupplyLoad> = []
 ): SupplyLead {
-  const inputAt = (netId: string): BoardPowerInput | undefined => findInputAt(board, netId);
   const isGround = (netId: string): boolean => netId === GND || loads.some((l) => l.groundNets.includes(netId));
   const loadAt = (netId: string): SupplyLoad | undefined => loads.find((l) => l.netId === netId);
   const plus = part.pinNets['+'];
@@ -138,9 +128,9 @@ export function traceSupplyLead(
   const reach = groundReach(circuit, minus, loads);
   const back = reach.find(({ net }) => net === GND);
   const atGnd = groundReach(circuit, GND, loads);
-  const way = findWay(circuit, plus, LEAD_STEPS, inputAt);
+  const way = findWayToBoard(board, circuit, part);
   const ends: SourceEnds = {
-    feeds: plus ? [...(way ? netsBehindInput(board, way.end).map((net) => ({ ...way, net, nets: [plus, ...way.nets] })) : []), plus] : [],
+    feeds: feedsOf(board, circuit, part),
     homes: homesOf(reach),
     pinLoads: listPinLoads(board, circuit)
   };

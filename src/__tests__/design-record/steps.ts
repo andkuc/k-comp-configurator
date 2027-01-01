@@ -16,7 +16,7 @@ import { listAdcPins } from '../../core/power';
 import { boardSupportsShield, cmdUpsertCopperZone, createDefaultGndZone, routeAirwire, runShieldPreflightCheck } from '../../core/shield';
 import * as api from '../../store/project';
 import type { BoardProfile, CircuitDocument, ComponentDef, ShieldDocument } from '../../types';
-import { state } from '../helpers/project-state';
+import { derive, state } from '../helpers/project-state';
 import { withFixedChance, type Dice } from './dice';
 
 type StepData = Readonly<Record<string, string | number | boolean>>;
@@ -214,7 +214,8 @@ const STEP_KINDS: Readonly<Record<string, StepKind>> = {
     weight: 2,
     choose: () => (boardSupportsShield(board()) ? {} : null),
     take: () => api.setShield(syncHardwareAndCircuitToShield({
-      board: board(), catalog: CATALOG, activeModules: state.active, circuit: state.circuit, existingShield: state.shield
+      board: board(), catalog: CATALOG, activeModules: state.active, circuit: state.circuit, existingShield: state.shield,
+      boardMa: derive().usbCurrent.total
     }).doc)
   }),
   pourGround: kind({

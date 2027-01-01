@@ -1,10 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #258 #262 Random circuits: the nets that carry the current of lamps and servos, and how much of it, against a calculation of every position of the switches on its own
+// #258 #261 #262 Random circuits: the nets that carry the current of the board, of lamps and servos, and how much of it, against a calculation of every position of the switches on its own
 import { expect, it } from 'vitest';
+import { BOARDS } from '../boards';
 import { listLoadCurrents } from '../core/circuit';
+import { resolveBoardNet } from '../core/board-nets';
+import { computeSupplyStatuses, listBoardLoads, listLoadCircuits, listWaysTo, loadAtConnector, loadMaOf } from '../core/power';
 import { currentMaInto, solveNetwork, type CurrentPath } from '../core/power/network';
-import type { SupplyLoad } from '../types';
+import type { CircuitPartInstance, SupplyLoad } from '../types';
 import { createDice } from './design-record/dice';
 import { battery, circuitOf, terminal, type Pins, type Placed } from './helpers/load-circuits';
 
@@ -71,8 +74,8 @@ const BACK: ReadonlyArray<Placed> = [battery('B', 'BACK'), ['fuse', { '1': 'BACK
 type Dice = ReturnType<typeof createDice>;
 
 /** Two to four switches, fuses and transistors between any of the nets. */
-function rollParts(dice: Dice): Placed[] {
-  const pins = (...names: string[]): Pins => Object.fromEntries(names.map((name) => [name, dice.pick(NETS)!]));
+function rollParts(dice: Dice, nets: ReadonlyArray<string> = NETS): Placed[] {
+  const pins = (...names: string[]): Pins => Object.fromEntries(names.map((name) => [name, dice.pick(nets)!]));
   const PARTS: ReadonlyArray<() => Placed[]> = [
     () => [['switch', pins('1', '2', '3')]],
     () => [['relay', pins('COM', 'NO', 'NC')]],
@@ -121,11 +124,53 @@ it('a net counts when the whole current can lead through it, and none counts tha
     // The circuit is not closed in any position. Then only the part of the way that is here counts, see load-currents.test.ts
     if (some.size === 0) continue;
     withCurrent++;
-    const counted = [...listLoadCurrents(circuitOf(...placed), servos).keys()].map((id) => id.slice(4));
+    const counted = [...listLoadCurrents(BOARDS['kcomp-v2'], circuitOf(...placed), 0, servos).keys()].map((id) => id.slice(4));
     expect(counted.filter((net) => !some.has(net)), `too many from ${from} to ${to} in ${JSON.stringify(placed)}`).toEqual([]);
     expect([...all].filter((net) => net !== 'GND' && !counted.includes(net)), `missing from ${from} to ${to} in ${JSON.stringify(placed)}`).toEqual([]);
   }
   expect(withCurrent).toBeGreaterThan(250);
+});
+
+it('the board at VIN: each net on its way carries its current, and no other one', () => {
+  const dice = createDice(261);
+  let withCurrent = 0;
+  for (let i = 0; i < 1500; i++) {
+    const placed: Placed[] = [battery('A'), ...BACK, ...rollParts(dice, [...NETS, 'VIN', 'VIN'])];
+    const { inPosition } = calculate(placed, { from: 'VIN', to: 'GND', ohm: LOAD_OHM, dropV: 0, oneWay: true });
+    const [some, all] = [union(inPosition.map((at) => at.some)), union(inPosition.map((at) => at.all))];
+    const counted = listLoadCurrents(BOARDS['kcomp-v2'], circuitOf(...placed), 500);
+    const nets = [...counted.keys()].map((id) => id.slice(4));
+    expect([...counted.values()].every((ma) => ma === 500)).toBe(true);
+    expect(nets.filter((net) => !some.has(net)), `too many in ${JSON.stringify(placed)}`).toEqual([]);
+    expect([...all].filter((net) => net !== 'GND' && !nets.includes(net)), `missing in ${JSON.stringify(placed)}`).toEqual([]);
+    if (all.size > 0) withCurrent++;
+  }
+  expect(withCurrent).toBeGreaterThan(250);
+});
+
+it('the plus of a battery carries what its card says, whatever hangs on it', () => {
+  const dice = createDice(1261);
+  const nets = ['BAT', 'BAT', 'VIN', 'DC_IN', '5V', 'GND', 'X', 'Y'];
+  const board = BOARDS['kcomp-v2'];
+  const inputs = (board.powerInputs ?? []).map(({ plusPin }) => resolveBoardNet(board, plusPin).id);
+  let compared = 0;
+  for (let i = 0; i < 3000; i++) {
+    const lamps = Array.from({ length: dice.below(4) }, () => terminal({ '1': dice.pick(nets)!, '2': dice.pick([...nets, 'GND', 'GND', 'GND'])! }, dice.pick([100, 200, 300])!));
+    const rolled = circuitOf(battery('BAT', 'BACK'), ['fuse', { '1': 'BACK', '2': 'GND' }], ...rollParts(dice, nets).filter(([id]) => id !== 'pnp' && id !== 'npn'), ...lamps);
+    // A lamp whose other wire is not drawn yet counts on the Shield, but not on the card
+    const isClosed = (part: CircuitPartInstance): boolean => listLoadCircuits(rolled, loadAtConnector(part), ['NET_BAT', ...inputs], ['NET_GND', 'NET_BACK']).length > 0;
+    const circuit = { ...rolled, parts: rolled.parts.filter((part) => loadMaOf(part) === 0 || isClosed(part)) };
+    const boardMa = 45 + listBoardLoads(board, circuit, []).reduce((sum, part) => sum + loadMaOf(part), 0);
+    const [{ report, short }] = computeSupplyStatuses(board, circuit, boardMa, []);
+    // The card knows no way to the board through a relay or a transistor yet (#268)
+    const isSwitched = listWaysTo(circuit, { ma: 0, plusNets: inputs, minusNets: [] }, ['NET_BAT']).some(({ stages }) => stages.some((stage) => stage?.kind === 'load-switch'));
+    if (!report || short || isSwitched) continue;
+    compared++;
+    const counted = listLoadCurrents(board, circuit, boardMa);
+    const text = JSON.stringify(circuit.parts.map(({ refDes, pinNets, params }) => [refDes, pinNets, params.loadMa]));
+    expect([counted.get('NET_BAT'), counted.get('NET_BACK')], text).toEqual([report.loadMa - report.ownMa, report.loadMa - report.ownMa]);
+  }
+  expect(compared).toBeGreaterThan(250);
 });
 
 it('several loads: a net gets the most that flows there in one of the positions', () => {
@@ -141,7 +186,7 @@ it('several loads: a net gets the most that flows there in one of the positions'
     if (loads.length < 2) continue;
     compared++;
     const placed = [...wires, ...loads.flatMap(({ lamps }) => lamps)];
-    const counted = listLoadCurrents(circuitOf(...placed), loads.flatMap(({ servos }) => servos));
+    const counted = listLoadCurrents(BOARDS['kcomp-v2'], circuitOf(...placed), 0, loads.flatMap(({ servos }) => servos));
     const most = (net: string, kind: keyof Carrying): number =>
       Math.max(...loads[0].inPosition.map((_, at) => loads.reduce((sum, { inPosition, ma }) => sum + (inPosition[at][kind].has(net) ? ma : 0), 0)));
     for (const net of union(loads.flatMap(({ inPosition }) => inPosition.map(({ some }) => some)))) {

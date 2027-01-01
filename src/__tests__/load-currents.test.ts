@@ -1,21 +1,28 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #234 #258 The current of a motor or a lamp at a connector: which nets carry it, and what the Shield does with that
+// #234 #258 #261 The current of the board and of a motor or a lamp at a connector: which nets carry it, and what the Shield does with that
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BOARDS } from '../boards';
+import { BOARDS, listBoards } from '../boards';
 import { CATALOG } from '../catalog';
+import { resolveBoardNet } from '../core/board-nets';
 import { addDiscretePart, createEmptyCircuit, listLoadCurrents, syncHardwareAndCircuitToShield, updateDiscretePartParams } from '../core/circuit';
 import { analyzeIpc2221Traces, getDefaultTraceWidthForNet } from '../core/shield';
 import { setLocale } from '../i18n/index';
 import { settingsStore } from '../store';
-import type { ActiveComponentInstance, CircuitDocument, CircuitPartInstance, ShieldDocument, ShieldNetDef, SupplyLoad } from '../types';
+import { dropDerived } from '../store/derived';
+import type { ActiveComponentInstance, BoardProfile, CircuitDocument, CircuitPartInstance, ShieldDocument, ShieldNetDef, SupplyLoad } from '../types';
 import { renderCircuitInspectorHtml } from '../ui/circuit/inspector-panel';
+import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { battery, circuitOf, motor, relay, resistor, terminal, type Pins, type Placed } from './helpers/load-circuits';
 import { derive, state, useBoard } from './helpers/project-state';
 
 const BOARD = BOARDS['kcomp-v2'];
-const currents = (...placed: ReadonlyArray<Placed>): Record<string, number> =>
-  Object.fromEntries([...listLoadCurrents(circuitOf(...placed))].map(([net, ma]) => [net.slice(4), ma]));
+/** With a board that draws `boardMa`. */
+const currentsOf = (boardMa: number, placed: ReadonlyArray<Placed>, modules: ReadonlyArray<SupplyLoad> = [], board: BoardProfile = BOARD): Record<string, number> =>
+  Object.fromEntries([...listLoadCurrents(board, circuitOf(...placed), boardMa, modules)].map(([net, ma]) => [net.slice(4), ma]));
+/** The loads alone. */
+const currents = (...placed: ReadonlyArray<Placed>): Record<string, number> => currentsOf(0, placed);
+const servoAt = (net: string, stallMa: number): SupplyLoad => ({ netId: `NET_${net}`, groundNets: ['NET_GND'], currentMa: 10, stallMa } as unknown as SupplyLoad);
 const slide = (first: string, middle: string, second: string): Placed => ['switch', { '1': first, '2': middle, '3': second }];
 const fuse = (a: string, b: string): Placed => ['fuse', { '1': a, '2': b }];
 const diode = (from: string, to: string): Placed => ['diode', { A: from, K: to }];
@@ -133,7 +140,7 @@ describe('every position in which the current flows', () => {
   it('a module that joins two grounds is such a way, too', () => {
     const circuit = circuitOf(battery('A', 'BACK'), ...motor('A', 'M', 3000));
     const driver = { groundNets: ['NET_BACK', 'NET_GND'] } as unknown as SupplyLoad;
-    expect([listLoadCurrents(circuit).get('NET_BACK'), listLoadCurrents(circuit, [driver]).get('NET_BACK')]).toEqual([undefined, 3000]);
+    expect([listLoadCurrents(BOARD, circuit, 0).get('NET_BACK'), listLoadCurrents(BOARD, circuit, 0, [driver]).get('NET_BACK')]).toEqual([undefined, 3000]);
   });
 
   it('what hangs beside the way is no supply', () => {
@@ -144,7 +151,7 @@ describe('every position in which the current flows', () => {
     expect([currents(...beside), currents(...[...beside].reverse())]).toEqual([{ IN: 800 }, { IN: 800 }]);
     // VIN gets its voltage from the battery, not the other way round
     expect(currents(battery('BAT'), fuse('BAT', 'F'), slide('F', 'VIN', 'X'), terminal({ '1': 'BAT', '2': 'GND' }, 800))).toEqual({ BAT: 800 });
-    expect(currents(battery('BAT'), fuse('BAT', 'F'), slide('F', 'VIN', 'X'), relay('VIN', 'OUT'), terminal({ '1': 'OUT', '2': 'GND' }, 800))).toEqual({ BAT: 800, F: 800, OUT: 800 });
+    expect(currents(battery('BAT'), fuse('BAT', 'F'), slide('F', 'VIN', 'X'), relay('VIN', 'OUT'), terminal({ '1': 'OUT', '2': 'GND' }, 800))).toEqual({ BAT: 800, F: 800, VIN: 800, OUT: 800 });
   });
 });
 
@@ -168,11 +175,67 @@ describe('loads that never run at the same time (#262)', () => {
   });
 
   it('two servos at a slide switch take turns, a battery each and the same way home do not', () => {
-    const servo = (net: string, stallMa: number): SupplyLoad => ({ netId: `NET_${net}`, groundNets: ['NET_GND'], currentMa: 10, stallMa } as unknown as SupplyLoad);
-    const at = (...placed: ReadonlyArray<Placed>): Record<string, number> =>
-      Object.fromEntries([...listLoadCurrents(circuitOf(...placed), [servo('A', 600), servo('B', 700)])].map(([net, ma]) => [net.slice(4), ma]));
+    const at = (...placed: ReadonlyArray<Placed>): Record<string, number> => currentsOf(0, placed, [servoAt('A', 600), servoAt('B', 700)]);
     expect(at(battery('BAT', 'BACK'), slide('A', 'BAT', 'B'), fuse('BACK', 'GND'))).toEqual({ BAT: 700, A: 600, B: 700, BACK: 700 });
     expect(at(battery('A', 'BACK'), battery('B', 'BACK'), fuse('BACK', 'GND'))).toEqual({ A: 600, B: 700, BACK: 1300 });
+  });
+});
+
+describe('the board is a load, too (#261)', () => {
+  const lamp = (net: string, ma = 2000): Placed => terminal({ '1': net, '2': 'GND' }, ma);
+
+  it.each([
+    ['VIN, behind switch and fuse', [battery('BAT'), slide('X', 'BAT', 'S'), fuse('S', 'VIN')], { BAT: 100, S: 100, VIN: 100 }],
+    ['VIN, with a lamp there', [battery('BAT'), fuse('BAT', 'VIN'), lamp('VIN')], { BAT: 2100, VIN: 2100 }],
+    ['the jack, and a lamp at VIN, which the board feeds from there', [battery('BAT'), fuse('BAT', 'DC_IN'), lamp('VIN')], { BAT: 2100, DC_IN: 2100, VIN: 2000 }],
+    ['5V over a diode', [battery('BAT'), diode('BAT', '5V')], { BAT: 100 }],
+    ['VIN, with a fuse in the minus wire', [battery('BAT', 'BACK'), fuse('BAT', 'VIN'), fuse('BACK', 'GND')], { BAT: 100, VIN: 100, BACK: 100 }],
+    ['VIN over a regulator', [battery('BAT'), ['lm78xx', { IN: 'BAT', OUT: 'REG', GND: 'GND' }], fuse('REG', 'VIN')], { BAT: 100, REG: 100, VIN: 100 }]
+  ] satisfies ReadonlyArray<[string, Placed[], Record<string, number>]>)('a battery at %s', (_, placed, expected) => {
+    expect(currentsOf(100, placed)).toEqual(expected);
+    expect(currentsOf(100, [...placed].reverse())).toEqual(expected);
+  });
+
+  it('a lamp at 5V counts once: its current is part of what the board draws', () => {
+    const at5V = [battery('BAT', 'BACK'), fuse('BAT', '5V'), fuse('BACK', 'GND')];
+    expect(currentsOf(2100, [...at5V, lamp('5V')])).toEqual({ BAT: 2100, BACK: 2100 });
+    expect(currentsOf(2100, [...at5V, relay('5V', 'OUT'), lamp('OUT')])).toEqual({ BAT: 2100, BACK: 2100, OUT: 2000 });
+    // The battery itself at 5 V
+    expect(currentsOf(2100, [battery('5V', 'BACK'), fuse('BACK', 'GND'), relay('5V', 'OUT'), lamp('OUT')])).toEqual({ BACK: 2100, OUT: 2000 });
+    // Before 5V it hangs on the battery and is no part of the board
+    expect(currentsOf(100, [...at5V, lamp('BAT')])).toEqual({ BAT: 2100, BACK: 2100 });
+  });
+
+  it('a servo behind a fuse at 5V has a supply of its own, so it counts beside the board', () => {
+    expect(currentsOf(100, [battery('BAT'), diode('BAT', '5V'), fuse('5V', 'K')], [servoAt('K', 600)])).toEqual({ BAT: 700, K: 600 });
+  });
+
+  it('at a slide switch the battery feeds the board or the lamp, and two batteries take turns', () => {
+    expect(currentsOf(500, [battery('BAT'), slide('VIN', 'BAT', 'OUT'), lamp('OUT', 300)])).toEqual({ BAT: 500, VIN: 500, OUT: 300 });
+    expect(currentsOf(500, [battery('A'), battery('B'), slide('A', 'M', 'B'), fuse('M', 'VIN')])).toEqual({ A: 500, B: 500, M: 500, VIN: 500 });
+  });
+
+  it('a battery at the jack feeds what hangs at VIN, also when one wire of the lamp is not drawn yet, and 5V behind VIN is no second supply', () => {
+    const atJack = [battery('BAT'), fuse('BAT', 'DC_IN')];
+    expect(currentsOf(100, [...atJack, terminal({ '1': 'VIN', '2': 'M' }, 300)])).toEqual({ BAT: 400, DC_IN: 400, VIN: 300 });
+    expect(currentsOf(100, [...atJack, lamp('VIN', 300), fuse('VIN', 'F'), fuse('F', '5V')])).toEqual({ BAT: 400, DC_IN: 400, VIN: 300 });
+  });
+
+  it('nothing without a way from a source to the board: then it runs on USB', () => {
+    expect(currentsOf(500, [battery('BAT'), ...motor('BAT', 'M', 300)])).toEqual({ BAT: 300, M: 300 });
+    // The plug at VIN can be a way in or a way out
+    expect(currentsOf(500, [terminal({ '1': 'IN', '2': 'GND' }), fuse('IN', 'VIN')])).toEqual({});
+    expect(currentsOf(500, [battery('BAT'), diode('VIN', 'BAT')])).toEqual({});
+    expect(currentsOf(500, [battery('BAT'), fuse('BAT', 'VIN'), fuse('BAT', 'GND')])).toEqual({});
+  });
+
+  it('a lamp at VIN needs its wide trace there also when nobody drew what feeds VIN', () => {
+    expect(currentsOf(500, [lamp('VIN')])).toEqual({ VIN: 2000 });
+  });
+
+  it.each(listBoards().flatMap((board) => (board.powerInputs ?? []).map((input) => [board, input] as const)))('$0.id: a battery at $1.id', (board, { plusPin }) => {
+    const input = resolveBoardNet(board, plusPin).id.slice(4);
+    expect(currentsOf(80, [battery('BAT', 'BACK'), fuse('BAT', 'F'), diode('F', input), fuse('BACK', 'GND')], [], board)).toMatchObject({ BAT: 80, F: 80, BACK: 80 });
   });
 });
 
@@ -238,6 +301,35 @@ describe('the Shield with a load', () => {
     const own = circuitOf(battery('A', 'BACK'), terminal({ '1': 'A', '2': 'BACK' }), ...motor('A', 'M', 3000));
     const driver = { instanceId: 'drv', compId: 'tb6612fng', pinMap: { GND: 'I2C1_GND' }, supplyNets: { M_VM: 'NET_A', M_GND: 'NET_BACK' } } as unknown as ActiveComponentInstance;
     expect([shieldOf(own), shieldOf(own, null, [driver])].map((doc) => netOf(doc, 'BACK').maxCurrentMa)).toEqual([undefined, 3000]);
+  });
+
+  it('the coach names the trace of the battery and of VIN that is too narrow for the board and its lamp, but none at 5V (#261)', () => {
+    const own = circuitOf(battery('BAT'), terminal({ '1': 'BAT', '2': 'GND' }), slide('X', 'BAT', 'S'), fuse('S', 'VIN'), terminal({ '1': 'VIN', '2': 'GND' }, 1500), terminal({ '1': '5V', '2': 'GND' }, 1500));
+    const { doc } = syncHardwareAndCircuitToShield({ board: BOARD, catalog: CATALOG, activeModules: [], circuit: own, boardMa: 1600 });
+    const traces = ['BAT', 'S', 'VIN', '5V', 'GND'].map((net, i) =>
+      ({ id: net, netId: `NET_${net}`, layer: 'F.Cu', x1Um: 0, y1Um: i * 5_000, x2Um: 10_000, y2Um: i * 5_000, widthUm: 406 }) as const);
+    expect(analyzeIpc2221Traces({ ...doc, traces }).issues.map((i) => i.title))
+      .toEqual(['VIN', 'BAT', 'S'].map((net) => `${netOf(doc, net).label}: 0.41 mm trace too narrow for 3.10 A`));
+    expect(getDefaultTraceWidthForNet(doc, 'NET_VIN')).toBe(getDefaultTraceWidthForNet(doc, 'NET_BAT'));
+  });
+
+  it('the view hands over what the board draws today, when it opens and when a module changes its place (#261)', () => {
+    const board = useBoard(BOARD.id);
+    state.active = [{ instanceId: 'm0', compId: 'bmp280', i2cHeader: null, pinMap: { VCC: 'PWR_5V', GND: 'PWR_GND1', SCL: 'TOP_SCL', SDA: 'TOP_SDA' }, customPos: null, rotation: 0 }];
+    state.circuit = circuitOf(battery('BAT'), terminal({ '1': 'BAT', '2': 'GND' }), slide('X', 'BAT', 'VIN'));
+    state.shield = null;
+    dropDerived();
+    const store = new ShieldSessionStore();
+    store.hydrateForBoard(board);
+    const alone = derive().usbCurrent.total;
+    expect(alone).toBeGreaterThan(20);
+    expect([netOf(store.doc!, 'BAT'), netOf(store.doc!, 'VIN')].map((net) => net.maxCurrentMa)).toEqual([alone, alone]);
+
+    state.circuit = circuitOf(battery('BAT'), terminal({ '1': 'BAT', '2': 'GND' }), slide('X', 'BAT', 'VIN'), terminal({ '1': '5V', '2': 'GND' }, 700));
+    dropDerived();
+    const module = store.doc!.parts.find((part) => part.role === 'module-bridge')!;
+    store.changeModuleBridgeMode(module.id, module.moduleBridgeMode === 'cable-breakout' ? 'socket-on-shield' : 'cable-breakout');
+    expect(netOf(store.doc!, 'BAT').maxCurrentMa).toBe(alone + 700);
   });
 
   it('the current goes when the value is emptied', () => {
