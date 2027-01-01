@@ -127,7 +127,7 @@ const DOUBTS: Partial<Record<SupplyStage['kind'], number>> = { 'load-switch': 1e
  */
 const lengthOf = ({ from: { stages: before, onBoard = [], nets: first }, stages, nets }: NetWay): number =>
   [...before, ...onBoard, ...stages].reduce((sum, { kind }) => sum + (DOUBTS[kind] ?? 0), first.length + onBoard.length + nets.length);
-const bySurest = (a: LoadCircuit, b: LoadCircuit): number => lengthOf(a.plus) + lengthOf(a.minus) - lengthOf(b.plus) - lengthOf(b.minus);
+export const bySurest = (a: LoadCircuit, b: LoadCircuit): number => lengthOf(a.plus) + lengthOf(a.minus) - lengthOf(b.plus) - lengthOf(b.minus);
 export const pickSurest = (ways: ReadonlyArray<NetWay>): NetWay | undefined => [...ways].sort((a, b) => lengthOf(a) - lengthOf(b))[0];
 
 /** All circuits of a load between `feeds` and `homes`, whatever else is closed with them. */

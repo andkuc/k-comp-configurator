@@ -69,10 +69,15 @@ function insertLeadPart(
   loadMa: number,
   loads: ReadonlyArray<SupplyLoad>
 ): CircuitDocument {
-  const { plusWay, input } = traceSupplyLead(board, doc, source, loads);
+  const lead = traceSupplyLead(board, doc, source, loads);
+  // A diode belongs where the battery would be charged, also when the current of the board takes another way
+  const charging = kind === 'diode' ? lead.charging : undefined;
+  const { plusWay, input } = charging ?? lead;
   const order = LEAD_PARTS.map((p) => p.kind as string);
   const spec = LEAD_PARTS.find((p) => p.kind === kind)!;
-  const before = plusWay.filter(({ stage }) => order.includes(stage.kind) && order.indexOf(stage.kind) < order.indexOf(kind)).at(-1);
+  // There it stands behind the parts that lead past the diode of the lead: in front of them it would be in the way of both
+  const past = charging?.plusWay.filter(({ stage }) => !lead.stages.some(({ ref }) => ref === stage.ref)) ?? [];
+  const before = past.at(-1) ?? plusWay.filter(({ stage }) => order.includes(stage.kind) && order.indexOf(stage.kind) < order.indexOf(kind)).at(-1);
   const upstream = before ? doc.parts.find((p) => p.refDes === before.stage.ref) : source;
   const upstreamPin = before ? Object.entries(upstream?.pinNets ?? {}).find(([, net]) => net === before.net)?.[0] : '+';
   const net = upstreamPin && upstream?.pinNets[upstreamPin];

@@ -202,6 +202,14 @@ export interface SupplyConsumer extends SupplyLoad {
 /** What a battery should have in its lead. */
 export type LeadProtection = 'fuse' | 'switch';
 
+/** A way on which another supply of the board (USB, an adapter) charges a battery, because no diode on it holds the current back. */
+export interface ChargingWay {
+  /** Reference designators of the parts on it: there can be another way with a diode beside it. */
+  readonly over: ReadonlyArray<string>;
+  /** The input of the board it comes from. Missing when it is a rail the board makes itself. */
+  readonly input?: BoardPowerInput;
+}
+
 /** Everything the app says about one supply. Card, warnings and lab sheet read it and calculate nothing themselves. */
 export interface SupplyReport {
   readonly source: SupplySource;
@@ -239,6 +247,8 @@ export interface SupplyReport {
   readonly betterPack: string | null;
   /** The regulator that gets hottest, with a fresh source. */
   readonly heat: { readonly ref: string; readonly watts: number; readonly riseK: number } | null;
+  /** Only for batteries: the way on which one gets charged from an input of the board (SUP-04). */
+  readonly charging?: ChargingWay;
   /** Only for batteries: what is missing in the lead (SUP-08). */
   readonly missingInLead: ReadonlyArray<LeadProtection>;
   readonly findings: ReadonlyArray<SupplyFinding>;
@@ -304,8 +314,8 @@ export interface SuppliedRail {
   readonly net: CircuitNetDef;
   /** The most a fresh source brings there. */
   readonly freshV: number;
-  /** False for a battery with a way there without a diode: as soon as the board runs on something else, its regulator charges the battery. */
-  readonly isProtected: boolean;
+  /** Only for batteries: as soon as the board runs on something else, its regulator charges the battery on this way (SUP-13). */
+  readonly charging?: ChargingWay;
 }
 
 /** One source of the circuit and what became of it. */

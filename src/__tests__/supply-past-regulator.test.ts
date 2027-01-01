@@ -10,7 +10,7 @@ import { setLocale, setLocaleAsync } from '../i18n/index';
 import { settingsStore } from '../store';
 import type { SupplyStatus } from '../types';
 import { createDice } from './design-record/dice';
-import { contactsOf, netsFrom } from './helpers/contacts';
+import { contactsOf, netsFrom, type Contact } from './helpers/contacts';
 import { battery, circuitOf, relay, terminal, type Placed } from './helpers/load-circuits';
 import { useBoard } from './helpers/project-state';
 import { showSupplyCard, summaryOf, textOf, warningsOfSource } from './helpers/supply-card';
@@ -26,10 +26,10 @@ const lamp = (plus: string): Placed => terminal({ '1': plus, '2': 'GND' }, 100);
 const lm317 = (from: string, to: string): Placed => ['lm317', { IN: from, OUT: to, ADJ: 'ADJ' }];
 
 const statusOf = (...placed: ReadonlyArray<Placed>): SupplyStatus => computeSupplyStatuses(BOARDS['kcomp-v2'], circuitOf(...placed), 45, [])[0];
-/** `connected 3V3 2.9 protected`: the state, the rail that is fed, the voltage there, and whether a diode is on the way. */
+/** `connected 3V3 2.9 protected`: the state, the rail that is fed, the voltage there, and whether a diode holds the current of the board back. */
 const railOf = (...placed: ReadonlyArray<Placed>): string => {
   const { state, rail } = statusOf(...placed);
-  return [state, ...(rail ? [rail.net.label, rail.freshV.toFixed(1), rail.isProtected ? 'protected' : 'charged'] : [])].join(' ');
+  return [state, ...(rail ? [rail.net.label, rail.freshV.toFixed(1), rail.charging ? 'charged' : 'protected'] : [])].join(' ');
 };
 const shown = (...placed: ReadonlyArray<Placed>): { card: string; text: string; warnings: unknown[]; className: string } => {
   const card = showSupplyCard(circuitOf(...placed));
@@ -67,6 +67,7 @@ describe('a battery at 3.3 V of the K-Comp V2', () => {
     ['behind a diode', 'connected 3V3 2.9 protected', [two('BAT'), fuse('BAT', 'F'), diode('F', '3V3')]],
     ['behind a diode with a relay beside it', 'connected 3V3 3.2 charged', [two('BAT'), diode('BAT', '3V3'), relay('BAT', '3V3')]],
     ['behind a diode with two fuses beside it', 'connected 3V3 3.2 charged', [two('BAT'), diode('BAT', '3V3'), fuse('BAT', 'F'), fuse('F', '3V3')]],
+    ['behind a diode with another one beside it the wrong way round', 'connected 3V3 2.9 charged', [two('BAT'), diode('BAT', '3V3'), diode('3V3', 'BAT')]],
     ['with a diode in the minus wire', 'connected 3V3 2.9 protected', [two('3V3', 'BACK'), diode('GND', 'BACK')]],
     ['behind a diode, and 5 V behind a fuse', 'connected 3V3 2.9 protected', [two('BAT'), diode('BAT', '3V3'), fuse('BAT', '5V')]],
     ['without its minus wire', 'no-gnd', [two('3V3', 'BACK')]],
@@ -83,9 +84,9 @@ describe('a battery at 3.3 V of the K-Comp V2', () => {
     expect(statusOf(two('BAT'), slide('S', 'BAT'), fuse('S', '3V3')).leadRefs).toEqual(['SW1', 'F1']);
     const adjustable = statusOf(battery('BAT'), lm317('BAT', '3V3'));
     expect([adjustable.state, adjustable.rail, adjustable.unknownBehind]).toEqual(['open', undefined, ['U1']]);
-    // A diode beside it is the way the app can calculate
+    // A diode beside it is the way the app can calculate, but the LM317 lets the current of the board back
     const beside = statusOf(two('BAT'), lm317('BAT', '3V3'), diode('BAT', '3V3'));
-    expect([beside.rail?.isProtected, beside.unknownBehind]).toEqual([true, undefined]);
+    expect([beside.rail?.charging, beside.rail?.freshV.toFixed(1), beside.unknownBehind]).toEqual([{ over: ['U1'] }, '2.9', undefined]);
   });
 });
 
@@ -154,15 +155,16 @@ it('random circuits: the rail is fed, with or without a diode, exactly when some
     const moving = parts.filter((p) => p.partDefId !== 'fuse' && p.partDefId !== 'diode');
     const found = new Set<string>();
     for (let choice = 0; choice < 2 ** moving.length; choice++) {
-      const closed = (withDiodes: boolean) => parts.filter((p) => withDiodes || p.partDefId !== 'diode').flatMap((p) => contactsOf(p, ((choice >> Math.max(0, moving.indexOf(p))) & 1) as 0 | 1));
+      const at = (p: (typeof parts)[number]): 0 | 1 => ((choice >> Math.max(0, moving.indexOf(p))) & 1) as 0 | 1;
       // What leads on from 5 V is no way of the battery to 3.3 V
-      const isFed = (withDiodes: boolean) => netsFrom('NET_BAT', closed(withDiodes).filter(([from]) => from !== 'NET_5V')).has('NET_3V3')
-        && netsFrom('NET_GND', closed(withDiodes), source.pinNets['-']).has(source.pinNets['-']);
-      if (isFed(false)) found.add('charged');
-      else if (isFed(true)) found.add('protected');
+      const isFed = (closed: ReadonlyArray<Contact>) => netsFrom('NET_BAT', closed.filter(([from]) => from !== 'NET_5V')).has('NET_3V3')
+        && netsFrom('NET_GND', closed, source.pinNets['-']).has(source.pinNets['-']);
+      if (isFed(parts.flatMap((p) => contactsOf(p, at(p))))) found.add('fed');
+      // The current that charges the battery takes a diode the other way round
+      if (isFed(parts.flatMap((p) => contactsOf(p, at(p)).map(([a, b]): Contact => (p.partDefId === 'diode' ? [b, a] : [a, b]))))) found.add('charged');
     }
-    const expected = found.has('charged') ? 'charged' : found.has('protected') ? 'protected' : 'not at all';
-    expect(rail ? (rail.isProtected ? 'protected' : 'charged') : 'not at all', JSON.stringify(placed)).toBe(expected);
+    const expected = !found.has('fed') ? 'not at all' : found.has('charged') ? 'charged' : 'protected';
+    expect(rail ? (rail.charging ? 'charged' : 'protected') : 'not at all', JSON.stringify(placed)).toBe(expected);
     counts[expected]++;
   }
   for (const count of Object.values(counts)) expect(count, JSON.stringify(counts)).toBeGreaterThan(30);

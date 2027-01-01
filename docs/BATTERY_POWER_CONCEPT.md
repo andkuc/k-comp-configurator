@@ -414,7 +414,7 @@ Three small, behavior-preserving steps, all done. Without them the battery would
 | `SUP-01` ✓ | error | Nominal voltage below what the input, the servo or the driver needs (4 or 5 AA at the jack, 3 AA at a servo). A driver below 4.5 V: warning, it works with less current | the smallest AA pack that works here |
 | `SUP-02` ✓ | warning | Clean 5 V for less than half of the capacity (6 AA, 9 V block) | the same |
 | `SUP-03` ✓ | error | Fresh pack at or above the limit of a pin (4 AA alkaline on `5V`, 5 AA at a servo). Only the motors behind a driver get too much: warning | for servos and motors a pack that fits |
-| `SUP-04` ✓ | error | Battery without a diode on its way (on `VIN` or `5V`) | insert 1N5819 (button) |
+| `SUP-04` ✓ | error | Battery with a way to `VIN` or `5V` that has no diode, in any position of the switches. The text names the parts on it | insert 1N5819 on that way (button) |
 | `SUP-05` ✓ | warning | Load too high for the pack (9 V block with servo or motor) | AA pack, second supply (button, also for the USB warning) |
 | `SUP-06` ✓ | warning | Regulator more than 60 K above room temperature | fewer cells, less current, heat sink |
 | `SUP-07` ✓ | error | Minus of a source that feeds the board does not lead to GND, or a second supply has no common GND: minus of the source or the ground pin of a module is missing | connect GND (button for a second supply) |
@@ -423,13 +423,14 @@ Three small, behavior-preserving steps, all done. Without them the battery would
 | `SUP-10` ✓ | error | Plus and minus of a source are joined without a load between them: by a wire, a fuse, a diode or a regulator all the time, or as soon as a switch, a button, a transistor or a relay closes the way. The text names the parts on it | – |
 | `SUP-11` ✓ | error | Plus and minus of a source are swapped, also behind switch, fuse, diode and regulator | change the wires over |
 | `SUP-12` ✓ | error | More voltage arrives at 5 V or 3.3 V of the board than the rail takes, on whatever way. The text names rail, limit, voltage, source and the parts in between | – |
-| `SUP-13` ✓ | error | Battery without a diode at a rail of the board that is no input (3.3 V of the K-Comp V2 and the ESP32-S3): as soon as the board runs on USB or an adapter, its regulator charges the battery | the input for a battery: DC jack or 5 V pin |
+| `SUP-13` ✓ | error | Battery with a way without a diode to a rail of the board that is no input (3.3 V of the K-Comp V2 and the ESP32-S3): as soon as the board runs on USB or an adapter, its regulator charges the battery | the input for a battery: DC jack or 5 V pin |
 | `HOL-01` ✓ | warning | Screwed, but hole positions were not measured or taken from a data sheet | measuring card |
 | `HOL-02` ✓ | warning | Pack heavier than 100 g on a Shield without standoffs (6 AA: 138 g cells alone) | standoffs, or beside the board |
 | `HOL-03` ✓ | hint | Cells cannot be taken out: a board or a part is in the way, or half of them lie below the holder (two layers) | – |
 
 - `SUP-01` compares the nominal voltage, because a fresh pack loses its extra tenths within minutes: 5 AA have 8.0 V when fresh and would pass.
 - With `SUP-01` or `SUP-03` the pack has to be replaced anyway, so run time and heat are not reported as well.
+- `SUP-04` and `SUP-13` ask one question (`#271`): can a current from the board get into the plus of the battery? It flows the other way round, so the app turns every diode of the circuit round and looks what the battery reaches then. A relay, a button, a fuse, a shunt or a second diode the wrong way round beside the diode lets it through, and so does a way from the jack to `VIN` past the D2 of the board. The voltage the board gets has nothing to do with this: that follows the surest way.
 - `SUP-08` stands only in the card. It changes no light and is not among the warnings, because such a lead works. A relay, a transistor or a button in the lead takes the battery off as well, so then no switch is missing.
 - **What lies in the lead of a source** (`#268`): fuse, slide switch, diode, regulator, relay, transistor and button, in the plus and in the minus wire, to the board as to a servo or a connector. When one of the last three switches the board, the card says so. Behind an LM317, a coil or a resistor nobody calculates the voltage: the card names the part (`unknownBehind`) and says nothing about what hangs there.
 - `SUP-10` (`#259`) is no finding of the report, because a source without a report can be shorted, too: it stands beside it (`short`). While it is always closed, the card says nothing else. Two buttons, transistors or relays that have to close at once are no short circuit: every half of a motor bridge could do that, and the program takes care. They are one when something can run only while they are closed, as behind a relay in the plus and one in the minus wire (`#268`). A coil counts as a load.

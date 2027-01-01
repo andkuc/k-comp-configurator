@@ -91,9 +91,10 @@ const fedRail = ({ rail, raises = [] }: SupplyStatus): SuppliedRail | null => (r
 /** A battery without a diode at 3.3 V, and where it belongs. */
 function chargedText(board: BoardProfile, status: SupplyStatus): string | null {
   const rail = fedRail(status);
-  if (!rail || rail.isProtected) return null;
+  if (!rail?.charging) return null;
   const [input] = board.powerInputs ?? [];
-  return [t('supply.sup13', { ref: status.refDes, rail: rail.net.label }), input ? t('supply.useInput', { input: inputLabel(board, input) }) : ''].filter(Boolean).join(' ');
+  const { over } = rail.charging;
+  return [t(over.length > 0 ? 'supply.sup13Over' : 'supply.sup13', { ref: status.refDes, rail: rail.net.label, parts: over.join(', ') }), input ? t('supply.useInput', { input: inputLabel(board, input) }) : ''].filter(Boolean).join(' ');
 }
 
 /** Everything its wires do wrong, the finding of the report not included. While it is always shorted, it brings no voltage anywhere. */
@@ -109,7 +110,7 @@ export function supplyNotes(status: SupplyStatus): string[] {
   const rail = fedRail(status);
   return [
     ...(unknownBehind ? [t('supply.unknownBehind', { parts: unknownBehind.join(', ') })] : []),
-    ...(rail?.isProtected ? [t('supply.atRail', { rail: rail.net.label, volts: formatNumber(rail.freshV, 1) })] : [])
+    ...(rail && !rail.charging ? [t('supply.atRail', { rail: rail.net.label, volts: formatNumber(rail.freshV, 1) })] : [])
   ];
 }
 
@@ -168,7 +169,8 @@ export function supplyFindingText(board: BoardProfile, status: SupplyStatus, r: 
   const values = {
     ref: status.refDes,
     value: sourceLabel(r.source),
-    input: r.input ? inputLabel(board, r.input) : '',
+    input: r.input ? inputLabel(board, (finding.id === 'SUP-04' ? r.charging?.input : undefined) ?? r.input) : '',
+    parts: r.charging?.over.join(', ') ?? '',
     nominal: formatVolts(r.nominalV),
     needed: formatVolts(r.requiredV),
     rail: r.input ? railLabel(board, r.input) : '',
@@ -186,7 +188,7 @@ export function supplyFindingText(board: BoardProfile, status: SupplyStatus, r: 
     'SUP-01': 'supply.sup01',
     'SUP-02': 'supply.sup02',
     'SUP-03': 'supply.sup03',
-    'SUP-04': 'supply.sup04',
+    'SUP-04': r.charging?.over.length ? 'supply.sup04Over' : 'supply.sup04',
     'SUP-05': r.loadLimitRef ? 'supply.sup05Fuse' : 'supply.sup05',
     'SUP-06': 'supply.sup06',
     'SUP-08': r.missingInLead.length > 1 ? 'supply.sup08' : r.missingInLead[0] === 'fuse' ? 'supply.sup08Fuse' : 'supply.sup08Switch'

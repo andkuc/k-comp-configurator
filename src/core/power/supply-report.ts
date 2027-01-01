@@ -5,6 +5,7 @@ import type {
   BatteryMonitor,
   BoardPowerInput,
   BoardProfile,
+  ChargingWay,
   CellModel,
   CircuitDocument,
   CircuitPartInstance,
@@ -48,6 +49,8 @@ export interface SupplySetup {
   readonly input?: BoardPowerInput;
   /** The positions of the switches in which the source feeds the board. Without them it always does. */
   readonly boardRuns?: Branch['runs'];
+  /** The way on which the board can charge the source. */
+  readonly charging?: ChargingWay;
   /** Servos and motors that hang on the source. */
   readonly loads?: ReadonlyArray<Pick<LoadLead, 'load' | 'stages' | 'hasWayBack' | 'runs'>>;
   readonly connectors?: ReadonlyArray<Pick<ConnectorLead, 'load' | 'stages' | 'runs'>>;
@@ -165,12 +168,15 @@ function findMissingGnd({ hasCommonGnd = true, loads = [] }: SupplySetup, consum
   return out;
 }
 
+/** Current that gets back into an adapter does no harm. */
+const chargingOf = (source: SupplySource, charging?: ChargingWay): { readonly charging?: ChargingWay } =>
+  (charging && source.kind === 'battery' ? { charging: { over: charging.over, ...(charging.input ? { input: charging.input } : {}) } } : {});
+
 /** `boardV`: the source voltage the board needs. */
-function findProblems(r: Draft, stages: ReadonlyArray<SupplyStage>, boardV: number): SupplyFinding[] {
+function findProblems(r: Draft, boardV: number): SupplyFinding[] {
   const wrongVoltage = [findTooWeak(r, boardV), findTooStrong(r)].filter((f) => f !== null);
   const out: SupplyFinding[] = [...wrongVoltage];
-  // The diode keeps USB away from the battery; a source that only feeds modules never meets USB.
-  if (r.input && r.source.kind === 'battery' && !stages.some((s) => s.kind === 'diode')) out.push({ id: 'SUP-04', severity: 'error' });
+  if (r.charging) out.push({ id: 'SUP-04', severity: 'error' });
   // With the wrong voltage the pack has to be replaced anyway; its run time and heat would only distract.
   if (wrongVoltage.some((f) => f.severity === 'error')) return out;
   if (r.cleanShare < MIN_CLEAN_SHARE && !wrongVoltage.some((f) => f.id === 'SUP-01')) out.push({ id: 'SUP-02', severity: 'warning' });
@@ -302,10 +308,11 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
     cleanShare,
     runtime,
     heat: hottestRegulator(branches, fresh, split),
+    ...chargingOf(source, setup.charging),
     missingInLead: findMissingInLead(source, input ? lead : null, motors)
   };
   // Without a common ground nothing works, whatever the voltage.
-  return { ...draft, findings: [...findMissingGnd(setup, draft.consumers), ...findProblems(draft, stages, boardV)] };
+  return { ...draft, findings: [...findMissingGnd(setup, draft.consumers), ...findProblems(draft, boardV)] };
 }
 
 /** The code warns this much before the rail loses its full voltage, so there is time to change the cells. */
@@ -329,7 +336,7 @@ function findBatteryMonitor(board: BoardProfile, circuit: CircuitDocument, part:
 function suppliedRail(circuit: CircuitDocument, source: SupplySource, { rail }: SupplyLead): Pick<SupplyStatus, 'rail'> {
   const net = circuit.nets.find(({ id }) => id === rail?.netId);
   if (!rail || !net) return {};
-  return { rail: { net, freshV: behindLead(rail.stages, sourceVoltages(source).fresh), isProtected: source.kind !== 'battery' || rail.hasDiode } };
+  return { rail: { net, freshV: behindLead(rail.stages, sourceVoltages(source).fresh), ...chargingOf(source, rail.charging) } };
 }
 
 /**
@@ -371,6 +378,7 @@ export function computeSupplyStatuses(
       lead: lead.stages,
       input: lead.input,
       boardRuns: lead.runs,
+      charging: lead.charging,
       loads: lead.loads,
       connectors: lead.connectors,
       hasCommonGnd: lead.hasCommonGnd,
