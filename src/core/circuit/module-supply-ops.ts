@@ -11,7 +11,7 @@ import { headerNets, nearestHeaderPin } from './header-pins';
 import { insertLeadParts, spotBelow, TURNED_LABEL_ROOM, turnOf } from './supply-ops';
 
 const GND = 'NET_GND';
-/** Usual name of a motor supply in circuit diagrams; the schematic and the Shield show it. */
+/** Usual name of a motor supply in circuit diagrams; the canvas and the Shield show it. */
 const MOTOR_NET_LABEL = 'VMOT';
 
 export interface ModuleSource {

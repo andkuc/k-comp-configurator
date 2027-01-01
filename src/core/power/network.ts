@@ -15,7 +15,7 @@ export interface CurrentPath {
   readonly gate?: { readonly plus: string; readonly minus: string; readonly volts: number };
 }
 
-export type Solution =
+type Solution =
   | { readonly voltages: ReadonlyMap<string, number>; readonly conducting: ReadonlySet<CurrentPath> }
   /** A MOSFET that switches off when it is on, and on when it is off. */
   | { readonly undecided: CurrentPath };
@@ -115,6 +115,3 @@ export function currentMaInto(netId: string, path: CurrentPath, { voltages, cond
   const forward = ((voltages.get(path.from)! - voltages.get(path.to)! - path.dropV) / path.ohm) * 1000;
   return path.to === netId ? forward : -forward;
 }
-
-/** The current through a path, in either direction. */
-export const currentMaOf = (path: CurrentPath, solution: Settled): number => Math.abs(currentMaInto(path.to, path, solution));

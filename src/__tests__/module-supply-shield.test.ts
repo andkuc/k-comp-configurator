@@ -1,16 +1,16 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// #194 #258 The second supply on the Shield, in the schematic and on the lab sheet: a net of its own up to the servo, never 5 V
+// #194 #258 The second supply on the Shield and on the lab sheet: a net of its own up to the servo, never 5 V
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { CATALOG } from '../catalog';
 import {
-  addDiscretePart, assignPartPinNet, connectModulesToShield, connectToJack, createEmptyCircuit, insertLeadParts, measureCircuit, resolvePartChoice,
+  addDiscretePart, assignPartPinNet, connectModulesToShield, connectToJack, createEmptyCircuit, insertLeadParts, resolvePartChoice,
   syncHardwareAndCircuitToShield, wireModuleSource
 } from '../core/circuit';
 import { connectModuleToSource, disconnectModuleFromSource } from '../core/hardware';
 import {
-  computeShieldConnectivity, getAutoSilkscreenLabels, getDefaultTraceWidthForNet, renderAutoSchematicSvg, resolveAllPads, runShieldErc
+  computeShieldConnectivity, getAutoSilkscreenLabels, getDefaultTraceWidthForNet, resolveAllPads, runShieldErc
 } from '../core/shield';
 import { addComponent } from '../store/project';
 import type { ActiveComponentInstance, PlacedShieldPart, ShieldDocument, ShieldNetDef } from '../types';
@@ -47,8 +47,8 @@ async function design(boardId: string, modules: string[], opts: { order?: Readon
   state.circuit = doc;
 }
 
-const shieldOf = (includeOffBoard = false, existingShield: ShieldDocument | null = null): ShieldDocument =>
-  syncHardwareAndCircuitToShield({ board: BOARDS[state.boardId], catalog: CATALOG, activeModules: state.active, circuit: state.circuit, includeOffBoard, existingShield }).doc;
+const shieldOf = (existingShield: ShieldDocument | null = null): ShieldDocument =>
+  syncHardwareAndCircuitToShield({ board: BOARDS[state.boardId], catalog: CATALOG, activeModules: state.active, circuit: state.circuit, existingShield }).doc;
 const moduleOf = (doc: ShieldDocument, compId: string): PlacedShieldPart => doc.parts.find((p) => p.sourceModuleCompId === compId)!;
 /** The net of a module pin, looked up by the name of its pad. */
 const netAt = (doc: ShieldDocument, compId: string, padName: string): ShieldNetDef | undefined => {
@@ -79,9 +79,6 @@ describe('the net of a servo with its own battery on the Shield', () => {
     expect(Object.values(plug.padNets).sort()).toEqual([plugNet.id, 'NET_GND'].sort());
     expect(Object.values(sw.padNets)).toEqual(expect.arrayContaining([plugNet.id, servoNet.id]));
     expect(Object.values(sw.padNets)).not.toContain('NET_5V');
-    // The multimeter knows the voltage of the battery, also behind the switch.
-    const { nets } = measureCircuit(BOARDS['kcomp-v2'], state.circuit!);
-    expect([nets.get(plugNet.id)!.voltageV, +nets.get(servoNet.id)!.voltageV.toFixed(1)]).toEqual([6, 6]);
   });
 
   it('a motor at a terminal on the same battery comes on top of the servo (#234)', async () => {
@@ -98,12 +95,12 @@ describe('the net of a servo with its own battery on the Shield', () => {
     expect(names(doc)).toEqual(['Servo SG90 (180°):J1']);
     const source = state.circuit!.parts[0];
     state.circuit = connectModulesToShield(state.circuit!, BOARDS['kcomp-v2'], source.id, 'terminal', derive().supplyLoads);
-    const next = shieldOf(false, doc);
+    const next = shieldOf(doc);
     expect(new Set(names(next).map((n) => n.split(':')[1])).size).toBe(2);
     expect(next.parts.find((p) => p.sourceCircuitPartId && p.refDes === 'J1')?.partDefId).toBe('terminal');
     // Same place as before, and a second sync changes nothing any more.
     expect([moduleOf(next, 'sg90-180').refDes, moduleOf(next, 'sg90-180').xUm]).toEqual(['J2', moduleOf(doc, 'sg90-180').xUm]);
-    expect(shieldOf(false, next).parts).toEqual(next.parts);
+    expect(shieldOf(next).parts).toEqual(next.parts);
     expect(names(shieldOf())).toEqual(names(next));
   });
 
@@ -119,7 +116,7 @@ describe('the net of a servo with its own battery on the Shield', () => {
     await design('kcomp-v2', ['sg90-180']);
     const doc = shieldOf();
     disconnectModuleFromSource(state, state.active[0]);
-    const next = shieldOf(false, doc);
+    const next = shieldOf(doc);
     expect(netAt(next, 'sg90-180', '5V')!.id).toBe('NET_5V');
     expect(moduleOf(next, 'sg90-180')).toMatchObject({ id: moduleOf(doc, 'sg90-180').id, xUm: moduleOf(doc, 'sg90-180').xUm });
   });
@@ -164,7 +161,7 @@ describe('every net that carries the current of a module, and its voltage (#258)
   const servo = (plus: string): ActiveComponentInstance => moduleAt('sg90-180', { '5V': plus }, { PWM: 'D9', GND: 'PWR_GND1' });
   /** `VM 6V 600`: the net, its voltage when it is the plus wire of a supply of its own, and its current. */
   const netsOf = (placed: ReadonlyArray<Placed>, ...activeModules: ActiveComponentInstance[]): string[] =>
-    syncHardwareAndCircuitToShield({ board: BOARDS['kcomp-v2'], catalog: CATALOG, activeModules, circuit: circuitOf(...placed), includeOffBoard: true, existingShield: null }).doc.nets
+    syncHardwareAndCircuitToShield({ board: BOARDS['kcomp-v2'], catalog: CATALOG, activeModules, circuit: circuitOf(...placed), existingShield: null }).doc.nets
       .filter((n) => n.ownSupply || n.maxCurrentMa !== undefined)
       .map((n) => [n.label, ...(n.ownSupply ? [`${n.nominalVoltageV}V`] : []), n.maxCurrentMa].join(' ').trim()).sort();
 
@@ -196,22 +193,6 @@ describe('every net that carries the current of a module, and its voltage (#258)
 
   it('home over a wire of its own to the minus of the battery', () => {
     expect(netsOf([battery('A', 'BACK')], moduleAt('sg90-180', { '5V': 'A', GND: 'BACK' }, { PWM: 'D9' }))).toEqual(['A 6V 600', 'BACK 600']);
-  });
-});
-
-describe('schematic', () => {
-  it.each(BOTH)('draws battery and servo, with the net in the colour of a supply and 6 V on it (%s)', async (boardId) => {
-    await design(boardId, ['sg90-180']);
-    const doc = shieldOf(true);
-    const board = BOARDS[boardId];
-    const meter = measureCircuit(board, state.circuit!);
-    const svg = new DOMParser().parseFromString(String(renderAutoSchematicSvg(doc, board, { lightTheme: true, meter })), 'image/svg+xml');
-    const labels = [...svg.querySelectorAll('text')].filter((el) => el.textContent!.includes('VMOT'));
-    expect(labels).toHaveLength(2);
-    for (const el of labels) {
-      expect(el.textContent).toContain('6.00V');
-      expect(el.getAttribute('fill')).toBe('#dc2626');
-    }
   });
 });
 

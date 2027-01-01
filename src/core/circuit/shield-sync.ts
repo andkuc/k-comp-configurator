@@ -51,8 +51,6 @@ export interface ShieldSyncInput {
   readonly existingShield?: ShieldDocument | null;
   /** What the board draws, with all that hangs on it: the nets between a battery and the board carry it. Without it only the loads count that hang on the circuit. */
   readonly boardMa?: number;
-  /** Keep batteries, adapters and modules in a slot of the board: only for the schematic, which draws the whole circuit. */
-  readonly includeOffBoard?: boolean;
 }
 
 function ensureSyncedModuleFootprint(
@@ -139,7 +137,7 @@ function toModulePart(
   const wiredPins = def.pins.filter((p) => netOfPin(p.id) !== null);
   const usedPins = wiredPins.length > 0 ? wiredPins : def.pins.filter((p) => p.tier === 'config' || isRequiredPin(p));
   // A mode that the module does not have becomes its default one (#175)
-  const mode = resolveMountMode(def, existing?.moduleBridgeMode) ?? (input.includeOffBoard ? 'cable-breakout' : null);
+  const mode = resolveMountMode(def, existing?.moduleBridgeMode);
   if (usedPins.length === 0 || !mode) return null;
 
   // A cable has the order of the pins on the module, when that is known: a straight 1:1 ribbon.
@@ -224,7 +222,7 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): { readon
   const { board, catalog, activeModules } = input;
   /** The whole circuit with its sources: module pins can hang on a net that no part on the Shield uses. */
   const own = input.circuit?.boardId === board.id ? input.circuit : null;
-  const circuit = own && !input.includeOffBoard ? keepParts(own, (p) => !isOffBoardPart(p, own.customParts)) : own;
+  const circuit = own && keepParts(own, (p) => !isOffBoardPart(p, own.customParts));
 
   // Register project-embedded custom footprints seam before layout resolution
   for (const cfp of circuit?.customFootprints || []) {

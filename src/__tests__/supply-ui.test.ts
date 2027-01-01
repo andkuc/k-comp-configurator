@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #155, #185 Batteries and adapters in the Hardware tab: who sees them, the short list, the card in three languages, warnings,
-// the current gauge, the lab sheet, the schematic and the Shield
+// the current gauge, the lab sheet and the Shield
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { boardOf } from '../boards';
 import { CATALOG } from '../catalog';
-import { addDiscretePart, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, measureCircuit, resolvePartChoice, syncHardwareAndCircuitToShield } from '../core/circuit';
-import { renderAutoSchematicSvg } from '../core/shield';
+import { addDiscretePart, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, resolvePartChoice, syncHardwareAndCircuitToShield } from '../core/circuit';
 import { boardToMaster } from '../core/routing';
 import { setLocale, setLocaleAsync } from '../i18n/index';
 import { appBus, settingsStore, uiSessionStore, type NamedSkillPreset } from '../store';
@@ -50,8 +49,7 @@ beforeAll(() => {
     </div>
     <div id="modulesCatalogBody"></div><div id="circuitCatalogPanel" class="hidden"></div>
     <svg id="masterSvg" viewBox="0 0 1320 690"><g id="circuitWiresLayer"></g><g id="circuitLayer"></g><g id="pinFlagsLayer"></g><g id="dragOverlayLayer"></g></svg>
-    <div id="hwStageModeSwitch" class="hidden"><button data-hw-stage="workbench"></button><button data-hw-stage="schematic"></button></div>
-    <div id="hwSchematicOverlay" class="hidden"></div><div id="circuitWireBanner" class="hidden"></div>
+    <div id="circuitWireBanner" class="hidden"></div>
     <div id="circuitInspectorSlot" class="hidden"></div><span id="currentText"></span>`;
   const unbinds = [bindPlacementSession(), appBus.on('workspace:recompute', () => { void sync(); })];
   unbind = () => unbinds.forEach((off) => off());
@@ -80,7 +78,7 @@ describe('Intermediate loads the circuit code on demand', () => {
   it('only the switch at first; the first click loads the list with sources and the parts of their lead', async () => {
     settingsStore.applyPreset('intermediate');
     await sync();
-    expect([isHidden('#catalogSourceSwitch'), isHidden('#circuitCatalogPanel'), isHidden('#hwStageModeSwitch')]).toEqual([false, true, true]);
+    expect([isHidden('#catalogSourceSwitch'), isHidden('#circuitCatalogPanel')]).toEqual([false, true]);
     expect(el('[data-cat-src="circuit"]').textContent).toBe('Power');
     expect(el('#circuitCatalogPanel').innerHTML).toBe('');
 
@@ -90,7 +88,6 @@ describe('Intermediate loads the circuit code on demand', () => {
     expect(ids).toEqual(['battery:9V', 'battery:6xAA', 'battery:8xAA', 'dc-adapter', 'switch', 'fuse', 'diode']);
     expect(document.querySelectorAll('.circuit-pal-more [data-hw-add-part]').length).toBe(20);
     expect(document.querySelector('[data-circuit-cat]')).toBeNull();
-    expect(isHidden('#hwStageModeSwitch')).toBe(true);
   });
 });
 
@@ -148,7 +145,6 @@ describe('who sees the supply', () => {
       ['BT1', '8× AA', { '+': 'NET_DC_IN', '-': 'NET_GND' }],
       ['BT2', '9 V', {}]
     ]);
-    expect(isHidden('#hwStageModeSwitch'), 'the schematic comes with the first part').toBe(false);
     expect(el('.supply-card').textContent).toContain('Not connected to the board yet.');
     expect(document.querySelector('[data-supply-jack]'), 'the jack is taken').toBeNull();
     const jackX = boardToMaster(state, boardOf(state).pins.DCJ_PLUS.x, 0).x;
@@ -454,7 +450,7 @@ describe('warnings, current and lab sheet', () => {
   });
 });
 
-describe('Shield and schematic', () => {
+describe('the Shield', () => {
   const syncShield = (circuit: CircuitDocument | null, extra: object = {}) =>
     syncHardwareAndCircuitToShield({ board: boardOf(state), catalog: CATALOG, activeModules: [], circuit, ...extra }).doc;
 
@@ -480,25 +476,5 @@ describe('Shield and schematic', () => {
     const fuse = doc.parts.find((p) => p.partDefId === 'fuse')!;
     const mixed = { ...doc, parts: doc.parts.map((p) => (p === fuse ? { ...p, params: { fuseModel: 'MF-R090' } } : p)) };
     expect(syncShield(mixed).parts.filter((p) => p.sourceCircuitPartId).map((p) => p.footprintId)).toEqual(['Fuse_PPTC_MF-R090']);
-  });
-
-  it('the DC view passes the voltage through fuse and switch (#185)', () => {
-    const battery = circuitWith('battery:8xAA');
-    const circuit = insertLeadParts(battery, boardOf(state), battery.parts[0].id, ['switch', 'fuse']);
-    const doc = syncShield(circuit, { includeOffBoard: true });
-    expect(measureCircuit(boardOf(state), circuit).nets.get('NET_DC_IN')?.voltageV).toBeCloseTo(12, 2);
-    expect(String(renderAutoSchematicSvg(doc, boardOf(state)))).toContain('PPTC 0.5 A');
-  });
-
-  it('the schematic draws the source and the DC view knows its voltage', () => {
-    const circuit = circuitWith('battery:8xAA');
-    const doc = syncShield(circuit, { includeOffBoard: true });
-    const meter = measureCircuit(boardOf(state), circuit);
-    expect(meter.nets.get('NET_DC_IN')?.voltageV).toBe(12);
-    expect(meter.nets.get('NET_5V')?.voltageV).toBe(5);
-    const svg = String(renderAutoSchematicSvg(doc, boardOf(state), { meter }));
-    expect(svg).toContain('BT1');
-    expect(svg).toContain('8× AA');
-    expect(svg).not.toContain('<filter');
   });
 });

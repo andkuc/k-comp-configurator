@@ -659,7 +659,6 @@ describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF
     const lifted = Number(phoneRule('06-usability-info.css', '.zoom-hud-wrap:has(> .shortcuts-popover:not(.hidden))')['z-index']);
     const stageChrome = [
       zIndexOf('06-usability-info.css', '.zoom-hud-wrap'),
-      zIndexOf('12-circuit.css', '.hw-stage-mode-switch'),
       zIndexOf('12-circuit.css', '.circuit-wire-banner')
     ];
     const shell = [zIndexOf('03-mobile.css', '.topbar', [PHONE_MEDIA]), zIndexOf('03-mobile.css', '.mobile-nav', [PHONE_MEDIA])];

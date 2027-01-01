@@ -20,14 +20,13 @@ export { listHomes, listSourceCircuits, listSupplies, loadOfBoard, type LoadSupp
 export { boardCurrentOf, canUseSupplyNet, listModuleLoads, listSupplyPins, type ModuleInstance, type ModuleLookup, type SupplyPinSpec } from './module-loads';
 export { endOfMinusWire, followSupplyNets, loadAt, pickOwnSupply, PROPOSED_SOURCE, type SupplyChoice, type SupplyNetMove } from './own-supply';
 export { listOwnSupplyNets, type OwnSupplyNet } from './own-supply-nets';
-export { currentMaOf, solveNetwork, type CurrentPath, type Solution } from './network';
-export { gateVoltageOf, isWired, kindOfPart, pathsThrough, resistanceOf, sourcePath, wiredPart, type WiredPart } from './part-paths';
+export { kindOfPart } from './part-paths';
 export { peakMaOf, type Draw } from './load-peak';
 export { listPinLoads, type PinLoad } from './pin-loads';
 export { listPinVoltages, pinLimitV, type PinVoltage } from './pin-voltages';
 export { listRailShorts, type RailShort } from './rail-shorts';
 export { listRaisedRails } from './rail-voltages';
-export { computeSupplyReport, computeSupplyStatuses, MOTOR_PACK, nominalVoltage } from './supply-report';
+export { computeSupplyReport, computeSupplyStatuses, MOTOR_PACK } from './supply-report';
 export { listBoardLoads, traceSupplyLead } from './supply-path';
 export type { SupplySetup } from './supply-report';
 export type { Positions } from './ways';

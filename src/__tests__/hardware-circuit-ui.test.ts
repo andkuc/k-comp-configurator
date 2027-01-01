@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Integration Tests for Paket 2: Opt-In Hardware Discrete Circuit UI, Live Resistor Color Bands, Pin-to-Pin Wiring & Schematic+Multimeter
+// Integration Tests for Paket 2: Opt-In Hardware Discrete Circuit UI, Live Resistor Color Bands & Pin-to-Pin Wiring
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addDiscretePart, assignPartPinNet, createEmptyCircuit } from '../core/circuit';
 import { boardToMaster } from '../core/routing';
@@ -30,11 +30,6 @@ function mountMinimalHardwareDom(): void {
         <g id="pinFlagsLayer"></g>
         <g id="dragOverlayLayer"></g>
       </svg>
-      <div id="hwStageModeSwitch" class="hidden">
-        <button data-hw-stage="workbench" class="active">Workbench</button>
-        <button data-hw-stage="schematic">Schematic</button>
-      </div>
-      <div id="hwSchematicOverlay" class="hidden"></div>
       <div id="circuitWireBanner" class="hidden"></div>
     </div>
     <aside class="inspector">
@@ -65,23 +60,21 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', () => {
+describe('Paket 2: Opt-In Hardware Discrete Circuit UI', () => {
   it('stays completely hidden in Beginner mode (0 UI clutter)', () => {
     settingsStore.applyPreset('beginner');
     syncHardwareCircuitUi(derive());
 
     expect(document.getElementById('catalogSourceSwitch')?.classList.contains('hidden')).toBe(true);
-    expect(document.getElementById('hwStageModeSwitch')?.classList.contains('hidden')).toBe(true);
     expect(document.getElementById('circuitInspectorSlot')?.classList.contains('hidden')).toBe(true);
     expect(document.getElementById('circuitLayer')?.innerHTML).toBe('');
   });
 
-  it('lazy-loads Discrete Circuit UI in Professional mode, renders live 4-band resistor SVG, wires pin-to-pin & opens Auto-Schematic', async () => {
+  it('lazy-loads Discrete Circuit UI in Professional mode, renders live 4-band resistor SVG & wires pin-to-pin', async () => {
     settingsStore.applyPreset('professional');
     await syncHardwareCircuitUi(derive());
 
     expect(document.getElementById('catalogSourceSwitch')?.classList.contains('hidden')).toBe(false);
-    expect(document.getElementById('hwStageModeSwitch')?.classList.contains('hidden')).toBe(false);
 
     // Switch left catalog to Discrete Circuit -> zero patterns, 6 categories, 25 standard parts and the sources
     document.querySelector<HTMLElement>('[data-cat-src="circuit"]')?.click();
@@ -156,19 +149,10 @@ describe('Paket 2: Opt-In Hardware Discrete Circuit UI & Schematic+Multimeter', 
     delBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await syncHardwareCircuitUi(derive());
     expect(state.circuit!.nets.some((n) => n.id === 'NET_K1')).toBe(false);
-
-    // Switch stage to Schematic & Virtual DC Multimeter overlay
-    document.querySelector<HTMLElement>('[data-hw-stage="schematic"]')?.click();
-    const overlay = document.getElementById('hwSchematicOverlay')!;
-    expect(overlay.classList.contains('hidden')).toBe(false);
-    expect(overlay.innerHTML).toContain('shield-schem-svg');
-    expect(overlay.innerHTML).toContain('shield-meter-bar');
   });
 
   /** R1 and D1 with one wire between them. */
   async function mountWiredPair(): Promise<void> {
-    settingsStore.applyPreset('beginner'); // the controller outlives a test: back to the workbench view
-    await syncHardwareCircuitUi(derive());
     settingsStore.applyPreset('professional');
     canvasSelection.set(null);
     const part = (id: string, partDefId: string, x: number, pinNets: Record<string, string>) => ({

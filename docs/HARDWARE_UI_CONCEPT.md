@@ -47,7 +47,6 @@
 - **Out of scope:**
   - the catalog;
   - the content of the Code tab;
-  - the schematic & meter mode;
   - the Shield, Device and Program workspaces.
 
 ## 2. Users, Tasks and Didactic Goals
@@ -82,7 +81,7 @@ The Hardware workspace serves two groups:
 ```text
 ┌ Catalog ─┬ Stage ───────────────────────────────────────┬ Right panel ─────────────┐
 │ Modules  │ [warnings bar: one row per finding]          │ [Wiring 7] [Code (.ino)] │
-│ /Circuit │ [legend] [Workbench|Schematic] [5V][SRAM]    │ [Modules 7][Board Pins   │
+│ /Circuit │ [legend]                       [5V][SRAM]    │ [Modules 7][Board Pins   │
 │ search   │                                              │            10 free]      │
 │ topic /  │    board + module cards + wires              │  cards, fully expanded   │
 │ bus      │                                              │  or the pin list         │

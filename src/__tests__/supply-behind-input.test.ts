@@ -221,7 +221,7 @@ describe('what follows from it', () => {
   it('the Shield knows the voltage behind VIN', () => {
     const netsOf = (plus: string, ...placed: Placed[]): string[] => {
       wireServo({ '5V': plus });
-      return syncHardwareAndCircuitToShield({ board: BOARD, catalog: CATALOG, activeModules: state.active, circuit: circuitOf(...placed), includeOffBoard: true, existingShield: null }).doc.nets
+      return syncHardwareAndCircuitToShield({ board: BOARD, catalog: CATALOG, activeModules: state.active, circuit: circuitOf(...placed), existingShield: null }).doc.nets
         .filter((n) => n.ownSupply).map((n) => `${n.label} ${n.nominalVoltageV}V`).sort();
     };
     expect(netsOf('OUT', cells(6), slide('VIN', 'OUT'))).toEqual(['OUT 8.2V']);

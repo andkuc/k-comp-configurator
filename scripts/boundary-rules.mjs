@@ -10,7 +10,7 @@ export const STATE_MODULE = 'src/store/state.ts';
  * [STATE-RATCHET] Ceiling for non-test files importing `store/state` (may only shrink). Calculations cannot import it at all:
  * the layer rules keep types, boards, catalog, services and core away from the store.
  */
-export const STATE_IMPORT_CEILING = 49;
+export const STATE_IMPORT_CEILING = 48;
 
 /** [PROJECT-WRITE] The project, open for writing (#54). Everybody else reads it through `store/state`. */
 export const PROJECT_MODULE = 'src/store/project-state.ts';

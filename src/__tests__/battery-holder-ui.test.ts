@@ -247,8 +247,7 @@ describe('from the Hardware inspector', () => {
       <div id="catalogSourceSwitch" class="hidden"><button data-cat-src="modules"></button><button data-cat-src="circuit"></button></div>
       <div id="modulesCatalogBody"></div><div id="circuitCatalogPanel" class="hidden"></div>
       <svg id="masterSvg" viewBox="0 0 1320 690"><g id="circuitWiresLayer"></g><g id="circuitLayer"></g><g id="pinFlagsLayer"></g><g id="dragOverlayLayer"></g></svg>
-      <div id="hwStageModeSwitch" class="hidden"><button data-hw-stage="workbench"></button><button data-hw-stage="schematic"></button></div>
-      <div id="hwSchematicOverlay" class="hidden"></div><div id="circuitWireBanner" class="hidden"></div>
+      <div id="circuitWireBanner" class="hidden"></div>
       <div id="circuitInspectorSlot" class="hidden"></div><span id="currentText"></span>`;
     unbind = bindPlacementSession();
   });

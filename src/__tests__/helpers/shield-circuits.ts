@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Small circuits on a Shield, for tests of what the Shield does with them: an LED, a motor on a MOSFET, a voltage divider and a button
+// Small circuits on a Shield, for tests of what the Shield does with them: an LED, and a motor on a MOSFET
 import { addDiscretePart, createEmptyCircuit } from '../../core/circuit';
 import { createShieldFromBoard } from '../../core/shield';
 import type { BoardProfile, CircuitDocument, CircuitNetDef, ShieldDocument } from '../../types';
@@ -40,27 +40,6 @@ export const motorOn = (pin: string, xUm: number, yUm: number, loadMa = 1200): B
     net('NET_DRAIN', 'MOTOR_D', { kind: 'power', nominalVoltageV: 12 }),
     net('NET_LOAD', '+12V_LOAD', { kind: 'power', nominalVoltageV: 12 })
   ]
-});
-
-/** 39 kΩ and 10 kΩ with a filter capacitor, from a test point (`NET_IN`) to the net `pin`: a factor of 4.9. */
-export const dividerOn = (pin: string, xUm: number, yUm: number): Block => ({
-  parts: [
-    ['resistor', ohm(39_000, 'NET_IN', pin), xUm, yUm],
-    ['resistor', ohm(10_000, pin, 'NET_GND'), xUm, yUm + 5_080],
-    ['capacitor-ceramic', { pinNets: { '1': pin, '2': 'NET_GND' } }, xUm + 10_160, yUm + 5_080],
-    ['testpoint', { pinNets: { '1': 'NET_IN' } }, xUm - 8_890, yUm]
-  ],
-  nets: [net('NET_IN', 'IN')]
-});
-
-/** A button to GND with a pull-up of 10 kΩ to `rail` and 100 nF. */
-export const buttonOn = (pin: string, xUm: number, yUm: number, rail = 'NET_5V'): Block => ({
-  parts: [
-    ['button', { pinNets: { '1': pin, '2': 'NET_GND' } }, xUm, yUm],
-    ['resistor', ohm(10_000, rail, pin), xUm + 11_430, yUm],
-    ['capacitor-ceramic', { pinNets: { '1': pin, '2': 'NET_GND' } }, xUm + 11_430, yUm + 5_080]
-  ],
-  nets: []
 });
 
 /** All of these in one circuit. */

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The equations behind the virtual multimeter (#236): Kirchhoff at every net, and circuits whose values can be worked out by hand
+// The equations behind the voltages of a circuit (#236): Kirchhoff at every net, and circuits whose values can be worked out by hand
 import { describe, expect, it } from 'vitest';
-import { currentMaOf, solveNetwork, type CurrentPath, type Solution } from '../core/power';
+import { currentMaInto, solveNetwork, type CurrentPath, type Settled } from '../core/power/network';
 import { createDice, type Dice } from './design-record/dice';
 
 const FIXED = new Map([['NET_GND', 0], ['NET_5V', 5]]);
@@ -11,7 +11,8 @@ const diode = (from: string, to: string, volts = 2): CurrentPath => ({ from, to,
 const source = (minus: string, plus: string, volts: number): CurrentPath => ({ from: minus, to: plus, ohm: 0.1, dropV: -volts });
 const mosfet = (gate: string, drain: string, sourceNet: string): CurrentPath => ({ from: drain, to: sourceNet, ohm: 0.025, dropV: 0, gate: { plus: gate, minus: sourceNet, volts: 1.8 } });
 
-type Settled = Extract<Solution, { readonly voltages: unknown }>;
+/** In either direction. */
+const currentMaOf = (path: CurrentPath, solution: Settled): number => Math.abs(currentMaInto(path.to, path, solution));
 const solve = (paths: CurrentPath[], fixed: ReadonlyMap<string, number> = FIXED): Settled => {
   const solution = solveNetwork(paths, fixed);
   if ('undecided' in solution) throw new Error('not settled');

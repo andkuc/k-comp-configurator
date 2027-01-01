@@ -106,4 +106,3 @@ export * from './export/paper-template';
 export * from './export/zip';
 export * from './export/qr-silkscreen';
 export * from './export/kicad-pcb';
-export * from './auto-schematic';

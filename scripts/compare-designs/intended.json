@@ -17,5 +17,6 @@
   { "ticket": "#247", "result": "results.supplies", "designs": 58, "reason": "all designs with a source that feeds something: the report says how much flows at its weakest link (limitedMa), which loads hang on connectors (connectorLoads, none here) and whether a motor can be switched off (isSwitched); all other values are the same" },
   { "ticket": "#247", "result": "results.usbCurrent", "designs": 311, "reason": "all designs with a module that draws current: its line says which module it is (target), so that the warning about USB no longer adds up on its own; numbers and texts are the same" },
   { "ticket": "#262", "result": "results.supplies", "designs": 58, "reason": "all designs with a source that feeds something: the report says whether its loads take turns (takesTurns, false in all of them) and what the motors draw together at the start (stallMa); all other values are the same" },
-  { "ticket": "#264", "result": "results.warnings", "designs": 5, "reason": "in each of them a button lies between 5 V or 3.3 V and GND: one warning more says that the rail is shorted as soon as somebody presses it" }
+  { "ticket": "#264", "result": "results.warnings", "designs": 5, "reason": "in each of them a button lies between 5 V or 3.3 V and GND: one warning more says that the rail is shorted as soon as somebody presses it" },
+  { "ticket": "#276", "result": "circuit.meter", "designs": 382, "reason": "gone: all designs with a circuit, the virtual multimeter was taken out together with the schematic" }
 ]

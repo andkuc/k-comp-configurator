@@ -180,9 +180,8 @@ describe('light and dark', () => {
   const colours = (selector: string): string[] => [...document.querySelectorAll(`${selector} *`)]
     .flatMap((el) => ['fill', 'stroke'].map((name) => el.getAttribute(name) ?? ''));
 
-  it('cards, wires, circuit and schematic change with the theme at once', async () => {
-    const layers = ['#componentsLayer', '#circuitLayer', '#circuitWiresLayer', '#hwSchematicOverlay'];
-    document.querySelector<HTMLElement>('[data-hw-stage="schematic"]')!.click();
+  it('cards, wires and circuit change with the theme at once', async () => {
+    const layers = ['#componentsLayer', '#circuitLayer', '#circuitWiresLayer'];
     const dark = layers.map(colours);
     byId('btnThemeToggle').click();
     const light = layers.map(colours);
@@ -192,7 +191,6 @@ describe('light and dark', () => {
     });
     byId('btnThemeToggle').click();
     expect(layers.map(colours)).toEqual(dark);
-    document.querySelector<HTMLElement>('[data-hw-stage="workbench"]')!.click();
   });
 });
 

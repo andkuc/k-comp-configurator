@@ -11,8 +11,8 @@ import { renderShieldPaletteHtml } from '../workspaces/views/shield/panels';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { circuitOf, ESP32, KCOMP, placedAt, withPart } from './helpers/section-scenes';
 
-const sync = (circuit: CircuitDocument | null, existingShield: ShieldDocument, includeOffBoard = false): ShieldDocument =>
-  syncHardwareAndCircuitToShield({ board: KCOMP, catalog: CATALOG, activeModules: [], circuit, existingShield, includeOffBoard }).doc;
+const sync = (circuit: CircuitDocument | null, existingShield: ShieldDocument): ShieldDocument =>
+  syncHardwareAndCircuitToShield({ board: KCOMP, catalog: CATALOG, activeModules: [], circuit, existingShield }).doc;
 const names = (doc: ShieldDocument): string[] => doc.parts.filter((p) => p.role !== 'base-header' && !p.locked).map((p) => p.refDes);
 
 const bare = createShieldFromBoard(KCOMP);
@@ -31,10 +31,7 @@ describe('#222 electrical parts on the Shield come only from the circuit', () =>
   ])('%s: what the circuit does not have goes, the mechanical parts stay as they are', (_, circuit) => {
     const orphan = withPart(OWN, 'R_Axial_RM10.16', { xUm: 40_000, yUm: 25_000 }, { id: 'r9', refDes: 'R9' });
     const left = withPart(orphan, 'R_Axial_RM10.16', { xUm: 40_000, yUm: 30_000 }, { id: 'r1', refDes: 'R1', partDefId: 'resistor', sourceCircuitPartId: 'r1' });
-    for (const includeOffBoard of [false, true]) {
-      const own = sync(circuit, left, includeOffBoard).parts.filter((p) => p.partDefId !== 'battery');
-      expect(own).toEqual(sync(null, OWN).parts);
-    }
+    expect(sync(circuit, left).parts).toEqual(sync(null, OWN).parts);
     expect(names(sync(circuit, left))).toEqual(names(OWN));
     expect(names(OWN)).toHaveLength(OFFERED.length);
   });

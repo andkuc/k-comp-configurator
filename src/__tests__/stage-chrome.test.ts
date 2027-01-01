@@ -12,7 +12,7 @@ import type { WarningItem } from '../types';
 import { LAYOUT_STORAGE_KEY, saveLayoutPrefs } from '../ui/chrome-prefs';
 import { renderOnboardBar, renderWarnings } from '../ui/inspector';
 import { closeSheet } from '../ui/layout/sheet';
-import { cascade, declarations, element, selectors, valueAt } from './helpers/css-cascade';
+import { cascade, declarations, element, valueAt } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
 import { state } from './helpers/project-state';
 import { canvasSelection } from '../store/canvas-selection';
@@ -150,24 +150,20 @@ describe('#92 stage chrome CSS', () => {
     expect(valueAt(element('html body div.onboard-bar'), 'container', 1024)).toBeNull();
   });
 
-  it('lets legend, stage switch and resource pills share one wrapping row below 1024 px, and leaves desktop alone', () => {
+  it('lets legend and resource pills share one wrapping row below 1024 px, and leaves desktop alone', () => {
     const row = document.querySelector<HTMLElement>('#canvasWrapper > .stage-top')!;
-    expect(Array.from(row.children).map((el) => el.id)).toEqual(['pinLegend', 'hwStageModeSwitch', 'stageResourceHud']);
+    expect(Array.from(row.children).map((el) => el.id)).toEqual(['pinLegend', 'stageResourceHud']);
     const chain = 'html body div#canvasWrapper.canvas-wrapper div.stage-top';
-    const children = ['div#pinLegend.pin-legend', 'div#hwStageModeSwitch.hw-stage-mode-switch', 'div#stageResourceHud.stage-resource-hud'];
+    const children = ['div#pinLegend.pin-legend', 'div#stageResourceHud.stage-resource-hud'];
     for (const w of [360, 768, 1023]) {
       expect(valueAt(element(chain), 'display', w)).toBe('flex');
       expect(valueAt(element(chain), 'flex-wrap', w)).toBe('wrap');
       for (const child of children) expect(valueAt(element(`${chain} ${child}`), 'position', w), `${child} @ ${w}px`).toBe('static');
-      expect(valueAt(element(`${chain} ${children[1]}`), 'order', w), 'the switch keeps its place in schematic mode').toBe('-1');
     }
     for (const w of [1024, 1440]) {
       expect(valueAt(element(chain), 'display', w)).toBe('contents');
       for (const child of children) expect(valueAt(element(`${chain} ${child}`), 'position', w), `${child} @ ${w}px`).toBe('absolute');
     }
-    // A stacking context here would lift the pills above the schematic overlay or hide the switch below it.
-    const own = cascade().filter((r) => selectors(r).includes('.stage-top')).flatMap((r) => Object.keys(declarations(r)));
-    for (const prop of ['z-index', 'transform', 'opacity', 'filter', 'isolation', 'contain', 'container-type']) expect(own).not.toContain(prop);
   });
 
   it('brings the sheet from the bottom on compact and from the right on medium widths', () => {

@@ -4,14 +4,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, listBoards } from '../boards';
 import { listWirableSharedNets } from '../core/board-nets';
-import { addDiscretePart, assignPartPinNet, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, listShieldConnectors, measureCircuit, QUICK_SOURCES, resolvePartChoice } from '../core/circuit';
+import { addDiscretePart, assignPartPinNet, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, listShieldConnectors, QUICK_SOURCES, resolvePartChoice } from '../core/circuit';
 import { deriveWorkspace } from '../core/derive-workspace';
 import { computeSupplies, getCompDef, railVoltageRule } from '../core/hardware';
 import { computeSupplyStatuses, listModuleLoads, listRaisedRails } from '../core/power';
 import { setLocale, setLocaleAsync } from '../i18n/index';
 import { settingsStore } from '../store';
 import type { BoardProfile, CircuitDocument } from '../types';
-import { createDice, type Dice } from './design-record/dice';
 import { designWith, warningsOf } from './helpers/design';
 import { battery, circuitOf, motor, relay, resistor, terminal, type Placed } from './helpers/load-circuits';
 import { showSupplyCard, summaryOf, textOf, warningsOfSource } from './helpers/supply-card';
@@ -180,41 +179,6 @@ describe('every board', () => {
     const [warning, ...others] = deriveWorkspace(designWith(board.id, { circuit })).warnings.filter((w) => w.text.includes('must stay below'));
     expect(warning).toMatchObject({ critical: true, text, target: { circuitPartId: source.part.id, panIfOffscreen: true } });
     expect(others).toEqual([]);
-  });
-});
-
-describe('a random circuit', () => {
-  const NETS = ['BAT', 'BAT', 'GND', '3V3', '3V3', 'A', 'B', 'C'];
-  const makers: ReadonlyArray<(net: () => string) => Placed> = [
-    (net) => fuse(net(), net()), (net) => diode(net(), net()), (net) => resistor(net(), net(), 10), (net) => resistor(net(), net(), 330), (net) => resistor(net(), net(), 10_000),
-    (net) => button(net(), net()), (net) => slide(net(), net(), net()), (net) => battery(net(), net(), { cells: 2 })
-  ];
-  const randomParts = (dice: Dice): Placed[] => Array.from({ length: 1 + dice.below(5) }, () => dice.pick(makers)!(() => dice.pick(NETS)!));
-
-  /** What the multimeter shows at the net in the worst position of all switches, with a load of 330 Ω there. */
-  function measured(placed: ReadonlyArray<Placed>): number {
-    // The multimeter takes 3.3 V as given, so the rail is a net like any other here
-    const loose = [...placed, resistor('3V3', 'GND', 330)].map(([id, pins, params]): Placed =>
-      [id, Object.fromEntries(Object.entries(pins).map(([pin, net]) => [pin, net === '3V3' ? 'RAIL' : net])), params]);
-    const switches = loose.filter(([id]) => id === 'button' || id === 'switch');
-    return Math.max(...Array.from({ length: 2 ** switches.length }, (_, choice) => {
-      const isTurned = (p: Placed): boolean => Boolean(choice & (1 << switches.indexOf(p)));
-      const wires = loose.flatMap((p): Placed[] => (p[0] === 'button' ? (isTurned(p) ? [fuse(p[1]['1'], p[1]['2'])] : [])
-        : p[0] === 'switch' ? [fuse(p[1]['2'], p[1][isTurned(p) ? '3' : '1'])] : [p]));
-      return measureCircuit(KCOMP, circuitOf(...wires.filter(([, pins]) => new Set(Object.values(pins)).size > 1))).nets.get('NET_RAIL')?.voltageV ?? 0;
-    }));
-  }
-
-  it('is warned of exactly when the multimeter shows 3.6 V or more at the rail', () => {
-    const counts = { raised: 0, fine: 0 };
-    for (let seed = 1; seed <= 500; seed++) {
-      const placed = [adapter('BAT', 9), ...randomParts(createDice(seed))];
-      const highest = measured(placed);
-      const isRaised = listRaisedRails(KCOMP, circuitOf(...placed), []).some(({ net }) => net.id === 'NET_3V3');
-      expect(isRaised, `seed ${seed}: ${highest} V`).toBe(highest >= 3.6);
-      counts[isRaised ? 'raised' : 'fine']++;
-    }
-    for (const count of Object.values(counts)) expect(count).toBeGreaterThan(100);
   });
 });
 

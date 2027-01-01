@@ -5,7 +5,7 @@ import type { CircuitDocument, CircuitPartInstance, ElectricalModelKind } from '
 import type { CurrentPath } from './network';
 
 /** The wires and the values of a part. */
-export interface WiredPart {
+interface WiredPart {
   /** The net of a pin, empty when the pin is open. */
   readonly net: (pinId: string) => string;
   readonly param: (key: string, fallback: number) => number;
@@ -76,9 +76,9 @@ function ledPaths({ net, param, text }: WiredPart): CurrentPath[] {
   return ['R', 'G', 'B'].map(net).map((color) => (text('commonType') === 'anode' ? diodePath(common, color, volts) : diodePath(color, common, volts)));
 }
 
-export const resistanceOf = ({ param }: WiredPart): number => Math.max(1, param('resistanceOhm', 10_000));
+const resistanceOf = ({ param }: WiredPart): number => Math.max(1, param('resistanceOhm', 10_000));
 
-export const gateVoltageOf = ({ param }: WiredPart): number => param('vgsThV', GATE_V);
+const gateVoltageOf = ({ param }: WiredPart): number => param('vgsThV', GATE_V);
 
 /** A source pushes the current from minus to plus. */
 export const sourcePath = ({ net }: WiredPart, volts: number): CurrentPath => ({ ...contactPath(net('-'), net('+')), dropV: -volts });
@@ -86,7 +86,7 @@ export const sourcePath = ({ net }: WiredPart, volts: number): CurrentPath => ({
 /** A regulator, or a supply nobody drew: brings current from GND, and takes none back when the voltage at `net` is higher. */
 export const feedPath = (netId: string, volts: number): CurrentPath => ({ ...contactPath(GND, netId), dropV: -volts, oneWay: true });
 
-/** By kind: every way through the part. The multimeter knows only some of these kinds, see its `part-models.ts`. */
+/** By kind: every way through the part. */
 const PART_PATHS: Partial<Record<string, (part: WiredPart) => PartPath[]>> = {
   resistor: (part) => [{ from: part.net('1'), to: part.net('2'), ohm: resistanceOf(part), dropV: 0 }],
   // The wiper can stand at either end
@@ -123,14 +123,13 @@ export const isSource = ({ dropV }: CurrentPath): boolean => dropV < 0;
 /** True when both ends are wired, and to different nets. */
 export const isWired = ({ from, to, gate }: CurrentPath): boolean => Boolean(from && to && from !== to && (!gate || (gate.plus && gate.minus)));
 
-/** The part with its own values, `defaults` where one is missing. */
-export function wiredPart({ pinNets, params }: CircuitPartInstance, defaults: CircuitPartInstance['params'] = {}): WiredPart {
+export function wiredPart({ pinNets, params }: CircuitPartInstance): WiredPart {
   return {
     net: (pinId) => pinNets[pinId] ?? '',
     param: (key, fallback) => {
-      const value = Number(params[key] ?? defaults[key] ?? fallback);
+      const value = Number(params[key] ?? fallback);
       return Number.isFinite(value) ? value : fallback;
     },
-    text: (key) => String(params[key] ?? defaults[key] ?? '')
+    text: (key) => String(params[key] ?? '')
   };
 }

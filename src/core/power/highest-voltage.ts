@@ -168,7 +168,7 @@ export interface VoltageSearch {
 
 /**
  * Looks for the highest voltage that can arrive at a net of the circuit, `null` when none does. Nobody knows how the switches stand,
- * so all their positions are tried, and for each the voltage at the open net is calculated as in the multimeter. So a divider, a
+ * so all their positions are tried, and for each the voltage at the open net is calculated from all ways at once. So a divider, a
  * pull-down or an LED beside it has its effect, and a slide switch never joins its two sides. What a regulator makes follows from its
  * input in the same way.
  */

@@ -11,8 +11,6 @@ export type CatalogSource = 'modules' | 'circuit';
 const CIRCUIT_SLOTS = [
   '#catalogSourceSwitch',
   '#circuitCatalogPanel',
-  '#hwStageModeSwitch',
-  '#hwSchematicOverlay',
   '#circuitWireBanner',
   '#circuitInspectorSlot'
 ] as const;

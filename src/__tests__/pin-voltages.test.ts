@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS, listBoards } from '../boards';
 import { listRailVoltages } from '../core/board-nets';
-import { assignPartPinNet, measureCircuit } from '../core/circuit';
+import { assignPartPinNet } from '../core/circuit';
 import { deriveWorkspace } from '../core/derive-workspace';
 import { pinVoltageRule } from '../core/hardware';
 import { listPinVoltages, pinLimitV } from '../core/power';
@@ -13,7 +13,6 @@ import type { CircuitDocument, WarningItem } from '../types';
 import { createDice } from './design-record/dice';
 import { designWith, warningsOf } from './helpers/design';
 import { battery, circuitOf, motor, resistor, terminal, type Pins, type Placed } from './helpers/load-circuits';
-import { makeRandom } from './helpers/section-oracle';
 
 const KCOMP = BOARDS['kcomp-v2'];
 const ESP32 = BOARDS['esp32-s3-devkit'];
@@ -28,13 +27,6 @@ const wire = (a: string, b: string): Placed => ['fuse', { '1': a, '2': b }];
 const fourAA = (plus = 'BAT'): Placed => battery(plus, 'GND', { cells: 4 });
 const regulator = (regModel: string, input: string, output: string, ground = 'GND'): Placed => ['lm78xx', { IN: input, OUT: output, GND: ground }, { regModel }];
 
-/** What a part with a switch in it is for the multimeter while that stands in one of its two positions. */
-const IN_POSITION: Readonly<Record<string, (pins: Pins, isTurned: boolean) => Placed[]>> = {
-  button: (pins, isTurned) => (isTurned ? [wire(pins['1'], pins['2'])] : []),
-  switch: (pins, isTurned) => [wire(pins['2'], pins[isTurned ? '3' : '1'])],
-  relay: (pins, isTurned) => [wire(pins.COM, pins[isTurned ? 'NO' : 'NC'])],
-  potentiometer: (pins, isTurned) => [resistor(pins['1'], pins['3'], 10_000), wire(pins['2'], pins[isTurned ? '3' : '1'])]
-};
 const RANDOM_PARTS: ReadonlyArray<(net: () => string) => Placed> = [
   (net) => resistor(net(), net(), 1000), (net) => resistor(net(), net(), 10_000), (net) => resistor(net(), net(), 47_000),
   (net) => ['diode', { A: net(), K: net() }], (net) => led(net(), net()), (net) => ['nmos', { G: net(), D: net(), S: 'GND' }],
@@ -140,28 +132,6 @@ describe('the voltage that arrives at a pin', () => {
   it('tries more switches than fit into one group', () => {
     const inputs = Array.from({ length: 10 }, (_, i): Placed[] => [button('BAT', `N${i}`), resistor(`N${i}`, 'D5', 100_000)]).flat();
     expect(voltagesAt(KCOMP, nineVolts(), ...inputs, resistor('D5', 'GND', 10_000))).toEqual([expect.stringMatching(/^D5 4\.8 BT1 R\d+$/)]);
-  });
-
-  it('is what the multimeter shows in the worst position of all switches', () => {
-    const rnd = makeRandom(255);
-    const pick = <T,>(list: ReadonlyArray<T>): T => list[Math.floor(rnd() * list.length)];
-    const NETS = ['BAT', 'BAT', 'TOP', 'GND', 'GND', 'D5', 'D5', '5V', 'A', 'B', 'C'];
-    let tooHigh = 0;
-    for (let i = 0; i < 150; i++) {
-      const adapters: Placed[] = [['dc-adapter', { '+': 'BAT', '-': 'GND' }, { volts: 9 }], ['dc-adapter', { '+': 'TOP', '-': pick(['GND', 'BAT']) }, { volts: 12 }]];
-      const placed = [...adapters, ...Array.from({ length: 3 + Math.floor(rnd() * 5) }, () => pick(RANDOM_PARTS)(() => pick(NETS)))];
-      const switches = placed.filter(([id]) => id in IN_POSITION);
-      const measured = Array.from({ length: 2 ** switches.length }, (_, choice) => {
-        const wires = placed.flatMap((p) => IN_POSITION[p[0]]?.(p[1], Boolean(choice & (1 << switches.indexOf(p)))) ?? [p]).filter(([, pins]) => new Set(Object.values(pins)).size > 1);
-        return measureCircuit(KCOMP, circuitOf(...wires)).nets.get('NET_D5')?.voltageV ?? 0;
-      });
-      const highest = Math.max(0, ...measured);
-      const [found] = listPinVoltages(KCOMP, circuitOf(...placed));
-      expect(Math.abs((found?.volts ?? 0) - highest), JSON.stringify(placed)).toBeLessThan(0.1 + 0.02 * highest);
-      if (highest > pinLimitV(KCOMP)) tooHigh++;
-    }
-    expect(tooHigh).toBeGreaterThan(40);
-    expect(tooHigh).toBeLessThan(110);
   });
 
   it('comes from a rail of the board or from a regulator, not from the battery before them', () => {

@@ -12,7 +12,7 @@ export function isMechanicalRole(role: PartRole): boolean {
   return MECHANICAL_ROLES.has(role);
 }
 
-/** The parts of the circuit and the modules, as parts list, counter and schematic show them. */
+/** The parts of the circuit and the modules, as parts list and counter show them. */
 export function listPartsFromHardware(doc: ShieldDocument | null): PlacedShieldPart[] {
   return doc?.parts.filter((p) => !isMechanicalRole(p.role)) ?? [];
 }

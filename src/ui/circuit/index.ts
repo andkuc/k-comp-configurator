@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Lazy-Loaded Hardware Discrete Circuit Controller (Frameless Rotatable Parts, Manhattan Wires, Value/Net Editor & Schematic)
+// Lazy-Loaded Hardware Discrete Circuit Controller (Frameless Rotatable Parts, Manhattan Wires & Value/Net Editor)
 import {
   assignPartPinNet,
   connectPartPins,
@@ -24,7 +24,7 @@ import { hideCircuitSlots, showCatalogSwitch, type CatalogSource, type CircuitUi
 import { $ } from '../dom-utils';
 import { isMobileShell } from '../layout/viewport';
 import { setHtml } from '../markup';
-import { clearCanvasSelection, registerSelectionKeys, selectOnCanvas, setPendingLink } from '../workbench/canvas-selection';
+import { registerSelectionKeys, selectOnCanvas, setPendingLink } from '../workbench/canvas-selection';
 import { placementInputFor } from '../workbench/placement/input';
 import { cancelPlacement, getPlacementSnapshot, markPlacementSource } from '../workbench/placement/session';
 import { registerDiscretePlacementHost } from '../workbench/placement/target-discrete';
@@ -36,7 +36,6 @@ import { createModuleWires } from './module-wires';
 import { bindCircuitPaletteEvents, renderCircuitPalettePanelHtml } from './palette-panel';
 import { renderPendingWire, renderPendingWireBanner, type PendingWire } from './pending-wire';
 import { createDiscretePlacementHost } from './placement-host';
-import { createMeterState, renderHardwareSchematicOverlay } from './schematic-panel';
 import { createSupplyActions, type CommitCircuit } from './supply-actions';
 
 export interface HardwareCircuitController {
@@ -51,15 +50,12 @@ export interface HardwareCircuitController {
 export function createHardwareCircuitController(catalogSource: CatalogSource = 'modules'): HardwareCircuitController {
   let scope: CircuitUiScope = 'full';
   let activeCategory: DiscretePartCategory | 'all' = 'all';
-  let stageMode: 'workbench' | 'schematic' = 'workbench';
   /** The part in the inspector: the one that was selected last, it stays there when something else is selected. */
   let shownPartId: string | null = null;
   let pendingWire: PendingWire | null = null;
   /** `null` while the circuit is out of sight. */
   let lastDerived: DerivedWorkspace | null = null;
   let drawWires: () => void = () => {};
-
-  let meterState = createMeterState();
 
   const getBoard = (): BoardProfile | null => lastDerived?.board ?? null;
   /** The circuit on the canvas. The project gets one with the first part. */
@@ -164,8 +160,6 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
   }
 
   function bindPage(): void {
-    // Undo and redo keep what is set at the multimeter; another design starts with a fresh one.
-    appBus.on('design:replaced', ({ reason }) => { if (reason !== 'history') meterState = createMeterState(); });
     // A click on a supply warning opens the card of the source it is about.
     appBus.on('target:flash', ({ circuitPartId }) => {
       if (!circuitPartId || !findPart(circuitPartId)) return;
@@ -181,27 +175,15 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
       });
     });
 
-    document.querySelectorAll<HTMLElement>('#hwStageModeSwitch [data-hw-stage]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        stageMode = btn.dataset.hwStage === 'schematic' ? 'schematic' : 'workbench';
-        if (stageMode === 'schematic') {
-          pendingWire = null;
-          // The schematic shows a selected part, too; modules and wires of the canvas are behind it
-          if (!canvasSelection.partId()) clearCanvasSelection();
-        }
-        redraw();
-      });
-    });
-
     document.querySelector<SVGSVGElement>('#masterSvg')?.addEventListener('pointermove', (ev) => {
       const doc = getCircuit();
-      if (!pendingWire || !doc || stageMode !== 'workbench' || ev.pointerType === 'touch') return;
+      if (!pendingWire || !doc || ev.pointerType === 'touch') return;
       renderPendingWire(doc, pendingWire, clientToSvg(ev.clientX, ev.clientY));
     });
   }
 
   registerSelectionKeys('circuit', (selection) => {
-    if (selection.kind === 'module' || stageMode !== 'workbench') return null;
+    if (selection.kind === 'module') return null;
     return selection.kind === 'wire'
       ? { remove: () => deleteWire(selection.wire) }
       : { remove: () => removePart(selection.partId), rotate: (deltaDeg) => rotatePart(selection.partId, deltaDeg) };
@@ -261,24 +243,6 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     markPlacementSource();
   }
 
-  function renderStage(board: BoardProfile, doc: CircuitDocument | null): void {
-    const stageSwitch = $('#hwStageModeSwitch') as HTMLElement | null;
-    const schematic = $('#hwSchematicOverlay') as HTMLElement | null;
-    // The short power list starts without a schematic; it comes with the first part.
-    const hasStageSwitch = scope === 'full' || Boolean(doc?.parts.length);
-    if (!hasStageSwitch) stageMode = 'workbench';
-    stageSwitch?.classList.toggle('hidden', !hasStageSwitch);
-    stageSwitch?.querySelectorAll<HTMLElement>('[data-hw-stage]').forEach((b) => {
-      const active = b.dataset.hwStage === stageMode;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-selected', String(active));
-    });
-    schematic?.classList.toggle('hidden', stageMode !== 'schematic');
-    if (schematic && stageMode === 'schematic') {
-      renderHardwareSchematicOverlay(schematic, board, doc, canvasSelection.partId(), meterState, redraw);
-    }
-  }
-
   function renderInspector(derived: DerivedWorkspace): void {
     const { board, supplies } = derived;
     const slot = $('#circuitInspectorSlot') as HTMLElement | null;
@@ -307,12 +271,10 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
 
   function renderAll(derived: DerivedWorkspace): void {
     lastDerived = derived;
-    const doc = getCircuit();
     shownPartId = canvasSelection.partId() ?? shownPartId;
     if (pendingWire && !findPart(pendingWire.partId)) pendingWire = null;
 
-    renderPartsList(doc);
-    renderStage(derived.board, doc);
+    renderPartsList(getCircuit());
     drawCanvas();
     syncPendingWire();
     renderInspector(derived);
@@ -330,7 +292,6 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
     setDisabled(): void {
       if (getPlacementSnapshot()?.kind === 'discrete') cancelPlacement();
       catalogSource = 'modules';
-      stageMode = 'workbench';
       pendingWire = null;
       setPendingLink(null);
       if (canvasSelection.get() && !canvasSelection.moduleId()) canvasSelection.set(null);

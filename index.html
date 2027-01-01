@@ -173,12 +173,6 @@
             </div>
           </div>
 
-          <!-- Opt-In Floating Workbench / Schematic+Multimeter Switch (hidden when discrete circuits disabled) -->
-          <div id="hwStageModeSwitch" class="hw-stage-mode-switch hidden" role="tablist" aria-label="Hardware view mode">
-            <button type="button" class="hw-stage-btn active" data-hw-stage="workbench" role="tab" aria-selected="true">⊞ <span data-i18n="circuit.stageWorkbench">Workbench</span></button>
-            <button type="button" class="hw-stage-btn" data-hw-stage="schematic" role="tab" aria-selected="false">⏚ <span data-i18n="circuit.stageSchematic">Schematic &amp; Meter</span></button>
-          </div>
-
           <!-- Floating Top-Right Hardware Resource HUD (5V Current, SRAM & OLED Mode — aligned with Pin Legend) -->
           <div id="stageResourceHud" class="stage-resource-hud" aria-label="Hardware resource monitors">
             <div class="sram-compact">
@@ -189,7 +183,6 @@
           </div>
         </div>
 
-        <div id="hwSchematicOverlay" class="hw-schematic-overlay hidden"></div>
         <div id="circuitWireBanner" class="circuit-wire-banner hidden" role="status"></div>
         <div id="placementHint" class="placement-hint hidden" role="status" aria-live="polite" tabindex="-1">
           <span class="placement-hint-text"></span>

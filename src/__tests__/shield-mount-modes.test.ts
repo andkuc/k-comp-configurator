@@ -88,14 +88,13 @@ describe('#175 the sync', () => {
     expect(replaced).toBe(2 * ONLY_CABLE.length);
   });
 
-  it('keeps a module in the wireless slot off the Shield, also in an old project, but the schematic shows it', () => {
+  it('keeps a module in the wireless slot off the Shield, also when a project file has it there', () => {
+    const fresh = createShieldFromBoard(KCOMP);
     for (const id of ['hc05', 'esp8266']) {
-      const pinMap = Object.fromEntries(defOf(id).pins.map((p) => [p.id, p.id]));
-      const input = { board: KCOMP, catalog: CATALOG, activeModules: [{ ...active(id), pinMap }], circuit: null };
-      const inSchematic = syncHardwareAndCircuitToShield({ ...input, includeOffBoard: true }).doc;
-      expect(moduleIn(inSchematic), id).toMatchObject({ sourceModuleCompId: id });
-      expect(Object.keys(moduleIn(inSchematic)!.padNets), id).toHaveLength(4);
-      expect(moduleIn(syncHardwareAndCircuitToShield({ ...input, existingShield: inSchematic }).doc), id).toBeUndefined();
+      expect(moduleIn(sync(id, fresh)), id).toBeUndefined();
+      const placed = change(sync('sg90-180', fresh), { sourceModuleCompId: id });
+      expect(moduleIn(placed), id).toBeDefined();
+      expect(moduleIn(sync(id, placed)), id).toBeUndefined();
     }
   });
 });

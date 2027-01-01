@@ -6,7 +6,7 @@ import { BOARDS } from '../boards';
 import { CATALOG } from '../catalog';
 import { addDiscretePart, connectToShield, createEmptyCircuit, isOffBoardPart, resolvePartChoice, syncHardwareAndCircuitToShield } from '../core/circuit';
 import { FUSE_MODELS } from '../core/power';
-import { getFootprintDef, renderAutoSchematicSvg, runShieldDrc } from '../core/shield';
+import { getFootprintDef, runShieldDrc } from '../core/shield';
 import { DC_JACK_FOOTPRINT_ID, fuseFootprintId, xhFootprintId } from '../core/shield/footprints-power';
 import type { CircuitDocument, FootprintDef, ShieldDocument } from '../types';
 
@@ -81,11 +81,5 @@ describe('the lead of a battery beside the board, on the Shield', () => {
     expect(Object.values(fuse.padNets)).toContain(jack.padNets[plus]);
     expect(jack.padNets[minus]).toBe('NET_GND');
     expect(jack.padNets['3'] ?? '').toBe('');
-  });
-
-  it('the schematic draws all of them without a filter', () => {
-    const svg = String(renderAutoSchematicSvg(shieldOf(wired('battery:8xAA', 'dc-jack')), KCOMP));
-    for (const ref of ['J1', 'F1', 'SW1', 'D1']) expect(svg).toContain(ref);
-    expect(svg).not.toContain('<filter');
   });
 });

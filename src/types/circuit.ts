@@ -144,7 +144,7 @@ export interface CircuitNetDef {
 
 /**
  * Single Source of Truth for discrete electrical circuits authored in the Hardware Workspace.
- * Netlist, supplies, schematic, virtual multimeter and Shield all follow from it.
+ * Netlist, supplies and Shield all follow from it.
  */
 export interface CircuitDocument {
   readonly schema: typeof CIRCUIT_SCHEMA_ID;

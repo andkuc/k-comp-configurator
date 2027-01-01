@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// The plus wires between a second supply and its servos and motors, with their voltage for Shield and schematic (100% DOM-Free)
+// The plus wires between a second supply and its servos and motors, with their voltage for the Shield (100% DOM-Free)
 import type { BoardProfile, CircuitDocument, ShieldNetDef, SupplyLoad, SupplyStage } from '../../types';
 import { feedsOf } from './load-supplies';
 import { loadSteps } from './steps';

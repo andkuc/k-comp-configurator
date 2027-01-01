@@ -111,7 +111,7 @@ describe('#149 the blue of chosen and primary controls', () => {
 
   it('primary buttons, tabs, rail, stepper and switches share one fill', () => {
     const CHOSEN = [
-      'button.btn.btn-primary', 'button.btn.btn-accent-ghost.active', 'button.ws-tab-btn.active', 'button.hw-stage-btn.active', 'button.cat-src-btn.active',
+      'button.btn.btn-primary', 'button.btn.btn-accent-ghost.active', 'button.ws-tab-btn.active', 'button.cat-src-btn.active',
       'button.dev-vmode-btn.active', 'button.dev-pmode-btn.active', 'button.shield-rail-btn.active', 'button.shield-step-btn.active',
       'button.shield-hud-btn.active', 'button.shield-status-btn.active', 'button.btn.btn-xs.shield-outline-dd-btn.active'
     ];

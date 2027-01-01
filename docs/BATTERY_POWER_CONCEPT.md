@@ -265,7 +265,7 @@ The Keystone drawings of the AA holders give the diameter of the holes, but not 
 - **Three fuses are enough:** MF-R050, MF-R090 and MF-R110 of Bourns. A PPTC carries less when it is warm, so the app picks the smallest one that still holds the current at 40 °C (0.41, 0.73 and 0.91 A).
 - **It costs voltage:** resistance × current, taken with the highest resistance of the data sheet after a trip (1.17 Ω for the MF-R050, so 0.06 V at 50 mA). The drop is one more station on the way to the board.
 - **Order in the lead:** source, fuse, switch, diode, board. A part that is inserted later goes to its place in this order.
-- **On the Shield or in the cable:** at the jack of the board the lead never touches the Shield, so parts inserted there hang in the cable. They are in the schematic and in the parts list, but not on the Shield. The place can be changed in the inspector.
+- **On the Shield or in the cable:** at the jack of the board the lead never touches the Shield, so parts inserted there hang in the cable. They are on the canvas and in the parts list, but not on the Shield. The place can be changed in the inspector.
 
 ### 6.2 Measuring the Battery
 
@@ -308,7 +308,7 @@ The board stays on USB or its own battery, the servo gets a second one, and both
 - **Over the board** (`#269`): a servo or a driver at `VIN` gets its current from a battery at the jack, too, and D2 takes 0.8 V of it. It stands in the card of that battery with the voltage that arrives, and so does one at 5 V behind the regulator, where its current heats IC4. The board and a servo never fit on one battery at the jack: the board needs 7.8 V there, and the servo takes 6 V. A driver fits.
 - **No news for old projects.** "Does the board restart as soon as something moves?" stands in the card of the servo as a hint, not among the warnings, and a driver without a motor supply is reported nowhere.
 - **No fuse for motors.** A motor that starts or is blocked draws many times its running current, so a fuse either trips for nothing or protects nothing. The card has a fixed note instead: take the battery off before you change the wiring. A fuse that somebody inserts is calculated like any other.
-- **On the Shield** plus of the second supply is a net of its own (`VMOT`), never 5V, and carries its voltage and the current of blocked motors. So the traces get wide enough, the multimeter shows 6 V, and beside the plug of the servo the Shield prints `VMOT` instead of `5V`. A connector brings a switch along, but no fuse and no diode: this supply never meets USB.
+- **On the Shield** plus of the second supply is a net of its own (`VMOT`), never 5V, and carries its voltage and the current of blocked motors. So the traces get wide enough, and beside the plug of the servo the Shield prints `VMOT` instead of `5V`. A connector brings a switch along, but no fuse and no diode: this supply never meets USB.
 - **The lab sheet** names the real battery and what it is for, and lists both of its wires. The general line for the motor supply is left only while a driver has none.
 - **Sketches do not change:** the program does not know where a servo gets its power from.
 
@@ -353,7 +353,7 @@ src/ui/circuit/supply-actions.ts       what the buttons of the card do, one undo
 catalog/modules/<id>/module.json       "supply" at a pin and "motor" at a module: limits and currents from the data sheet
 src/core/power/module-loads.ts         module pins on nets of the circuit → loads of a source; motors behind a driver
 src/core/power/own-supply.ts           which source suits a module, and where it joins; module pins follow the circuit
-src/core/power/own-supply-nets.ts      voltage and current of the net, for Shield and schematic
+src/core/power/own-supply-nets.ts      voltage and current of the net, for the Shield
 src/core/circuit/module-supply-ops.ts  adds and wires the battery, common GND, connector on the Shield
 src/core/hardware/supply-nets.ts       connects a module pin to a net and back, one place for all ways to do it
 src/ui/inspector/module-supply.ts      the line in the module card
@@ -454,7 +454,7 @@ Working names; they become ticket numbers when the maintainer accepts them. Ever
 | `PS-4` ✓ (`#194`) | Second supply for motors and servos, `SUP-07` | M | Servo on 4 AA with common GND |
 | `PS-5` | 18650 with protection, converters, battery compartment for #80 | – | decided later |
 
-`PS-1` answers "which battery?" without any geometry. `PS-2` answers "does it fit?". Without a mounting a battery is in the wiring, the schematic and the parts list, but not on the Shield, as in all projects from before `PS-2`.
+`PS-1` answers "which battery?" without any geometry. `PS-2` answers "does it fit?". Without a mounting a battery is in the wiring and the parts list, but not on the Shield, as in all projects from before `PS-2`.
 
 | ID | Decision | Recommendation |
 | :--- | :--- | :--- |

@@ -17,7 +17,6 @@ import { openProjectCharter } from '../ui/charter';
 import { renderCircuitInspectorHtml } from '../ui/circuit/inspector-panel';
 import { renderCircuitPalettePanelHtml } from '../ui/circuit/palette-panel';
 import { renderFramelessCircuitPartSvg } from '../ui/circuit/part-svg';
-import { createMeterState, renderHardwareSchematicOverlay } from '../ui/circuit/schematic-panel';
 import { openDraft } from '../ui/draft';
 import { closeDialog } from '../ui/layout/dialog';
 import { openAboutModal, openSettingsModal, openSvgLibrary } from '../ui/modals';
@@ -126,8 +125,7 @@ async function crawlHardware(): Promise<void> {
     { kind: 'wire', wire: { kind: 'board', wireId: 'wire', netId, netLabel, partId, pinId: '1' } }
   ];
   things.forEach(selectOnCanvas);
-  for (const tab of document.querySelectorAll<HTMLElement>('[data-hw-stage], [data-wiring-tab], [data-pin-filter], [data-cat-src]')) tab.click();
-  document.querySelector<HTMLElement>('[data-hw-stage="workbench"]')?.click();
+  for (const tab of document.querySelectorAll<HTMLElement>('[data-wiring-tab], [data-pin-filter], [data-cat-src]')) tab.click();
   hoverAll(document.body);
 }
 
@@ -238,15 +236,13 @@ describe('should a value without its type ever get past the reader, it is shown 
   it('in the circuit', async () => {
     await openAsFile(project);
     settingsStore.applyPreset('professional', false);
-    const { supplies, board } = projectStore.getDerived();
+    const { supplies } = projectStore.getDerived();
     const drawn = everyPlace('nodes[].circuit.', 3, (evilCircuit) => {
       const circuit = evilCircuit as CircuitDocument;
-      const overlay = document.createElement('div');
       return [
         ...circuit.parts.map(({ id }) => () => renderCircuitInspectorHtml({ ...state, circuit }, supplies, id, null)),
         ...circuit.parts.map((part) => () => renderFramelessCircuitPartSvg(part, getDiscretePartDef(part.partDefId, circuit.customParts)!, { selected: true, lightTheme: false, pendingPinKey: null })),
-        () => renderCircuitPalettePanelHtml(circuit),
-        () => { renderHardwareSchematicOverlay(overlay, board, circuit, circuit.parts[0].id, createMeterState(), () => {}); return overlay.innerHTML; }
+        () => renderCircuitPalettePanelHtml(circuit)
       ];
     }, project.nodes[0].circuit);
     expect(drawn).toBeGreaterThan(500);

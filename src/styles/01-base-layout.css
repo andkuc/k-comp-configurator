@@ -530,9 +530,8 @@ textarea::placeholder { color: var(--muted); }
   .onboard-bar:not(.is-open) .onboard-strip { display: none; }
 }
 
-/* Top row of the canvas: pin legend, stage switch, resource pills. On desktop each one places itself on the canvas;
-   below 1024 px they share the width that is there and wrap (#92). Without a z-index the row opens no stacking context,
-   so its children keep their layers around the schematic overlay. */
+/* Top row of the canvas: pin legend and resource pills. On desktop each one places itself on the canvas;
+   below 1024 px they share the width that is there and wrap (#92). */
 .stage-top { display: contents; }
 @media (max-width: 1023px) {
   .stage-top {
@@ -548,7 +547,6 @@ textarea::placeholder { color: var(--muted); }
   }
   .canvas-wrapper > .stage-top > * {
     position: static;
-    transform: none;
     max-width: 100%;
     pointer-events: auto;
   }
