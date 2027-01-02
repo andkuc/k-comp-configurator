@@ -3,7 +3,7 @@
   "packId": "tinyarcbuddy-avr-v1",
   "packVersion": "3.0.0",
   "sourceRepo": "https://github.com/andkuc/TinyArcBuddy",
-  "sourceRef": "80b08ae",
+  "sourceRef": "cd16994",
   "driverCount": 4,
   "locales": [
     "en",

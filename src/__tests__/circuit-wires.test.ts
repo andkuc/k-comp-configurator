@@ -108,10 +108,11 @@ describe('the Hardware canvas draws them', () => {
 
   beforeEach(() => startApp());
 
-  it('each wire from pin to pin, in 40 random circuits', async () => {
+  // 40 circuits in four tests: each of them takes long to draw, and all in one test come close to its time limit
+  it.each([0, 10, 20, 30])('each wire from pin to pin, in ten random circuits from number %i on', async (first) => {
     const dice = createDice(74);
-    for (let n = 0; n < 40; n++) {
-      const circuit = roll(dice, state.boardId);
+    const circuits = Array.from({ length: first + 10 }, () => roll(dice, state.boardId)).slice(first);
+    for (const [i, circuit] of circuits.entries()) {
       Object.assign(state, { circuit });
       projectStore.recompute();
       await found('#circuitLayer [data-circuit-card]');
@@ -123,7 +124,7 @@ describe('the Hardware canvas draws them', () => {
           near(w.kind === 'board' ? boardToMaster(state, boardOf(state).pins[w.boardPinId].x, boardOf(state).pins[w.boardPinId].y) : pinAt(circuit, w.to.partId, w.to.pinId))
         ]
       })));
-      expect(drawn(), `circuit ${n}`).toEqual(expected);
+      expect(drawn(), `circuit ${first + i}`).toEqual(expected);
     }
   });
 
