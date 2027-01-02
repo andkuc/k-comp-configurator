@@ -119,21 +119,25 @@ describe('Fit shows the whole design', () => {
     }
   });
 
-  it.each(['smart', 'curved'] as const)('all parts and wires of 25 random designs, wires: %s', async (wireMode) => {
-    const dice = createDice(208);
-    let [wires, toServo] = [0, 0];
-    await addComponent('sg90-180');
-    delete state.active[0].pinMap['5V'];
-    for (let n = 0; n < 25; n++) {
-      show(scatter(dice), wireMode);
-      await found('#circuitWiresLayer .wire-stroke');
-      const view = fit();
-      expect(outside(view, cornersOfParts()), `parts of design ${n}`).toBe(0);
-      expect(outside(view, drawnWires().flat()), `wires of design ${n}`).toBe(0);
-      wires += drawnWires().length;
-      toServo += document.querySelectorAll('[data-circuit-wire^="mwire"]').length;
-    }
-    expect([wires > 200, toServo]).toEqual([true, 25]);
+  // 25 designs for each kind of wires, five in a test: all in one test come close to its time limit
+  describe.each(['smart', 'curved'] as const)('all parts and wires of 25 random designs, wires: %s', (wireMode) => {
+    it.each([0, 5, 10, 15, 20])('five of them from number %i on', async (first) => {
+      const dice = createDice(208);
+      let [wires, toServo] = [0, 0];
+      await addComponent('sg90-180');
+      delete state.active[0].pinMap['5V'];
+      for (let n = 0; n < first; n++) scatter(dice);
+      for (let n = first; n < first + 5; n++) {
+        show(scatter(dice), wireMode);
+        await found('#circuitWiresLayer .wire-stroke');
+        const view = fit();
+        expect(outside(view, cornersOfParts()), `parts of design ${n}`).toBe(0);
+        expect(outside(view, drawnWires().flat()), `wires of design ${n}`).toBe(0);
+        wires += drawnWires().length;
+        toServo += document.querySelectorAll('[data-circuit-wire^="mwire"]').length;
+      }
+      expect([wires > 40, toServo]).toEqual([true, 5]);
+    });
   });
 
   describe('curved wires swing out far', () => {
