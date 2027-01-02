@@ -20,7 +20,7 @@ import { uiSessionStore } from '../store/ui-session';
 import { isApiDrawerOpen } from './api-browser';
 
 export function setSpotlightBlock(blockId: string | null): void {
-  const codePre = $('#codeOutput') as HTMLElement | null;
+  const codePre = $('#codeOutput');
   if (!codePre) return;
   codePre.querySelectorAll('.code-line.is-spotlit').forEach((el) => el.classList.remove('is-spotlit'));
   if (!blockId) {
@@ -135,10 +135,10 @@ function readField(field: EditorField): string | number | boolean {
 let shownConfig = '';
 
 export function renderCodeBlocksUI(): void {
-  const hintsBtn = $('#btnCodeHints') as HTMLElement | null;
-  const activeBar = $('#codeBlocksActive') as HTMLElement | null;
-  const editorBox = $('#codeBlockEditor') as HTMLElement | null;
-  const countBadge = $('#blocksCountBadge') as HTMLElement | null;
+  const hintsBtn = $('#btnCodeHints');
+  const activeBar = $('#codeBlocksActive');
+  const editorBox = $('#codeBlockEditor');
+  const countBadge = $('#blocksCountBadge');
   if (!activeBar) return;
 
   if (hintsBtn) {
@@ -276,14 +276,14 @@ export function renderCodeBlocksUI(): void {
 }
 
 export function bindCodeBlocksEvents(): void {
-  const blocksBtn = $('#btnToggleBlocksDrawer') as HTMLElement | null;
+  const blocksBtn = $('#btnToggleBlocksDrawer');
   if (blocksBtn) {
     blocksBtn.addEventListener('click', () => {
       appBus.emit('modal:openBlocksOverview');
     });
   }
 
-  const hintsBtn = $('#btnCodeHints') as HTMLElement | null;
+  const hintsBtn = $('#btnCodeHints');
   if (hintsBtn) {
     hintsBtn.addEventListener('click', () => {
       setViewSetting('codeHints', !state.codeHints);

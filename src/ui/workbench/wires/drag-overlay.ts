@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Drag-to-Rewire Drop-Target Overlay & Live Preview Wire (Inkscape-Safe, zero <filter>)
-import { $ } from '../../dom-utils';
+import { must } from '../../dom-utils';
 import { boardToMaster } from '../../../core/routing';
 import { boardOf } from '../../../boards';
 import { t } from '../../../i18n/index';
@@ -12,8 +12,7 @@ import type { WireDragPicture } from './types';
 
 /** `null`: takes the picture away. */
 export function renderDragOverlay(dw: WireDragPicture | null): void {
-  const layer = $('#dragOverlayLayer') as SVGGElement | null;
-  if (!layer) return;
+  const layer = must<SVGGElement>('#dragOverlayLayer');
   layer.innerHTML = '';
   if (!dw) return;
 

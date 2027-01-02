@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #129 What the autosave keeps: the project name as it is typed, a circuit without modules, and nothing for an empty design.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addDiscretePart, createEmptyCircuit } from '../core/circuit';
 import { resetToNewDesign } from '../store/project';
@@ -11,6 +9,7 @@ import { bindDraft, clearDraft, openDraft, writeDraft } from '../ui/draft';
 import { resetArchEnv } from './helpers/test-env';
 import { state } from './helpers/project-state';
 import { setAutoSaveEnabled } from '../ui/chrome-prefs';
+import { showPage } from './helpers/page';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
 const draft = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
@@ -18,8 +17,7 @@ const draft = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
 beforeEach(() => {
   resetArchEnv('kcomp-v2');
   bindDraft();
-  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
-  document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
+  showPage();
   bindUIEvents(new Proxy({}, { get: () => vi.fn() }) as AppEventDeps);
   resetToNewDesign();
   setAutoSaveEnabled(true);

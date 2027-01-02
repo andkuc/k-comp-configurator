@@ -35,7 +35,7 @@ export function renderPendingWire(doc: CircuitDocument, pending: PendingWire, cu
   if (!wp) return;
   const getPos = (id: string, idx: number) => placeOfPart(doc.parts.find((x) => x.id === id) || doc.parts[idx], idx);
   const targets = collectCircuitWireDropTargets(doc, part.id, wp.pinId, getPos);
-  $('#masterSvg')?.classList.add('wiring-drag');
+  $<SVGSVGElement>('#masterSvg')?.classList.add('wiring-drag');
   renderCircuitDragOverlay(
     { partId: part.id, pinId: wp.pinId, startPt: { x: wp.x, y: wp.y }, exitDir: wp.exitDir, color: '#38bdf8' },
     targets,
@@ -45,7 +45,7 @@ export function renderPendingWire(doc: CircuitDocument, pending: PendingWire, cu
 }
 
 export function renderPendingWireBanner(doc: CircuitDocument | null, pending: PendingWire | null): void {
-  const banner = $('#circuitWireBanner') as HTMLElement | null;
+  const banner = $('#circuitWireBanner');
   if (!banner) return;
   if (!pending || !doc) {
     banner.classList.add('hidden');

@@ -25,6 +25,7 @@ import { resetArchEnv } from './helpers/test-env';
 import { canvasSelection } from '../store/canvas-selection';
 import { derive } from './helpers/project-state';
 import { nextTask, until } from './helpers/waiting';
+import { showPage } from './helpers/page';
 
 const $ = (sel: string): HTMLElement => {
   const el = document.querySelector<HTMLElement>(sel);
@@ -53,10 +54,6 @@ function activate(sel: string): HTMLElement {
 const HIDDEN = { desktop: '#projectMenuPopover:not(.open), #btnMobileMenu, .hidden', compact: '#topbarActions:not(.open), .hidden' };
 let hiddenNow = HIDDEN.desktop;
 
-const pageHtml = ((): string => {
-  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
-  return html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
-})();
 function drawPage(): void {
   renderCatalogList();
   renderOnboardBar(derive().onboardStates);
@@ -100,7 +97,7 @@ beforeAll(() => {
   HTMLElement.prototype.checkVisibility = function (this: HTMLElement): boolean { return !this.closest(hiddenNow); };
   resetArchEnv('kcomp-v2');
   // The document listeners cannot be removed again, so the page is drawn and bound once.
-  document.body.innerHTML = pageHtml;
+  showPage();
   bindUIEvents({
     openPrintStopSheet: () => void openLabSheetLazy(), openProjectCharterLazy, openSvgLibrary,
     openAboutModal, openSettingsModal, closeSettingsModal, exportMasterSvg: noop, applyViewBox: noop, setHoveredNet: noop, setHwHover: noop, flashTarget: noop

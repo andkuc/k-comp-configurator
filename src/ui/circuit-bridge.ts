@@ -51,7 +51,7 @@ function loadController(source: CatalogSource): Promise<void> {
 function offerPowerList(): void {
   hideCircuitSlots();
   showCatalogSwitch('modules', 'power');
-  const btn = $('#catalogSourceSwitch [data-cat-src="circuit"]') as HTMLElement | null;
+  const btn = $('#catalogSourceSwitch [data-cat-src="circuit"]');
   if (!btn) return;
   btn.onclick = () => {
     if (!cachedCtrl) void loadController('circuit');

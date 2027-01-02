@@ -3,7 +3,7 @@
 // Electrical Net Highlighting & Hover-Only Board Pin Flags (Inkscape-Safe, zero <filter>)
 import { getNetMeta } from '../../../core/net-meta';
 import { state } from '../../../store/state';
-import { $ } from '../../dom-utils';
+import { $, must } from '../../dom-utils';
 import { getCompDef } from '../../../core/hardware';
 import { getCarrierRowAnchorBoardPt } from '../../../core/carrier-breadboard';
 import { boardToMaster, type Point2D } from '../../../core/routing';
@@ -28,7 +28,7 @@ interface PlacedFlagBox {
 let hoveredNet: string | null = null;
 
 export function setHoveredNet(netId: string | null): void {
-  const svg = $('#masterSvg') as SVGSVGElement | null;
+  const svg = $<SVGSVGElement>('#masterSvg');
   if (!svg) return;
   if (hoveredNet === netId) return;
   hoveredNet = netId;
@@ -47,8 +47,7 @@ export function setHoveredNet(netId: string | null): void {
 }
 
 export function renderPinFlags(): void {
-  const layer = $('#pinFlagsLayer') as SVGGElement | null;
-  if (!layer) return;
+  const layer = must<SVGGElement>('#pinFlagsLayer');
   layer.innerHTML = '';
   // Only while the pointer is on a net, and never during a press, a drag or a pinch
   if (!hoveredNet || isCanvasBusy()) return;

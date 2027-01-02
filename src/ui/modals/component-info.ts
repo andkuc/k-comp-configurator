@@ -4,7 +4,7 @@
 import { resolveAssetUrl } from '../../core/constants';
 import { html, type Html, type HtmlValue } from '../../core/html';
 import { state } from '../../store/state';
-import { $ } from '../dom-utils';
+import { must } from '../dom-utils';
 import {
   canAddComponent, formatVolts, getCompDef, countActiveByCompId, getDisplayLabel,
   getEffectiveMaxPerDesign, withPartNames
@@ -35,8 +35,7 @@ import { openOnboardInfo } from './onboard-info';
 
 function updateInfoModalDocLink(def: ComponentDef | null | undefined): void {
   if (!def) return;
-  const docLink = $('#infoModalDocLink');
-  if (!docLink) return;
+  const docLink = must<HTMLAnchorElement>('#infoModalDocLink');
   const board = boardOf(state);
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const activePack = getDriverPackForProfile(profileId, board.mcu, board.defaultDriverPackId);
@@ -275,7 +274,6 @@ export function openComponentInfo(compId: string): void {
     openOnboardInfo(compId);
     return;
   }
-  if (!$('#infoModalTitle') || !$('#infoModalBody')) return;
   const board = boardOf(state);
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();
@@ -306,8 +304,8 @@ export function openComponentInfo(compId: string): void {
   const maxed = !canAddComponent(state, def.id);
   const effectiveSram = activeDriver ? activeDriver.sramBytes.default : (def.sram || 0);
 
-  $('#infoModalTitle').textContent = roleTitle;
-  $('#infoModalModel').textContent = `${def.name} — ${tComp(def, 'subtitle')}`;
+  must('#infoModalTitle').textContent = roleTitle;
+  must('#infoModalModel').textContent = `${def.name} — ${tComp(def, 'subtitle')}`;
 
   const driverCardBadge = activeDriver
     ? (activeDriver.cardinality.maxInstances === 1
@@ -332,7 +330,7 @@ export function openComponentInfo(compId: string): void {
     loopCadenceBadge,
     showProtoNote && html`<span class="badge badge-proto">${t('info.badgeProto')}</span>`
   ];
-  setHtml($('#infoModalBadges'), html`${badges}`);
+  setHtml(must('#infoModalBadges'), html`${badges}`);
 
   const ideasList = physicsGuide?.ideas?.length ? physicsGuide.ideas : (modGuide?.ideas || []);
   const ideasHtml = ideasList.length
@@ -403,7 +401,7 @@ export function openComponentInfo(compId: string): void {
     ? html`<div class="info-doc-fragment info-hero-rich">${unified.heroIntroHtml}</div>`
     : html`<p>${modGuide?.summary || tComp(def, 'subtitle')}</p>`;
 
-  const bodyEl = $('#infoModalBody');
+  const bodyEl = must('#infoModalBody');
   setHtml(bodyEl, html`
     <div class="info-hero-grid">
       <div class="info-svg-stage">
@@ -436,7 +434,7 @@ export function openComponentInfo(compId: string): void {
 
   updateInfoModalDocLink(def);
 
-  const addBtn = $('#btnInfoAddComp');
+  const addBtn = must<HTMLButtonElement>('#btnInfoAddComp');
   addBtn.dataset.compId = def.id;
   addBtn.disabled = maxed;
   addBtn.textContent = maxed

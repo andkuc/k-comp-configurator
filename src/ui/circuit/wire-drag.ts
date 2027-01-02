@@ -155,7 +155,7 @@ export function renderCircuitDragOverlay(
   cursorPt: Point2D | null,
   snapped: CircuitDropTarget | null
 ): void {
-  const layer = $('#dragOverlayLayer') as SVGGElement | null;
+  const layer = $<SVGGElement>('#dragOverlayLayer');
   if (!layer) return;
   layer.innerHTML = '';
 
@@ -246,9 +246,9 @@ export function renderCircuitDragOverlay(
 }
 
 export function clearCircuitDragOverlay(): void {
-  const layer = $('#dragOverlayLayer') as SVGGElement | null;
+  const layer = $<SVGGElement>('#dragOverlayLayer');
   if (layer) layer.innerHTML = '';
-  const masterSvg = $('#masterSvg') as SVGSVGElement | null;
+  const masterSvg = $<SVGSVGElement>('#masterSvg');
   if (masterSvg) masterSvg.classList.remove('wiring-drag');
 }
 
@@ -271,7 +271,7 @@ export function circuitWireDragHandlers(
       appBus.emit('tooltip:hide');
       setHoveredNet(null);
       capturePointerSafe(press.pointerId);
-      $('#masterSvg')?.classList.add('wiring-drag');
+      $<SVGSVGElement>('#masterSvg')?.classList.add('wiring-drag');
       targets = collectCircuitWireDropTargets(doc, origin.partId, origin.pinId, cb.getPartPos);
     }
     const cursorPt = clientToSvg(ev.clientX, ev.clientY);

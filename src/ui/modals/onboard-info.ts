@@ -20,7 +20,7 @@ import { state } from '../../store/state';
 import { getLocale, t, tCompInfo, tOnboard, tOnboardInfo } from '../../i18n/index';
 import { projectStore } from '../../store';
 import type { BoardOnboardPeripheral, BoardProfile, DerivedWorkspace } from '../../types';
-import { $ } from '../dom-utils';
+import { $, must } from '../dom-utils';
 import { setHtml } from '../markup';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
 import { onboardBlockedText } from '../onboard-text';
@@ -76,7 +76,7 @@ function getFallbackOnboardIdeas(board: BoardProfile, ob: BoardOnboardPeripheral
 export function openOnboardInfo(obId: string): boolean {
   const board = boardOf(state);
   const ob = board.onboardPeripherals.find((o) => o.id === obId) || null;
-  if (!ob || !$('#infoModalTitle') || !$('#infoModalBody')) return false;
+  if (!ob) return false;
 
   const profileId = normalizeCodeProfile(state.codeProfile, board);
   const lang = getLocale();
@@ -114,8 +114,8 @@ export function openOnboardInfo(obId: string): boolean {
   const physicsGuide = getCachedPhysicsGuide(obId, lang, activePack?.packId);
   const driverL10n = activePack && activeDriver ? getLocalizedDriverEntry(activePack.packId, activeDriver.driverId, lang) : null;
 
-  $('#infoModalTitle')!.textContent = title;
-  $('#infoModalModel')!.textContent = `${board.shortName} · ${t('onboard.label')}${pinInfo ? ` (${pinInfo})` : ''}`;
+  must('#infoModalTitle').textContent = title;
+  must('#infoModalModel').textContent = `${board.shortName} · ${t('onboard.label')}${pinInfo ? ` (${pinInfo})` : ''}`;
 
   const loopCadenceBadge =
     activeDriver?.loopContract.required && activeDriver.loopContract.updateFn && activeDriver.loopContract.maxPeriodMs
@@ -128,7 +128,7 @@ export function openOnboardInfo(obId: string): boolean {
       : html`<span class="badge">${t('info.onboardStatusInactive')}</span>`;
 
   const dipIds = getOnboardDipIds(ob);
-  setHtml($('#infoModalBadges')!, html`${[
+  setHtml(must('#infoModalBadges'), html`${[
     html`<span class="badge badge-onboard" style="--ob-accent:${accent}">${t('onboard.label')}</span>`,
     statusBadge,
     dipIds.length ? html`<span class="badge">DIP S1-${dipIds.join(',')}</span>` : '',
@@ -190,7 +190,7 @@ export function openOnboardInfo(obId: string): boolean {
     ? html`<div class="info-doc-fragment info-hero-rich">${unified.heroIntroHtml}</div>`
     : html`<p>${summaryText}</p>`;
 
-  const bodyEl = $('#infoModalBody') as HTMLElement;
+  const bodyEl = must('#infoModalBody');
   setHtml(bodyEl, html`
     <div class="info-hero-grid">
       <div class="info-svg-stage info-onboard-svg-stage" style="--ob-accent:${accent}">
@@ -225,7 +225,7 @@ export function openOnboardInfo(obId: string): boolean {
   bodyEl.scrollTop = 0;
   bindUnifiedInfoSectionEvents(bodyEl, obId, libText, unified.examplePlainCode);
 
-  const docLink = $('#infoModalDocLink') as HTMLAnchorElement | null;
+  const docLink = $<HTMLAnchorElement>('#infoModalDocLink');
   if (docLink) {
     const packPdf = activePack && activeDriver ? resolveDriverPdfLink(activePack, activeDriver, lang) : null;
     if (packPdf) {
@@ -241,7 +241,7 @@ export function openOnboardInfo(obId: string): boolean {
     }
   }
 
-  const addBtn = $('#btnInfoAddComp') as HTMLButtonElement | null;
+  const addBtn = $<HTMLButtonElement>('#btnInfoAddComp');
   if (addBtn) {
     addBtn.dataset.compId = obId;
     addBtn.disabled = status.isBlocked;

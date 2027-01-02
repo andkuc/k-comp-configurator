@@ -3,7 +3,7 @@
 // Draws the cards of all modules, also of those plugged into the wireless slot of the board. Moving and turning: ./card-drag.
 import { html } from '../../core/html';
 import { state } from '../../store/state';
-import { $ } from '../dom-utils';
+import { must } from '../dom-utils';
 import { usesTouchSizes } from '../layout/viewport';
 import { getCompDef, getDisplayLabel, getInstanceAddress } from '../../core/hardware';
 import { boardToMaster } from '../../core/routing';
@@ -128,7 +128,7 @@ export function renderGhostCard(box: PlacedComponentBox, def: ComponentDef): Ren
 }
 
 export function renderDockedComponentsAndWires(): void {
-  const compLayer = $('#componentsLayer');
+  const compLayer = must<SVGGElement>('#componentsLayer');
   compLayer.innerHTML = '';
 
   const cards: PlacedComponentEntry[] = [];

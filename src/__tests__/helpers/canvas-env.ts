@@ -19,6 +19,7 @@ import { getViewBox } from '../../ui/workbench/view-box';
 import { giveEveryModuleArt } from './component-art';
 import './id-lookup';
 import { state, useBoard } from './project-state';
+import { showPage } from './page';
 
 export type Pt = { x: number; y: number };
 export type Viewport = { innerWidth: number; canvas: { width: number; height: number } };
@@ -47,11 +48,10 @@ export interface CanvasEnv {
 export function createCanvasEnv(): CanvasEnv {
   const originalInnerWidth = window.innerWidth;
   const boardSvg = readFileSync(resolve(process.cwd(), 'src/boards/kcomp-v2/board.svg'), 'utf-8');
-  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
   const offs: Array<() => void> = [];
   let canvas = PHONE.canvas;
 
-  document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
+  showPage();
   const svg = document.getElementById('masterSvg') as unknown as SVGSVGElement;
   const box = (): DOMRect => ({
     left: 0, top: 0, right: canvas.width, bottom: canvas.height, width: canvas.width, height: canvas.height,

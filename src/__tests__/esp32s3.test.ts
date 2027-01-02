@@ -15,6 +15,7 @@ import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 import { resetCanvasDrawing, updateCanvasDrawing, wireKeyOf } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
+import { showPage } from './helpers/page';
 
 function resetForBoard(boardId: string) {
   initI18n();
@@ -349,7 +350,7 @@ describe('Board-Filtered Presets & Multi-Board Lab Sheet (v0.2.7)', () => {
   });
 
   it('renders board-aware Lab Sheet for ESP32-S3 (Breadboard & Standalone) without K-Comp V2 DIP S1 artifacts', async () => {
-    document.body.innerHTML = '<div id="printModal" class="hidden"><div id="printSheet"></div></div>';
+    showPage();
 
     await loadPreset('esp32_iot_starter');
     // As the drawing of the canvas works them out; the sheet only names them

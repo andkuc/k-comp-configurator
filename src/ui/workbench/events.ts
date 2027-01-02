@@ -4,7 +4,7 @@
 import { BASE_VB } from '../../core/constants';
 import type { Point2D } from '../../core/routing';
 import type { ViewBoxRect } from '../../types';
-import { $ } from '../dom-utils';
+import { $, must } from '../dom-utils';
 import {
   autoLayoutComponents, refitView, refreshTouchHitSizes, resetModulePositions, resetViewFit, scheduleTouchHitRefresh,
   showView, zoomAt, zoomToBoard
@@ -13,7 +13,7 @@ import { bindCanvasGestures, canvasDrags } from './canvas-drag';
 import { clearCanvasSelection, getPendingLink, type PendingLink } from './canvas-selection';
 import { compRotateHandlers, startCompDrag } from './card-drag';
 import { ignoreNextClick, isClickIgnored } from './click-guard';
-import { capturePointerSafe, clientToSvg, clientToSvgWithVb, releasePointerSafe } from './shared';
+import { capturePointerSafe, clientToSvg, clientToSvgWithVb, getCanvasSvg, releasePointerSafe } from './shared';
 import { getViewBox } from './view-box';
 import { setHoveredNet } from './wire-layer';
 import { bindCanvasTouch, type CanvasTouch } from './touch-controller';
@@ -71,7 +71,7 @@ function stopCanvasPan(): boolean {
   const { pointerId, moved } = pan;
   releasePointerSafe(pointerId);
   pan = null;
-  $('#masterSvg').classList.remove('panning');
+  getCanvasSvg().classList.remove('panning');
   return moved;
 }
 
@@ -94,8 +94,7 @@ function startPinchZoom(): void {
 function movePinch({ startVb, anchorSvg }: CanvasPinch): void {
   const frame = gestures.pinchFrame();
   if (!frame) return;
-  const svg = $('#masterSvg');
-  const rect = svg.getBoundingClientRect();
+  const rect = getCanvasSvg().getBoundingClientRect();
   if (!rect.width || !rect.height) return;
 
   const { midX, midY } = frame;
@@ -122,7 +121,7 @@ function startCanvasPan(svg: Element, e: PointerEvent): void {
 }
 
 export function bindViewportAndDragEvents() {
-  const svg = $('#masterSvg');
+  const svg = getCanvasSvg();
   // Before every other listener: it decides whose click, double click and context menu follow a contact (#95)
   const canvasTouch = bindCanvasTouch(svg, {
     startPan: (e) => startCanvasPan(svg, e),
@@ -381,11 +380,11 @@ export function bindViewportAndDragEvents() {
     const { x, y, w, h } = getViewBox();
     zoomAt(factor, x + w / 2, y + h / 2);
   };
-  $('#btnZoomIn').addEventListener('click', () => zoomAtCentre(0.78));
-  $('#btnZoomOut').addEventListener('click', () => zoomAtCentre(1.28));
-  $('#btnZoomPct').addEventListener('click', () => showView(BASE_VB));
-  $('#btnZoomFit').addEventListener('click', resetViewFit);
-  $('#btnZoomBoard').addEventListener('click', zoomToBoard);
+  must('#btnZoomIn').addEventListener('click', () => zoomAtCentre(0.78));
+  must('#btnZoomOut').addEventListener('click', () => zoomAtCentre(1.28));
+  must('#btnZoomPct').addEventListener('click', () => showView(BASE_VB));
+  must('#btnZoomFit').addEventListener('click', resetViewFit);
+  must('#btnZoomBoard').addEventListener('click', zoomToBoard);
   svg.addEventListener('dblclick', (e: Event) => {
     if (isBackground(e)) resetViewFit();
   });
@@ -398,5 +397,5 @@ export function bindViewportAndDragEvents() {
 
   $('#btnAutoLayout')?.addEventListener('click', () => autoLayoutComponents());
 
-  $('#btnResetPositions').addEventListener('click', () => resetModulePositions());
+  must('#btnResetPositions').addEventListener('click', () => resetModulePositions());
 }

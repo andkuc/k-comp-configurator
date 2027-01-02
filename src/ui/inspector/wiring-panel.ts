@@ -354,14 +354,14 @@ const countFreeIoPins = ({ board, pinOccupancy }: DerivedWorkspace): number =>
   Object.entries(board.pins).filter(([id, m]) => m.signalPin && pinOccupancy[id].isFree).length;
 
 export function renderActiveComponentsInspector(derived: DerivedWorkspace): void {
-  const list = $('#activeComponentsList') as HTMLElement | null;
+  const list = $('#activeComponentsList');
   if (!list) return;
 
   const activeOnboardEntries = getActiveOnboardListEntries(derived);
   const totalModules = state.active.length + activeOnboardEntries.length;
   const badgeTip = t('inspector.modulesBadgeTitle', { ext: state.active.length, ob: activeOnboardEntries.length });
 
-  const wiringBadge = $('#wiringTabBadge') as HTMLElement | null;
+  const wiringBadge = $('#wiringTabBadge');
   if (wiringBadge) {
     wiringBadge.textContent = String(totalModules);
     wiringBadge.title = badgeTip;

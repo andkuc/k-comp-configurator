@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #71 Click-to-Place for discrete parts: repeat mode (next reference designator, parameters of the last part,
 // one undo step per part, undo / redo keep the mode open), end gestures and cancel without a trace.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardGeometry, boardOf } from '../boards';
 import { addDiscretePart, createEmptyCircuit, getDiscretePartDef } from '../core/circuit';
@@ -31,6 +29,7 @@ import { giveEveryModuleArt } from './helpers/component-art';
 import { until } from './helpers/waiting';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
+import { showPage } from './helpers/page';
 
 function resetWorkbench(): void {
   initI18n();
@@ -53,8 +52,7 @@ function resetWorkbench(): void {
 }
 
 function loadAppShell(): void {
-  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
-  document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
+  showPage();
 }
 
 /** Free canvas spots right of the board (never blocked), `n` grid rows apart. */

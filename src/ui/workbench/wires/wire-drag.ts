@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Interactive Drag-to-Rewire: a wire end or an optional-pin pad on its way to another pin
 import { state } from '../../../store/state';
-import { $, showToast } from '../../dom-utils';
+import { showToast } from '../../dom-utils';
 import { getCompDef } from '../../../core/hardware';
 import type { Point2D } from '../../../core/routing';
 import { t } from '../../../i18n/index';
@@ -12,7 +12,7 @@ import { connectModulePin } from '../../../store/project';
 import type { DragHandlers } from '../../input/drags';
 import { pointerKind } from '../../input/gestures';
 import { wireKeyOf } from '../canvas-drawing';
-import { clientToSvg, capturePointerSafe, releasePointerSafe } from '../shared';
+import { clientToSvg, capturePointerSafe, getCanvasSvg, releasePointerSafe } from '../shared';
 import { connectToTarget, findDropTargets } from './drop-targets';
 import { setHoveredNet } from './net-highlight';
 import { renderDragOverlay } from './drag-overlay';
@@ -101,12 +101,12 @@ function pickWireUp(press: PointerEvent, meta: WireDragMeta): Pick<DragHandlers,
   const selectedBefore = canvasSelection.get();
   canvasSelection.set({ kind: 'module', instanceId });
   const unfadeWire = fadeWire(document.querySelector<SVGElement>(`[data-wire-key="${wireKeyOf(instanceId, compPinId)}"]`));
-  $('#masterSvg').classList.add('wiring-drag');
+  getCanvasSvg().classList.add('wiring-drag');
   draw();
 
   const putDown = (): void => {
     releasePointerSafe(press.pointerId);
-    $('#masterSvg').classList.remove('wiring-drag');
+    getCanvasSvg().classList.remove('wiring-drag');
     renderDragOverlay(null);
     unfadeWire();
   };

@@ -12,18 +12,18 @@ export function renderSketchCode(facts: SketchFacts): void {
   const { emitter, model } = buildSketchRenderData(state, facts);
 
   // Sync language-aware UI labels (jump anchor, download button & tab badge)
-  const incBtn = $('#codeJumpBar [data-jump-target="includes"]') as HTMLElement | null;
+  const incBtn = $('#codeJumpBar [data-jump-target="includes"]');
   if (incBtn) incBtn.textContent = emitter.importsJumpLabel;
-  const dlBtn = $('#btnDownloadIno') as HTMLElement | null;
+  const dlBtn = $('#btnDownloadIno');
   if (dlBtn) {
     dlBtn.textContent = emitter.fileExt === '.py' ? t('inspector.downloadPy') : t('inspector.downloadIno');
   }
-  const tabLbl = $('[data-tab="tabCode"] span') as HTMLElement | null;
+  const tabLbl = $('[data-tab="tabCode"] span');
   if (tabLbl) {
     tabLbl.textContent = emitter.fileExt === '.py' ? t('inspector.tabCodePy') : t('inspector.tabCode');
   }
 
-  const codeEl = $('#codeOutput code') as HTMLElement | null;
+  const codeEl = $('#codeOutput code');
   if (!codeEl) return;
 
   // Render per-line spans with line numbers, Multi-Spot Hover Highlighting, TODO zones & jump anchors

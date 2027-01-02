@@ -6,7 +6,7 @@ import { html, type Html } from '../../core/html';
 import { formatRam } from '../../core/ram-format';
 import { state } from '../../store/state';
 import { getCleanProjectName } from '../../core/project-name';
-import { $ } from '../dom-utils';
+import { $, must } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
 import { getCompDef, getDisplayLabel, getModeLabel, moduleRequires5vLogicWarning } from '../../core/hardware';
 import { setHtml } from '../markup';
@@ -224,10 +224,8 @@ function describeVariant(board: BoardProfile): { label: string; value: string } 
 }
 
 export function openPrintStopSheet() {
-  const heading = $('#printModalHeading');
-  const subtitle = $('#printModalSubtitle');
-  if (heading) heading.textContent = t('print.heading');
-  if (subtitle) subtitle.textContent = t('print.subtitle');
+  must('#printModalHeading').textContent = t('print.heading');
+  must('#printModalSubtitle').textContent = t('print.subtitle');
   $('#btnPrintTabLab')?.classList.add('active');
   $('#btnPrintTabCharter')?.classList.remove('active');
   $('#btnPrintShareLink')?.classList.add('hidden');
@@ -453,7 +451,8 @@ export function openPrintStopSheet() {
     ? t('print.colBoardBreadboardPin', { board: board.shortName })
     : t('print.colBoardPinDynamic', { board: board.shortName });
 
-  setHtml($('#printSheet'), html`
+  const sheet = must('#printSheet');
+  setHtml(sheet, html`
     <div class="stop-banner">
       <div class="stop-oct">!</div>
       <div>
@@ -517,7 +516,7 @@ export function openPrintStopSheet() {
       <span>${CONFIGURATOR_REPO_URL.replace('https://', '')}</span>
     </div>`);
 
-  if (picture) $('#printSheet .print-svg-box').append(picture);
+  if (picture) sheet.querySelector('.print-svg-box')?.append(picture);
 
-  openDialog($('#printModal'), $('#printSheet'));
+  openDialog($('#printModal'), sheet);
 }

@@ -4,7 +4,7 @@
 import { SVG_NS } from '../../core/constants';
 import { html } from '../../core/html';
 import { state } from '../../store/state';
-import { $ } from '../dom-utils';
+import { $, must } from '../dom-utils';
 import { getCompDef } from '../../core/hardware';
 import { buildBreadboardBaseLayer } from './breadboard-svg';
 import { buildCarrierBreadboardLayer } from './carrier-breadboard-svg';
@@ -30,7 +30,7 @@ export function mountBoardSvg(svgText: string): void {
   const geom = getBoardGeometry(state);
   const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
   const svgRoot = doc.documentElement;
-  const mount = $('#boardMount');
+  const mount = must<SVGGElement>('#boardMount');
   mount.innerHTML = '';
   mount.setAttribute('transform', `translate(${geom.tx}, ${geom.ty}) scale(${geom.scale})`);
 
@@ -144,7 +144,7 @@ export function mountBoardSvg(svgText: string): void {
 
 export function syncCarrierVisuals() {
   const geom = getBoardGeometry(state);
-  const mount = $('#boardMount');
+  const mount = $<SVGGElement>('#boardMount');
   if (mount) {
     mount.setAttribute('transform', `translate(${geom.tx}, ${geom.ty}) scale(${geom.scale})`);
   }
@@ -160,7 +160,7 @@ export function syncCarrierVisuals() {
 let hoveredHwId: string | null = null;
 
 export function setHwHover(hwId: string | null): void {
-  const svg = $('#masterSvg');
+  const svg = $<SVGSVGElement>('#masterSvg');
   if (!svg) return;
   const norm = hwId === 'oled_grid' ? 'onboard_oled' : (hwId || null);
   if (hoveredHwId === norm) return;
@@ -202,7 +202,7 @@ export function setHwHover(hwId: string | null): void {
 let flashTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function flashTarget(opts: FlashTargetOptions = {}): void {
-  const svg = $('#masterSvg');
+  const svg = $<SVGSVGElement>('#masterSvg');
   if (!svg) return;
   const board = boardOf(state);
   if (opts.instanceId && opts.panIfOffscreen) {

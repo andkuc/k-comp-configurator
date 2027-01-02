@@ -104,7 +104,7 @@ export function renderCircuitWiresLayer(
   cb: CircuitWireRenderCallbacks
 ): void {
   wireLayer.innerHTML = '';
-  const masterSvg = $('#masterSvg') as SVGSVGElement | null;
+  const masterSvg = $<SVGSVGElement>('#masterSvg');
   const isCurved = state.wireMode === 'curved';
   const light = isLightTheme();
   const selectedId = canvasSelection.wire()?.wireId;

@@ -33,7 +33,7 @@ export function updateHistoryButtons(): void {
     home: t(getWorkspaceDescriptor('hardware')!.labelKey)
   };
   const sync = (id: string, enabled: boolean, title: string): void => {
-    const btn = $(id) as HTMLButtonElement | null;
+    const btn = $<HTMLButtonElement>(id);
     if (!btn) return;
     btn.disabled = !enabled;
     btn.title = title;

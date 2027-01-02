@@ -5,12 +5,12 @@ import { GRID_SNAP } from '../../core/constants';
 import { state } from '../../store/state';
 import { appBus } from '../../store/bus';
 import { editModule } from '../../store/project';
-import { $ } from '../dom-utils';
+import { must } from '../dom-utils';
 import type { DragHandlers } from '../input/drags';
 import { pointerKind } from '../input/gestures';
 import { findCard } from './canvas-drawing';
 import { renderRotationBadge, updateCardTextOrientations } from './layout';
-import { capturePointerSafe, clientToSvg, releasePointerSafe } from './shared';
+import { capturePointerSafe, clientToSvg, getCanvasSvg, releasePointerSafe } from './shared';
 import { renderWiresAndHandles, setHoveredNet } from './wire-layer';
 
 function startPress(press: PointerEvent): void {
@@ -53,7 +53,7 @@ export function startCompDrag(press: PointerEvent, instanceId: string): DragHand
 
   const begin = (): void => {
     capturePointerSafe(press.pointerId);
-    $('#masterSvg').classList.add('comp-dragging');
+    getCanvasSvg().classList.add('comp-dragging');
     appBus.emit('tooltip:hide');
     cardG.classList.add('is-dragging');
     putBack = raise(cardG);
@@ -61,7 +61,7 @@ export function startCompDrag(press: PointerEvent, instanceId: string): DragHand
   const end = (): void => {
     releasePointerSafe(press.pointerId);
     cardG.classList.remove('is-dragging');
-    $('#masterSvg').classList.remove('comp-dragging');
+    getCanvasSvg().classList.remove('comp-dragging');
   };
 
   return {
@@ -124,14 +124,14 @@ export function compRotateHandlers(press: PointerEvent, instanceId: string): Dra
     shown = true;
     startPress(press);
     cardG.classList.add('is-rotating');
-    $('#masterSvg').classList.add('comp-rotating');
+    getCanvasSvg().classList.add('comp-rotating');
     renderRotationBadge(cx, cy, startRotation);
   };
   const end = (): void => {
     releasePointerSafe(press.pointerId);
     cardG.classList.remove('is-rotating');
-    $('#masterSvg').classList.remove('comp-rotating');
-    $('#dragOverlayLayer').innerHTML = '';
+    getCanvasSvg().classList.remove('comp-rotating');
+    must<SVGGElement>('#dragOverlayLayer').innerHTML = '';
   };
 
   if (immediate) show();

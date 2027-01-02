@@ -3,7 +3,7 @@
 // Wire Layer Orchestrator & Public Barrel (Rendering, Drag-to-Rewire, Net Highlighting & Pin Flags)
 import { getNetMeta } from '../../core/net-meta';
 import { state } from '../../store/state';
-import { $ } from '../dom-utils';
+import { $, must } from '../dom-utils';
 import { allocateBreadboardRails } from '../../core/breadboard';
 import { allocateCarrierBreadboardConnections } from '../../core/carrier-breadboard';
 import {
@@ -50,9 +50,8 @@ export function renderWiresAndHandles(
   dragDy = 0,
   dragRot: number | null = null
 ): void {
-  const wiresLayer = $('#wiresLayer') as SVGGElement | null;
-  const handlesLayer = $('#handlesLayer') as SVGGElement | null;
-  if (!wiresLayer || !handlesLayer) return;
+  const wiresLayer = must<SVGGElement>('#wiresLayer');
+  const handlesLayer = must<SVGGElement>('#handlesLayer');
   wiresLayer.innerHTML = '';
   handlesLayer.innerHTML = '';
   setHoveredNet(null);
@@ -69,8 +68,8 @@ export function renderWiresAndHandles(
   const uartValues = Object.values(uartAssigns);
   const hasHwUart = uartValues.some((u) => u.kind === 'hw');
   const hasSwUart = uartValues.some((u) => u.kind === 'sw');
-  ($('#legHwUart') as HTMLElement | null)?.classList.toggle('hidden', !hasHwUart);
-  ($('#legSwUart') as HTMLElement | null)?.classList.toggle('hidden', !hasSwUart);
+  $('#legHwUart')?.classList.toggle('hidden', !hasHwUart);
+  $('#legSwUart')?.classList.toggle('hidden', !hasSwUart);
 
   const board = boardOf(state);
   const wireJobs: WorkbenchWireJob[] = [];
@@ -135,7 +134,7 @@ export function renderWiresAndHandles(
   }
 
   publishModulePins(modulePins, Boolean(dragInstId));
-  ($('#legI2c') as HTMLElement | null)?.classList.toggle('hidden', !hasI2cSignal);
+  $('#legI2c')?.classList.toggle('hidden', !hasI2cSignal);
 
   // Promote shared pins used >= 2 times to dedicated breadboard distribution rails (Top half = Power, Bottom half = 4+ I²C Bus Expansion!)
   const rails = allocateBreadboardRails(state, wireJobs);

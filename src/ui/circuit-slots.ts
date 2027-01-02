@@ -17,17 +17,17 @@ const CIRCUIT_SLOTS = [
 
 /** Leaves the Hardware tab as if there were no circuits. */
 export function hideCircuitSlots(): void {
-  for (const id of CIRCUIT_SLOTS) ($(id) as HTMLElement | null)?.classList.add('hidden');
-  ($('#modulesCatalogBody') as HTMLElement | null)?.classList.remove('hidden');
+  for (const id of CIRCUIT_SLOTS) $(id)?.classList.add('hidden');
+  $('#modulesCatalogBody')?.classList.remove('hidden');
   for (const id of ['#circuitWiresLayer', '#circuitLayer']) {
-    const layer = $(id) as SVGElement | null;
+    const layer = $<SVGElement>(id);
     if (layer) layer.innerHTML = '';
   }
 }
 
 /** The switch above the parts list; its second half is named after what the list offers. */
 export function showCatalogSwitch(source: CatalogSource, scope: CircuitUiScope): void {
-  const bar = $('#catalogSourceSwitch') as HTMLElement | null;
+  const bar = $('#catalogSourceSwitch');
   if (!bar) return;
   bar.classList.remove('hidden');
   bar.querySelectorAll<HTMLElement>('[data-cat-src]').forEach((btn) => {

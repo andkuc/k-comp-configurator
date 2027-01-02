@@ -223,9 +223,9 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
   const drawCanvas = (): void => { drawWires = renderCircuitWorkbenchLayer(getCircuit(), canvasCallbacks); };
 
   function renderPartsList(doc: CircuitDocument | null): void {
-    const panel = $('#circuitCatalogPanel') as HTMLElement | null;
+    const panel = $('#circuitCatalogPanel');
     showCatalogSwitch(catalogSource, scope);
-    ($('#modulesCatalogBody') as HTMLElement | null)?.classList.toggle('hidden', catalogSource === 'circuit');
+    $('#modulesCatalogBody')?.classList.toggle('hidden', catalogSource === 'circuit');
     panel?.classList.toggle('hidden', catalogSource !== 'circuit');
     if (!panel || catalogSource !== 'circuit') return;
     setHtml(panel, renderCircuitPalettePanelHtml(doc, activeCategory, scope));
@@ -245,7 +245,7 @@ export function createHardwareCircuitController(catalogSource: CatalogSource = '
 
   function renderInspector(derived: DerivedWorkspace): void {
     const { board, supplies } = derived;
-    const slot = $('#circuitInspectorSlot') as HTMLElement | null;
+    const slot = $('#circuitInspectorSlot');
     if (!slot) return;
     const content = renderCircuitInspectorHtml(state, supplies, shownPartId, canvasCallbacks.getPendingPinKey());
     slot.classList.toggle('hidden', !content);

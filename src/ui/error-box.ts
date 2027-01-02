@@ -81,20 +81,20 @@ function renderBox(problem: Problem): Html {
 }
 
 function showReport(): void {
-  const report = $('#errorDetails pre') as HTMLElement | null;
+  const report = $('#errorDetails pre');
   if (report) report.textContent = writeReport();
 }
 
 function close(): void {
   shown = null;
-  const box = $('#errorBox') as HTMLElement | null;
+  const box = $('#errorBox');
   box?.classList.add('hidden');
   box?.replaceChildren();
 }
 
 async function copyReport(): Promise<void> {
   if (await copyOrSay(writeReport())) showToast(t('api.toastCopied', { item: t('error.report') }));
-  else ($('#errorDetails') as HTMLDetailsElement | null)?.setAttribute('open', ''); // to copy it by hand
+  else $<HTMLDetailsElement>('#errorDetails')?.setAttribute('open', ''); // to copy it by hand
 }
 
 function saveProject(): void {
@@ -111,7 +111,7 @@ function startWithoutDraft(): void {
 }
 
 function show(problem: Problem): void {
-  const box = $('#errorBox') as HTMLElement | null;
+  const box = $('#errorBox');
   if (!box) return;
   shown = problem;
   setHtml(box, renderBox(problem));

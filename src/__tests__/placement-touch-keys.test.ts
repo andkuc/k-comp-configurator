@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #72 Click-to-Place with touch and keyboard: start positions, one-finger drag vs. pan vs. pinch, ✓ / ✕ hint bar,
 // arrow-key nudging, Enter (repeat: next grid position), focus hand-over, aria-live texts and the mobile board view.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardGeometry, boardOf } from '../boards';
 import { GRID_SNAP } from '../core/constants';
@@ -39,6 +37,7 @@ import { until } from './helpers/waiting';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
 import { getViewBox, setViewBox } from '../ui/workbench/view-box';
+import { showPage } from './helpers/page';
 
 const BOARD = { minX: 400, minY: 150, maxX: 900, maxY: 550 };
 
@@ -129,8 +128,7 @@ function resetWorkbench(): void {
 }
 
 function loadAppShell(): void {
-  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
-  document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
+  showPage();
 }
 
 const hint = (): HTMLElement => document.getElementById('placementHint')!;

@@ -3,7 +3,7 @@
 // Interactive Orthogonal (Manhattan) Wire Segment Dragging & Per-Wire Auto-Route Reset
 import { GRID_SNAP } from '../../../core/constants';
 import { state } from '../../../store/state';
-import { $, showToast } from '../../dom-utils';
+import { showToast } from '../../dom-utils';
 import { getCompDef, getDisplayLabel } from '../../../core/hardware';
 import {
   dragOrthoSegment,
@@ -16,7 +16,7 @@ import { t } from '../../../i18n/index';
 import { appBus } from '../../../store/bus';
 import { setWirePath } from '../../../store/project';
 import type { DragHandlers } from '../../input/drags';
-import { capturePointerSafe, clientToSvg, releasePointerSafe } from '../shared';
+import { capturePointerSafe, clientToSvg, getCanvasSvg, releasePointerSafe } from '../shared';
 import { setHoveredNet } from './net-highlight';
 
 const WIRE_SEG_GRID = GRID_SNAP / 2; // 6 px fine wire grid (half of 12 px card grid)
@@ -46,11 +46,11 @@ export function startSegmentDrag(press: PointerEvent, meta: SegmentDragStartMeta
     appBus.emit('tooltip:hide');
     setHoveredNet(null);
     capturePointerSafe(press.pointerId);
-    $('#masterSvg').classList.add(`wire-seg-dragging-${axis}`);
+    getCanvasSvg().classList.add(`wire-seg-dragging-${axis}`);
   };
   const end = (): void => {
     releasePointerSafe(press.pointerId);
-    $('#masterSvg').classList.remove(`wire-seg-dragging-${axis}`);
+    getCanvasSvg().classList.remove(`wire-seg-dragging-${axis}`);
   };
 
   return {

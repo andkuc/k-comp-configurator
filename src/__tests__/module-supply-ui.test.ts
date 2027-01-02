@@ -14,6 +14,7 @@ import type { ActiveComponentInstance, CircuitPartInstance } from '../types';
 import { giveOwnSupply, syncHardwareCircuitUi, takeOffSupply } from '../ui/circuit-bridge';
 import { renderActiveComponentsInspector, renderWarnings } from '../ui/inspector';
 import { openComponentInfo } from '../ui/modals/component-info';
+import { closeInfoDialog } from '../ui/modals/info-dialog';
 import { selectOnCanvas } from '../ui/workbench/canvas-selection';
 import { getModuleLinkHost, listModulePins } from '../ui/workbench/wires/module-links';
 import { createCanvasEnv, DESKTOP, type CanvasEnv, type Pt } from './helpers/canvas-env';
@@ -77,6 +78,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  closeInfoDialog();
   await rendered;
   env.release();
   setLocale('en');

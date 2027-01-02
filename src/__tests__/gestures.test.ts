@@ -3,8 +3,6 @@
 // #89 Gesture helper (src/ui/input/gestures.ts): thresholds, tap, drag threshold, pinch priority with hand-off,
 // long-press and double-tap, plus a guard that the Hardware canvas (events.ts) keeps its pre-#89 pan threshold.
 // jsdom has no PointerEvent, so the samples are MouseEvents carrying pointerId / pointerType (as in workbench-touch).
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initI18n } from '../i18n';
 import {
@@ -17,6 +15,7 @@ import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasDrags, getCanvasPhase } from '../ui/workbench/canvas-drag';
 import { CLICK_GUARD_MS, isClickIgnored, resetClickGuard } from '../ui/workbench/click-guard';
 import { getViewBox, setViewBox } from '../ui/workbench/view-box';
+import { showPage } from './helpers/page';
 
 /** A synthetic pointer event (MouseEvent + pointerId / pointerType). */
 function ptr(type: string, pointerId: number, x: number, y: number, pointerType = 'touch'): PointerEvent {
@@ -420,8 +419,7 @@ describe('#89 / #95 Hardware canvas pan and pinch (events.ts)', () => {
   beforeAll(() => {
     initI18n();
     useBoard('kcomp-v2');
-    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
-    document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
+    showPage();
     svg = document.getElementById('masterSvg') as unknown as SVGSVGElement;
     svg.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1600, bottom: 900, width: 1600, height: 900, x: 0, y: 0, toJSON: () => ({}) });
     bindViewportAndDragEvents();

@@ -21,6 +21,7 @@ import './id-lookup';
 import { state } from './project-state';
 import { resetArchEnv } from './test-env';
 import { pause } from './waiting';
+import { showPage } from './page';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
 export const DRAFT_MS = 380;
@@ -46,8 +47,7 @@ let shell: Element[] | null = null;
 function bindPageOnce(): Element[] {
   if (shell) return shell;
   vi.stubGlobal('fetch', fetchPicture);
-  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
-  document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
+  showPage();
   bindUIEvents(new Proxy({}, { get: () => () => {} }) as AppEventDeps);
   bindCodeBlocksEvents();
   bindViewportAndDragEvents();

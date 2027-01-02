@@ -8,10 +8,11 @@ import {
   type PatternSpec,
   type PatternTier
 } from '../../types';
-import { escapeHtml } from '../../core/html';
+import { escapeHtml, html } from '../../core/html';
 import { state } from '../../store/state';
-import { $ } from '../dom-utils';
+import { must } from '../dom-utils';
 import { closeDialog, openDialog } from '../layout/dialog';
+import { setHtml } from '../markup';
 import {
   buildPatternContext,
   getPatternSpec,
@@ -85,30 +86,23 @@ function renderOverviewCard(spec: PatternSpec, ctx: PatternEvalContext): string 
     </button>`;
 }
 
-const el = (sel: string): HTMLElement | null => $(sel) as HTMLElement | null;
-
 export function closeBlockInfoModal(): void {
   shown = null;
-  closeDialog(el('#blockInfoModal'));
+  closeDialog(must('#blockInfoModal'));
 }
 
 export function openBlocksOverview(): void {
   shown = 'overview';
-  const modal = el('#blockInfoModal');
-  const bodyEl = el('#blockModalBody');
-  if (!modal || !bodyEl) return;
+  const modal = must('#blockInfoModal');
+  const bodyEl = must('#blockModalBody');
 
-  const iconEl = el('#blockModalIcon');
-  const titleEl = el('#blockModalTitle');
-  const subEl = el('#blockModalSub');
-  const badgesEl = el('#blockModalBadges');
-  if (iconEl) iconEl.textContent = '📖';
-  if (titleEl) titleEl.textContent = t('bguide.overviewTitle');
-  if (subEl) subEl.textContent = t('bguide.overviewSub');
-  if (badgesEl) badgesEl.innerHTML = '';
+  must('#blockModalIcon').textContent = '📖';
+  must('#blockModalTitle').textContent = t('bguide.overviewTitle');
+  must('#blockModalSub').textContent = t('bguide.overviewSub');
+  must('#blockModalBadges').replaceChildren();
 
-  for (const id of ['#btnBlockBackOverview', '#blockNavGroup', '#btnBlockModalAdd', '#btnBlockModalRemove']) {
-    el(id)?.classList.add('hidden');
+  for (const button of [must('#btnBlockBackOverview'), must('#blockNavGroup'), must('#btnBlockModalAdd'), must('#btnBlockModalRemove')]) {
+    button.classList.add('hidden');
   }
 
   const ctx = buildPatternContext(state, projectStore.getDerived());
@@ -206,9 +200,8 @@ export function openBlockInfo(type: string): void {
   }
 
   shown = spec.id;
-  const modal = el('#blockInfoModal');
-  const bodyEl = el('#blockModalBody');
-  if (!modal || !bodyEl) return;
+  const modal = must('#blockInfoModal');
+  const bodyEl = must('#blockModalBody');
 
   const ctx = buildPatternContext(state, projectStore.getDerived());
   const isPython = ctx.language === 'python';
@@ -219,26 +212,18 @@ export function openBlockInfo(type: string): void {
   const ram = spec.estimateSram(resolveDefaultPatternConfig(spec, ctx, cnt), ctx);
   const snippet = getPatternGuideSnippet(spec.id);
 
-  const iconEl = el('#blockModalIcon');
-  const titleEl = el('#blockModalTitle');
-  const subEl = el('#blockModalSub');
-  const badgesEl = el('#blockModalBadges');
-  if (iconEl) iconEl.textContent = spec.icon;
-  if (titleEl) titleEl.textContent = t(`cb.${spec.id}.name`);
-  if (subEl) subEl.textContent = t(`cb.${spec.id}.desc`);
+  must('#blockModalIcon').textContent = spec.icon;
+  must('#blockModalTitle').textContent = t(`cb.${spec.id}.name`);
+  must('#blockModalSub').textContent = t(`cb.${spec.id}.desc`);
 
-  if (badgesEl) {
-    badgesEl.innerHTML = [
-      `<span class="badge badge-i2c">${escapeHtml(t(`cb.group.${spec.category}`))}</span>`,
-      `<span class="badge bguide-tier-badge is-${spec.tier.toLowerCase()}">${escapeHtml(t(`bguide.tier.${spec.tier}`))}</span>`,
-      `<span class="badge">${ram > 0 ? `~${ram} B SRAM` : '0 B SRAM'}</span>`,
-      `<span class="badge badge-pwm">${escapeHtml(getProfileBadgeLabel(ctx))}</span>`,
-      `<span class="badge">${escapeHtml(t('bguide.badgeNonBlocking'))}</span>`,
-      spec.maxInstances > 1 ? `<span class="badge">Max ${spec.maxInstances}×</span>` : ''
-    ]
-      .filter(Boolean)
-      .join('');
-  }
+  setHtml(must('#blockModalBadges'), html`${[
+    html`<span class="badge badge-i2c">${t(`cb.group.${spec.category}`)}</span>`,
+    html`<span class="badge bguide-tier-badge is-${spec.tier.toLowerCase()}">${t(`bguide.tier.${spec.tier}`)}</span>`,
+    html`<span class="badge">${ram > 0 ? `~${ram} B SRAM` : '0 B SRAM'}</span>`,
+    html`<span class="badge badge-pwm">${getProfileBadgeLabel(ctx)}</span>`,
+    html`<span class="badge">${t('bguide.badgeNonBlocking')}</span>`,
+    spec.maxInstances > 1 ? html`<span class="badge">Max ${spec.maxInstances}×</span>` : ''
+  ]}`);
 
   const howText = t(`cb.${spec.id}.how`);
   const whyText = t(`cb.${spec.id}.why`);
@@ -290,37 +275,33 @@ export function openBlockInfo(type: string): void {
     ${usesHtml ? `<div class="info-section"><h3>${escapeHtml(t('bguide.secUses'))}</h3>${usesHtml}</div>` : ''}
     ${tipsHtml ? `<div class="info-section"><h3>${escapeHtml(t('bguide.secTips'))}</h3>${tipsHtml}</div>` : ''}`;
 
-  el('#btnBlockBackOverview')?.classList.remove('hidden');
-  el('#blockNavGroup')?.classList.remove('hidden');
+  must('#btnBlockBackOverview').classList.remove('hidden');
+  must('#blockNavGroup').classList.remove('hidden');
 
   const navList = available.length ? available : [spec];
   const idx = Math.max(0, navList.findIndex((b) => b.id === spec.id));
   const prevDef = navList[(idx - 1 + navList.length) % navList.length];
   const nextDef = navList[(idx + 1) % navList.length];
 
-  const prevBtn = el('#btnBlockPrev');
-  const nextBtn = el('#btnBlockNext');
-  if (prevBtn) { prevBtn.dataset.target = prevDef.id; prevBtn.title = t(`cb.${prevDef.id}.name`); }
-  if (nextBtn) { nextBtn.dataset.target = nextDef.id; nextBtn.title = t(`cb.${nextDef.id}.name`); }
-
-  const removeBtn = el('#btnBlockModalRemove') as HTMLButtonElement | null;
-  if (removeBtn) {
-    removeBtn.classList.toggle('hidden', cnt === 0);
-    removeBtn.dataset.blockType = spec.id;
-    removeBtn.textContent = `✕ ${t('inspector.remove')}`;
+  for (const [button, target] of [[must('#btnBlockPrev'), prevDef], [must('#btnBlockNext'), nextDef]] as const) {
+    button.dataset.target = target.id;
+    button.title = t(`cb.${target.id}.name`);
   }
 
-  const addBtn = el('#btnBlockModalAdd') as HTMLButtonElement | null;
-  if (addBtn) {
-    addBtn.classList.remove('hidden');
-    addBtn.dataset.blockType = spec.id;
-    addBtn.disabled = maxed;
-    addBtn.textContent = maxed
-      ? t('bguide.btnAdded', { cnt, max: spec.maxInstances })
-      : cnt
-        ? t('bguide.btnAddAnother', { cnt, max: spec.maxInstances })
-        : t('bguide.btnAdd');
-  }
+  const removeBtn = must('#btnBlockModalRemove');
+  removeBtn.classList.toggle('hidden', cnt === 0);
+  removeBtn.dataset.blockType = spec.id;
+  removeBtn.textContent = `✕ ${t('inspector.remove')}`;
+
+  const addBtn = must<HTMLButtonElement>('#btnBlockModalAdd');
+  addBtn.classList.remove('hidden');
+  addBtn.dataset.blockType = spec.id;
+  addBtn.disabled = maxed;
+  addBtn.textContent = maxed
+    ? t('bguide.btnAdded', { cnt, max: spec.maxInstances })
+    : cnt
+      ? t('bguide.btnAddAnother', { cnt, max: spec.maxInstances })
+      : t('bguide.btnAdd');
 
   openDialog(modal, bodyEl);
 }
@@ -331,20 +312,23 @@ export function refreshOpenBlockInfo(): void {
 }
 
 export function bindBlockGuideEvents(): void {
-  el('#btnCloseBlockModal')?.addEventListener('click', closeBlockInfoModal);
-  const modal = el('#blockInfoModal');
-  modal?.addEventListener('click', (e: MouseEvent) => { if (e.target === modal) closeBlockInfoModal(); });
-  el('#btnBlockBackOverview')?.addEventListener('click', openBlocksOverview);
-  el('#btnBlockPrev')?.addEventListener('click', () => { const tgt = el('#btnBlockPrev')?.dataset.target; if (tgt) openBlockInfo(tgt); });
-  el('#btnBlockNext')?.addEventListener('click', () => { const tgt = el('#btnBlockNext')?.dataset.target; if (tgt) openBlockInfo(tgt); });
-  el('#btnBlockModalRemove')?.addEventListener('click', () => {
-    const btype = el('#btnBlockModalRemove')?.dataset.blockType as PatternId | undefined;
+  must('#btnCloseBlockModal').addEventListener('click', closeBlockInfoModal);
+  const modal = must('#blockInfoModal');
+  modal.addEventListener('click', (e: MouseEvent) => { if (e.target === modal) closeBlockInfoModal(); });
+  must('#btnBlockBackOverview').addEventListener('click', openBlocksOverview);
+  for (const button of [must('#btnBlockPrev'), must('#btnBlockNext')]) {
+    button.addEventListener('click', () => { if (button.dataset.target) openBlockInfo(button.dataset.target); });
+  }
+  const removeBtn = must('#btnBlockModalRemove');
+  removeBtn.addEventListener('click', () => {
+    const btype = removeBtn.dataset.blockType as PatternId | undefined;
     if (!btype) return;
     const match = [...(state.codeBlocks || [])].reverse().find((b) => b.type === btype);
     if (match) { removeCodeBlock(match.blockId); openBlockInfo(btype); }
   });
-  el('#btnBlockModalAdd')?.addEventListener('click', () => {
-    const btype = el('#btnBlockModalAdd')?.dataset.blockType;
+  const addBtn = must('#btnBlockModalAdd');
+  addBtn.addEventListener('click', () => {
+    const btype = addBtn.dataset.blockType;
     if (!btype) return;
     addCodeBlock(btype);
     closeBlockInfoModal();

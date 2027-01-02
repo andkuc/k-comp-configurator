@@ -458,17 +458,15 @@ export function renderApiBrowserUI() {
     <div class="api-drawer-hint">${escapeHtml(t('api.drawerHint'))}</div>
     <div class="api-list">${bodyHtml}</div>`;
 
-  const inp = drawer.querySelector('#apiSearchInput');
-  if (inp) {
-    inp.addEventListener('input', (ev: any) => {
-      search = ev.target.value;
-      const pos = ev.target.selectionStart;
-      renderApiBrowserUI();
-      const nextInp = $('#apiSearchInput');
-      nextInp?.focus();
-      nextInp?.setSelectionRange(pos, pos);
-    });
-  }
+  const inp = drawer.querySelector<HTMLInputElement>('#apiSearchInput');
+  inp?.addEventListener('input', () => {
+    search = inp.value;
+    const pos = inp.selectionStart;
+    renderApiBrowserUI();
+    const nextInp = $<HTMLInputElement>('#apiSearchInput');
+    nextInp?.focus();
+    nextInp?.setSelectionRange(pos, pos);
+  });
 
   drawer.querySelector('#btnApiScope')?.addEventListener('click', () => {
     showsAll = !showsAll;
@@ -476,7 +474,7 @@ export function renderApiBrowserUI() {
   });
 
   // Strict single-open accordion + bidirectional hardware spotlight on hover/open
-  drawer.querySelectorAll('[data-api-toggle]').forEach((head: HTMLElement) => {
+  drawer.querySelectorAll<HTMLElement>('[data-api-toggle]').forEach((head) => {
     const key = head.dataset.apiToggle || '';
     bindHwHover(head, key);
     head.addEventListener('click', (ev: any) => {
@@ -496,7 +494,7 @@ export function renderApiBrowserUI() {
     });
   });
 
-  drawer.querySelectorAll('[data-api-inc]').forEach((btnInc: HTMLElement) => {
+  drawer.querySelectorAll<HTMLElement>('[data-api-inc]').forEach((btnInc) => {
     btnInc.addEventListener('click', (ev: any) => {
       ev.stopPropagation();
       const inc = btnInc.dataset.apiInc || '';
@@ -505,7 +503,7 @@ export function renderApiBrowserUI() {
   });
 
   const entryMap = new Map(filtered.map((e) => [e.key, e]));
-  drawer.querySelectorAll('[data-api-copy-key]').forEach((row: HTMLElement) => {
+  drawer.querySelectorAll<HTMLElement>('[data-api-copy-key]').forEach((row) => {
     row.addEventListener('click', () => {
       const ent = entryMap.get(row.dataset.apiCopyKey || '');
       const fn = ent && ent.functions[parseInt(row.dataset.apiFnIdx || '', 10)];
@@ -515,7 +513,7 @@ export function renderApiBrowserUI() {
     });
   });
 
-  drawer.querySelectorAll('[data-api-macro]').forEach((chip: HTMLElement) => {
+  drawer.querySelectorAll<HTMLElement>('[data-api-macro]').forEach((chip) => {
     chip.addEventListener('click', () => {
       const mac = chip.dataset.apiMacro || '';
       void copyTextWithFeedback(mac, chip, mac);

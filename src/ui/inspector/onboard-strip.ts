@@ -19,7 +19,7 @@ let onboardWrapRaf = 0;
 let lastOnboardStripWidth = -1;
 
 export function syncOnboardWrapLayout(force = false): void {
-  const strip = $('#onboardStrip') as HTMLElement | null;
+  const strip = $('#onboardStrip');
   if (!strip) return;
   const availW = Math.floor(strip.clientWidth);
   if (availW <= 0) {
@@ -71,7 +71,7 @@ export function syncOnboardWrapLayout(force = false): void {
 
 function ensureOnboardResizeObserver(): void {
   if (onboardResizeObserver || typeof ResizeObserver === 'undefined') return;
-  const strip = $('#onboardStrip') as HTMLElement | null;
+  const strip = $('#onboardStrip');
   if (!strip) return;
   onboardResizeObserver = new ResizeObserver(() => {
     cancelAnimationFrame(onboardWrapRaf);
@@ -83,13 +83,13 @@ function ensureOnboardResizeObserver(): void {
 /** Folds the strip behind its label; only phones do (01-base-layout.css), everywhere else it stays open. */
 function applyOnboardFold(): void {
   const open = uiSessionStore.get().onboardStripOpen;
-  ($('.onboard-bar') as HTMLElement | null)?.classList.toggle('is-open', open);
-  ($('#btnOnboardToggle') as HTMLElement | null)?.setAttribute('aria-expanded', String(open));
+  $('.onboard-bar')?.classList.toggle('is-open', open);
+  $('#btnOnboardToggle')?.setAttribute('aria-expanded', String(open));
 }
 
 function renderOnboardToggle(on: number, total: number): void {
-  const btn = $('#btnOnboardToggle') as HTMLButtonElement | null;
-  const count = $('#onboardCount') as HTMLElement | null;
+  const btn = $<HTMLButtonElement>('#btnOnboardToggle');
+  const count = $('#onboardCount');
   if (!btn || !count) return;
   count.textContent = `${on}/${total}`;
   btn.onclick = () => {
@@ -100,7 +100,7 @@ function renderOnboardToggle(on: number, total: number): void {
 }
 
 export function renderOnboardBar(onboardStates: Readonly<Record<string, OnboardState>>): void {
-  const strip = $('#onboardStrip') as HTMLElement | null;
+  const strip = $('#onboardStrip');
   if (!strip) return;
   const board = boardOf(state);
   const chips = board.onboardPeripherals.map((ob) => {
@@ -152,7 +152,7 @@ export function renderOnboardBar(onboardStates: Readonly<Record<string, OnboardS
 }
 
 export function renderDipStrip(dipStates: ReadonlyArray<DipSwitchState>): void {
-  const strip = $('#dipStrip') as HTMLElement | null;
+  const strip = $('#dipStrip');
   if (!strip) return;
   setHtml(strip, html`${dipStates.map((d) =>
     html`<button class="dip-pill ${d.on ? 'on' : 'off'} ${d.lockedOn ? 'locked' : ''}" data-dip-btn="${d.id}" title="S1-${d.id} (${d.pin}): ${d.reason}">${d.id}:${d.on ? 'ON' : 'OFF'}</button>`

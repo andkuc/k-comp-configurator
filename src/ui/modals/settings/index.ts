@@ -119,7 +119,7 @@ function mountExtensions(body: HTMLElement): void {
 }
 
 export function renderSettingsModalBody(): void {
-  const body = $('#settingsModalBody') as HTMLElement | null;
+  const body = $('#settingsModalBody');
   if (!body) return;
   const cur = settingsStore.get();
   const rerender = (): void => renderSettingsModalBody();

@@ -3,7 +3,7 @@
 // Workbench Viewport, Zoom/Pan Geometry, Card Layout & Orientation Helpers
 import { SVG_NS, BASE_VB, GRID_SNAP } from '../../core/constants';
 import { state } from '../../store/state';
-import { $, showToast, syncWorkbenchToggles } from '../dom-utils';
+import { $, must, showToast, syncWorkbenchToggles } from '../dom-utils';
 import { isMobileShell, usesTouchSizes } from '../layout/viewport';
 import { readHitScale, syncHitSizes } from './hit-size';
 import { getCompDef } from '../../core/hardware';
@@ -28,6 +28,7 @@ import {
   clientToSvgWithVb,
   clientToSvg,
   capturePointerSafe,
+  getCanvasSvg,
   releasePointerSafe
 } from './shared';
 
@@ -35,10 +36,9 @@ export { clientToSvgWithVb, clientToSvg, capturePointerSafe, releasePointerSafe 
 
 /** Puts `getViewBox()` on the canvas. */
 export function applyViewBox(): void {
-  const svg = $('#masterSvg');
   const { x, y, w, h } = getViewBox();
-  svg.setAttribute('viewBox', `${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
-  $('#btnZoomPct').textContent = `${Math.round((BASE_VB.w / w) * 100)}%`;
+  getCanvasSvg().setAttribute('viewBox', `${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
+  must('#btnZoomPct').textContent = `${Math.round((BASE_VB.w / w) * 100)}%`;
   scheduleTouchHitRefresh();
 }
 
@@ -334,7 +334,7 @@ export function panToBounds(rb: { minX: number; minY: number; maxX: number; maxY
 }
 
 export function renderRotationBadge(cx: number, cy: number, deg: number): void {
-  const layer = $('#dragOverlayLayer');
+  const layer = must<SVGGElement>('#dragOverlayLayer');
   layer.innerHTML = '';
   const pw = 46;
   const bg = document.createElementNS(SVG_NS, 'rect');

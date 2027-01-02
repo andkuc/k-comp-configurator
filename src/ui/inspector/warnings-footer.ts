@@ -21,7 +21,7 @@ const budgetTitle = (head: string, lines: ReadonlyArray<BudgetLine>, amountText:
 
 export function renderSram({ used, total, lines, tip }: SramBreakdown): void {
   const pct = Math.min(100, Math.round((used / total) * 100));
-  const pill = $('#sramText') as HTMLElement | null;
+  const pill = $('#sramText');
   if (pill) {
     const lvl = pct >= 85 ? 'danger' : pct >= 70 ? 'warn' : 'ok';
     setHtml(pill, html`<span class="gauge-lbl">SRAM ${pct}%</span><span class="gauge-track"><span class="gauge-fill is-${lvl}" style="width:${pct}%"></span></span>`);
@@ -29,7 +29,7 @@ export function renderSram({ used, total, lines, tip }: SramBreakdown): void {
     pill.className = 'sram-pill has-gauge' + (lvl !== 'ok' ? ' ' + lvl : '');
   }
 
-  const oledBtn = $('#btnOledMode') as HTMLElement | null;
+  const oledBtn = $('#btnOledMode');
   if (oledBtn) {
     const modeOb = boardOf(state).onboardPeripherals.find((o) => o.modeVariants?.length && state.onboard[o.id]);
     oledBtn.classList.toggle('hidden', !modeOb);
@@ -47,7 +47,7 @@ export function renderSram({ used, total, lines, tip }: SramBreakdown): void {
 
 /** Current against the limit of whatever feeds the board: USB, or the battery or adapter at one of its inputs. */
 export function renderCurrent({ usbCurrent, currentBudget }: Pick<DerivedWorkspace, 'usbCurrent' | 'currentBudget'>): void {
-  const pill = $('#currentText') as HTMLElement | null;
+  const pill = $('#currentText');
   if (!pill) return;
   const { total, max, ref } = currentBudget;
   const pct = Math.min(100, Math.round((total / max) * 100));
@@ -148,8 +148,8 @@ function openWarningsSheet(chip: HTMLElement, warns: ReadonlyArray<WarningItem>)
 
 /** Bar above the canvas and, for phones, the counter chip next to the onboard strip; CSS shows one of the two (#92). */
 export function renderWarnings(warns: ReadonlyArray<WarningItem>): void {
-  const bar = $('#warningsBar') as HTMLElement | null;
-  const chip = $('#btnWarnings') as HTMLElement | null;
+  const bar = $('#warningsBar');
+  const chip = $('#btnWarnings');
   const advisoryOnly = warns.length > 0 && warns.every((w) => !!w.advisory);
   for (const el of [bar, chip]) {
     el?.classList.toggle('hidden', !warns.length);
@@ -173,7 +173,7 @@ const PIN_GAP_PX = 26;
 const PIN_MARGIN_PX = 8;
 
 export function showCustomTooltip(content: Html, ev?: unknown): void {
-  const tip = $('#boardTooltip') as HTMLElement | null;
+  const tip = $('#boardTooltip');
   if (!tip) return;
   setHtml(tip, content);
   tip.classList.remove('hidden', 'is-pinned');
@@ -182,8 +182,8 @@ export function showCustomTooltip(content: Html, ev?: unknown): void {
 
 /** Info pinned by a tap (#95): above the finger, below it where there is no room, always inside the canvas. */
 export function pinTooltip(content: Html, at: { clientX: number; clientY: number }): void {
-  const wrapEl = $('#canvasWrapper') as HTMLElement | null;
-  const tip = $('#boardTooltip') as HTMLElement | null;
+  const wrapEl = $('#canvasWrapper');
+  const tip = $('#boardTooltip');
   if (!wrapEl || !tip) return;
   setHtml(tip, content);
   tip.classList.remove('hidden');
@@ -202,8 +202,8 @@ export function pinTooltip(content: Html, at: { clientX: number; clientY: number
 }
 
 export function moveTooltip(ev: unknown): void {
-  const wrapEl = $('#canvasWrapper') as HTMLElement | null;
-  const tip = $('#boardTooltip') as HTMLElement | null;
+  const wrapEl = $('#canvasWrapper');
+  const tip = $('#boardTooltip');
   if (!wrapEl || !tip || !ev || typeof ev !== 'object') return;
   const coords = ev as { clientX?: number; clientY?: number };
   if (typeof coords.clientX !== 'number' || typeof coords.clientY !== 'number') return;
@@ -213,7 +213,7 @@ export function moveTooltip(ev: unknown): void {
 }
 
 export function hideTooltip(): void {
-  const tip = $('#boardTooltip') as HTMLElement | null;
+  const tip = $('#boardTooltip');
   tip?.classList.add('hidden');
   tip?.classList.remove('is-pinned');
 }

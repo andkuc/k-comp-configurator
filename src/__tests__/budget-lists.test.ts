@@ -14,6 +14,7 @@ import { openPrintStopSheet } from '../ui/modals/labsheet';
 import { designWith } from './helpers/design';
 import { state } from './helpers/project-state';
 import { startFresh } from './design-record/record';
+import { showPage } from './helpers/page';
 
 const KCOMP = 'kcomp-v2';
 const ESP = 'esp32-s3-devkit';
@@ -103,7 +104,7 @@ describe('what the lines say', () => {
     startFresh(KCOMP);
     Object.assign(state, { onboard: { onboard_oled: true }, onboardVariants: { onboard_oled: mode } });
     projectStore.reset();
-    document.body.innerHTML = '<div id="printModal"><div id="printSheet"></div></div>';
+    showPage();
     openPrintStopSheet();
     const boxes = [...document.querySelectorAll('.print-kpi')].map((box) => [...box.children].map((el) => el.textContent));
     expect(boxes).toEqual(expect.arrayContaining([['OLED Mode', oled], ['Static RAM Est.', sram]]));

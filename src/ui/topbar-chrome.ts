@@ -11,16 +11,16 @@ import { closeApiDrawer } from './api-browser';
 import { $ } from './dom-utils';
 
 export function closeProjectMenu(): void {
-  const menu = $('#projectMenuPopover') as HTMLElement | null;
-  const btn = $('#btnProjectMenu') as HTMLElement | null;
+  const menu = $('#projectMenuPopover');
+  const btn = $('#btnProjectMenu');
   if (menu) menu.classList.remove('open');
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
 /** Closes the ⋯ menu; the focus goes back to its button only if it was in there (#97). */
 export function closeMobileMenu(): void {
-  const menuBox = $('#topbarActions') as HTMLElement | null;
-  const menuBtn = $('#btnMobileMenu') as HTMLElement | null;
+  const menuBox = $('#topbarActions');
+  const menuBtn = $('#btnMobileMenu');
   const hadFocus = !!menuBox?.classList.contains('open') && menuBox.contains(document.activeElement);
   menuBox?.classList.remove('open');
   menuBox?.removeAttribute('tabindex');
@@ -33,34 +33,34 @@ export function closeMobileMenu(): void {
  * the next Tab or swipe reaches the first entry, and no keyboard pops up as it would on the project name.
  */
 export function toggleMobileMenu(): void {
-  const menuBox = $('#topbarActions') as HTMLElement | null;
+  const menuBox = $('#topbarActions');
   if (!menuBox || menuBox.classList.contains('open')) {
     closeMobileMenu();
     return;
   }
   menuBox.classList.add('open');
-  ($('#btnMobileMenu') as HTMLElement | null)?.setAttribute('aria-expanded', 'true');
+  $('#btnMobileMenu')?.setAttribute('aria-expanded', 'true');
   menuBox.tabIndex = -1;
   menuBox.focus({ preventScroll: true });
 }
 
 export function closeHudOptions(): void {
-  const pop = $('#hudOptionsPopover') as HTMLElement | null;
-  const btn = $('#btnHudOptions') as HTMLElement | null;
+  const pop = $('#hudOptionsPopover');
+  const btn = $('#btnHudOptions');
   if (pop) pop.classList.add('hidden');
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
 export function closeShortcutsHelp(): void {
-  const pop = $('#shortcutsPopover') as HTMLElement | null;
-  const btn = $('#btnShortcutsHelp') as HTMLElement | null;
+  const pop = $('#shortcutsPopover');
+  const btn = $('#btnShortcutsHelp');
   if (pop) pop.classList.add('hidden');
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
 /** Drawn also while it is hidden, like the code profiles below, so that nothing of the board before stays in the page (#228). */
 export function syncCarrierToggleUI(): void {
-  const btn = $('#btnCarrierToggle') as HTMLElement | null;
+  const btn = $('#btnCarrierToggle');
   if (!btn) return;
   const on = Boolean(carrierOf(state));
   btn.classList.toggle('hidden', !boardOf(state).carrier);
@@ -76,7 +76,7 @@ function fillList(sel: HTMLSelectElement, choices: ReadonlyArray<{ readonly id: 
 
 export function syncCodeProfileUI(): void {
   const board = boardOf(state);
-  const sel = $('#codeProfileSelect') as HTMLSelectElement | null;
+  const sel = $<HTMLSelectElement>('#codeProfileSelect');
   if (!sel) return;
   const profiles = getSupportedProfiles(board);
   sel.classList.toggle('hidden', profiles.length <= 1 || !settingsStore.getFeature('codeProfiles'));
@@ -85,9 +85,9 @@ export function syncCodeProfileUI(): void {
 
 export function syncBoardHeaderUI(): void {
   const board = boardOf(state);
-  const badgeEl = $('#brandBadge') as HTMLElement | null;
-  const titleEl = $('#brandBoardTitle') as HTMLElement | null;
-  const sel = $('#boardSelect') as HTMLSelectElement | null;
+  const badgeEl = $('#brandBadge');
+  const titleEl = $('#brandBoardTitle');
+  const sel = $<HTMLSelectElement>('#boardSelect');
   if (badgeEl) badgeEl.textContent = board.badge;
   if (titleEl) titleEl.textContent = board.shortName;
   if (sel) fillList(sel, listBoards().map(({ id, shortName }) => ({ id, label: shortName })), board.id);
@@ -120,7 +120,7 @@ export function applyFeatureSettingsToDom(): void {
   const { preset, basePreset, features } = settingsStore.get();
 
   // Level badge inside Project menu: base level, with "*" once switches deviate from it (#66)
-  const lvlBadge = $('#menuSettingsBadge') as HTMLElement | null;
+  const lvlBadge = $('#menuSettingsBadge');
   if (lvlBadge) {
     const key =
       basePreset === 'beginner'
@@ -138,16 +138,16 @@ export function applyFeatureSettingsToDom(): void {
   }
 
   // Advanced canvas wire/grid/breadboard HUD popover button
-  const hudBtn = $('#btnHudOptions') as HTMLElement | null;
+  const hudBtn = $('#btnHudOptions');
   if (hudBtn) {
     hudBtn.classList.toggle('hidden', !features.advancedWireTools);
     if (!features.advancedWireTools) closeHudOptions();
   }
 
   // Code Structure Blocks popup trigger & active chips bar
-  const blocksBtn = $('#btnToggleBlocksDrawer') as HTMLElement | null;
-  const blocksActive = $('#codeBlocksActive') as HTMLElement | null;
-  const blockEditor = $('#codeBlockEditor') as HTMLElement | null;
+  const blocksBtn = $('#btnToggleBlocksDrawer');
+  const blocksActive = $('#codeBlocksActive');
+  const blockEditor = $('#codeBlockEditor');
   if (blocksBtn) blocksBtn.classList.toggle('hidden', !features.codeBlocks);
   if (!features.codeBlocks) {
     blocksActive?.classList.add('hidden');
@@ -157,12 +157,12 @@ export function applyFeatureSettingsToDom(): void {
   }
 
   // Library API Reference drawer
-  const apiBtn = $('#btnToggleApiDrawer') as HTMLElement | null;
+  const apiBtn = $('#btnToggleApiDrawer');
   if (apiBtn) apiBtn.classList.toggle('hidden', !features.apiBrowser);
   if (!features.apiBrowser) closeApiDrawer();
 
   // Code-Tab Flash shortcut
-  const codeFlashBtn = $('#btnCodeToDevice') as HTMLElement | null;
+  const codeFlashBtn = $('#btnCodeToDevice');
   if (codeFlashBtn) codeFlashBtn.classList.toggle('hidden', !features.deviceWorkspace);
 
   // Code Profile selector

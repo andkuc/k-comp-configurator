@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #92 Stage chrome below 1024 px: warnings counter with its sheet, foldable onboard strip, wrapping top row, side sheet
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocaleAsync } from '../i18n';
 import { projectStore } from '../store';
@@ -16,6 +14,7 @@ import { cascade, declarations, element, valueAt } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
 import { state } from './helpers/project-state';
 import { canvasSelection } from '../store/canvas-selection';
+import { showPage } from './helpers/page';
 
 const byId = (id: string): HTMLElement => document.getElementById(id)!;
 const sheet = (): HTMLElement | null => document.querySelector<HTMLElement>('.sheet');
@@ -24,15 +23,10 @@ const ADVISORY = { text: 'Timing <advisory>', advisory: true, target: { instance
 const CONFLICT = { text: 'Address collision' } as unknown as WarningItem;
 const ACTION = { text: 'Needs a free pin', actionNeeded: true } as unknown as WarningItem;
 
-function loadStage(): void {
-  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
-  document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
-}
-
 beforeEach(async () => {
   resetArchEnv('kcomp-v2');
   await setLocaleAsync('en');
-  loadStage();
+  showPage();
 });
 afterEach(() => closeSheet());
 

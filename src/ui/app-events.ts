@@ -57,11 +57,11 @@ function bindDialogClosers(dialog: string, button: string, close = (): void => c
 const getSketch = (): string => appBus.invoke('codegen:getSketch') ?? '';
 
 export function bindUIEvents(deps: AppEventDeps): void {
-  const searchInput = $('#searchInput') as HTMLInputElement | null;
+  const searchInput = $<HTMLInputElement>('#searchInput');
   searchInput?.addEventListener('input', () => searchCatalog(searchInput.value));
   searchInput?.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key !== 'Enter') return;
-    const first = $('#catalogList .cat-item:not(.maxed)') as HTMLElement | null;
+    const first = $('#catalogList .cat-item:not(.maxed)');
     if (first?.dataset.add) {
       e.preventDefault();
       // Click-to-place (#70/#72): Enter starts placing the top match at its suggested slot (focus moves to the hint
@@ -75,32 +75,32 @@ export function bindUIEvents(deps: AppEventDeps): void {
     }
   });
 
-  const projInp = $('#projectNameInput') as HTMLInputElement | null;
+  const projInp = $<HTMLInputElement>('#projectNameInput');
   projInp?.addEventListener('input', () => setProjectName(projInp.value));
 
-  const presetSel = $('#presetSelect') as HTMLSelectElement | null;
+  const presetSel = $<HTMLSelectElement>('#presetSelect');
   presetSel?.addEventListener('change', (e: Event) => {
     const sel = e.target as HTMLSelectElement;
     if (sel.value) void loadPreset(sel.value);
     sel.value = '';
   });
 
-  ($('#boardSelect') as HTMLSelectElement | null)?.addEventListener('change', (e: Event) => {
+  $<HTMLSelectElement>('#boardSelect')?.addEventListener('change', (e: Event) => {
     const val = (e.target as HTMLSelectElement).value;
     if (val) void chooseBoard(val);
   });
 
-  ($('#codeProfileSelect') as HTMLSelectElement | null)?.addEventListener('change', (e: Event) => {
+  $<HTMLSelectElement>('#codeProfileSelect')?.addEventListener('change', (e: Event) => {
     setCodeProfile((e.target as HTMLSelectElement).value);
   });
 
-  ($('#btnCarrierToggle') as HTMLElement | null)?.addEventListener('click', () => {
+  $('#btnCarrierToggle')?.addEventListener('click', () => {
     if (!boardOf(state).carrier) return;
     setCarrierEnabled(!state.carrierEnabled);
     showToast(state.carrierEnabled ? t('toast.carrierOn') : t('toast.carrierOff'));
   });
 
-  ($('#btnNewDesign') as HTMLElement | null)?.addEventListener('click', () => {
+  $('#btnNewDesign')?.addEventListener('click', () => {
     closeProjectMenu();
     resetToNewDesign();
   });
@@ -112,21 +112,21 @@ export function bindUIEvents(deps: AppEventDeps): void {
   const switchTheme = (): void => {
     showToast(toggleTheme() === 'light' ? t('toast.themeLight') : t('toast.themeDark'));
   };
-  ($('#btnThemeToggle') as HTMLElement | null)?.addEventListener('click', switchTheme);
+  $('#btnThemeToggle')?.addEventListener('click', switchTheme);
   appBus.on('ui:setTheme', ({ theme }) => {
     if (theme !== uiSessionStore.get().theme) switchTheme();
   });
 
-  ($('#btnUndo') as HTMLElement | null)?.addEventListener('click', undoStep);
-  ($('#btnRedo') as HTMLElement | null)?.addEventListener('click', redoStep);
-  ($('#btnShareLink') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); void shareProjectLink(); });
-  ($('#btnSaveProject') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); void saveProjectFile(); });
-  ($('#btnLoadProject') as HTMLElement | null)?.addEventListener('click', () => {
+  $('#btnUndo')?.addEventListener('click', undoStep);
+  $('#btnRedo')?.addEventListener('click', redoStep);
+  $('#btnShareLink')?.addEventListener('click', () => { closeProjectMenu(); void shareProjectLink(); });
+  $('#btnSaveProject')?.addEventListener('click', () => { closeProjectMenu(); void saveProjectFile(); });
+  $('#btnLoadProject')?.addEventListener('click', () => {
     closeProjectMenu();
-    ($('#projectFileInput') as HTMLInputElement | null)?.click();
+    $<HTMLInputElement>('#projectFileInput')?.click();
   });
 
-  ($('#projectFileInput') as HTMLInputElement | null)?.addEventListener('change', async (e: Event) => {
+  $<HTMLInputElement>('#projectFileInput')?.addEventListener('change', async (e: Event) => {
     const inp = e.target as HTMLInputElement;
     const file = inp.files?.[0];
     inp.value = '';
@@ -140,16 +140,16 @@ export function bindUIEvents(deps: AppEventDeps): void {
     }
   });
 
-  ($('#btnPrintStop') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); deps.openPrintStopSheet(); });
-  ($('#btnProjectCharter') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); void deps.openProjectCharterLazy(); });
-  ($('#btnPrintTabLab') as HTMLElement | null)?.addEventListener('click', () => deps.openPrintStopSheet());
-  ($('#btnPrintTabCharter') as HTMLElement | null)?.addEventListener('click', () => { void deps.openProjectCharterLazy(); });
-  ($('#btnPrintShareLink') as HTMLElement | null)?.addEventListener('click', () => { void shareProjectLink(); });
-  ($('#btnDoPrint') as HTMLElement | null)?.addEventListener('click', () => window.print());
+  $('#btnPrintStop')?.addEventListener('click', () => { closeProjectMenu(); deps.openPrintStopSheet(); });
+  $('#btnProjectCharter')?.addEventListener('click', () => { closeProjectMenu(); void deps.openProjectCharterLazy(); });
+  $('#btnPrintTabLab')?.addEventListener('click', () => deps.openPrintStopSheet());
+  $('#btnPrintTabCharter')?.addEventListener('click', () => { void deps.openProjectCharterLazy(); });
+  $('#btnPrintShareLink')?.addEventListener('click', () => { void shareProjectLink(); });
+  $('#btnDoPrint')?.addEventListener('click', () => window.print());
   bindDialogClosers('#printModal', '#btnClosePrintModal');
 
-  const hudOptBtn = $('#btnHudOptions') as HTMLElement | null;
-  const hudOptPop = $('#hudOptionsPopover') as HTMLElement | null;
+  const hudOptBtn = $('#btnHudOptions');
+  const hudOptPop = $('#hudOptionsPopover');
   if (hudOptBtn && hudOptPop) {
     hudOptBtn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
@@ -164,27 +164,27 @@ export function bindUIEvents(deps: AppEventDeps): void {
     });
   }
 
-  ($('#btnPinLegendToggle') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
+  $('#btnPinLegendToggle')?.addEventListener('click', (e: MouseEvent) => {
     e.stopPropagation();
     togglePinLegend();
   });
 
-  ($('#btnWireMode') as HTMLElement | null)?.addEventListener('click', () => {
+  $('#btnWireMode')?.addEventListener('click', () => {
     setViewSetting('wireMode', state.wireMode === 'smart' ? 'curved' : 'smart');
     showToast(state.wireMode === 'smart' ? t('toast.wireSmart') : t('toast.wireCurved'));
   });
-  ($('#btnSnapGrid') as HTMLElement | null)?.addEventListener('click', () => {
+  $('#btnSnapGrid')?.addEventListener('click', () => {
     setViewSetting('snapToGrid', !state.snapToGrid);
     showToast(state.snapToGrid ? t('toast.gridOn') : t('toast.gridOff'));
   });
-  ($('#btnPowerRailMode') as HTMLElement | null)?.addEventListener('click', () => {
+  $('#btnPowerRailMode')?.addEventListener('click', () => {
     setPowerRailMode(state.powerRailMode === 'rail' ? 'smart' : 'rail');
   });
-  ($('#btnAutoLayout') as HTMLElement | null)?.addEventListener('click', () => closeHudOptions());
-  ($('#btnResetPositions') as HTMLElement | null)?.addEventListener('click', () => closeHudOptions());
+  $('#btnAutoLayout')?.addEventListener('click', () => closeHudOptions());
+  $('#btnResetPositions')?.addEventListener('click', () => closeHudOptions());
 
   // Bidirectional Code <-> PCB Hardware Hover Highlighting
-  const codeOut = $('#codeOutput') as HTMLElement | null;
+  const codeOut = $('#codeOutput');
   if (codeOut) {
     // Mouse and pen; a tap flashes the target instead (click below)
     codeOut.addEventListener('pointerover', (e: PointerEvent) => {
@@ -208,8 +208,8 @@ export function bindUIEvents(deps: AppEventDeps): void {
     });
   }
 
-  const helpBtn = $('#btnShortcutsHelp') as HTMLElement | null;
-  const helpPop = $('#shortcutsPopover') as HTMLElement | null;
+  const helpBtn = $('#btnShortcutsHelp');
+  const helpPop = $('#shortcutsPopover');
   if (helpBtn && helpPop) {
     helpBtn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
@@ -229,7 +229,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
   document.querySelectorAll<HTMLElement>('#codeJumpBar [data-jump-target]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.dataset.jumpTarget;
-      const lineEl = $(`#codeOutput .code-line[data-jump="${target}"]`) as HTMLElement | null;
+      const lineEl = $(`#codeOutput .code-line[data-jump="${target}"]`);
       if (lineEl) {
         lineEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         lineEl.classList.add('is-jump-flash');
@@ -245,7 +245,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     });
   });
 
-  ($('#btnOledMode') as HTMLElement | null)?.addEventListener('click', () => {
+  $('#btnOledMode')?.addEventListener('click', () => {
     const modeOb = boardOf(state).onboardPeripherals.find((o) => o.modeVariants?.length && state.onboard[o.id]);
     if (!modeOb) return;
     const nextId = getNextOnboardVariantId(modeOb, state.onboardVariants);
@@ -256,8 +256,8 @@ export function bindUIEvents(deps: AppEventDeps): void {
   });
 
   bindDialogClosers('#compInfoModal', '#btnCloseInfoModal', closeInfoDialog);
-  ($('#btnInfoAddComp') as HTMLElement | null)?.addEventListener('click', (e: MouseEvent) => {
-    const cid = ($('#btnInfoAddComp') as HTMLElement | null)?.dataset.compId;
+  $('#btnInfoAddComp')?.addEventListener('click', (e: MouseEvent) => {
+    const cid = $('#btnInfoAddComp')?.dataset.compId;
     if (!cid) return;
     if (cid.startsWith('onboard_')) {
       toggleOnboardComponent(cid);
@@ -267,8 +267,8 @@ export function bindUIEvents(deps: AppEventDeps): void {
     closeInfoDialog(); // last: the focus goes back to a button that the change has just drawn again
   });
 
-  const projMenuBtn = $('#btnProjectMenu') as HTMLElement | null;
-  const projMenuPop = $('#projectMenuPopover') as HTMLElement | null;
+  const projMenuBtn = $('#btnProjectMenu');
+  const projMenuPop = $('#projectMenuPopover');
   if (projMenuBtn && projMenuPop) {
     projMenuBtn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
@@ -289,22 +289,22 @@ export function bindUIEvents(deps: AppEventDeps): void {
     setHwHover: deps.setHwHover
   });
 
-  ($('#btnExportDiagram') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); deps.exportMasterSvg(); });
-  ($('#btnSvgLibrary') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); deps.openSvgLibrary(); });
+  $('#btnExportDiagram')?.addEventListener('click', () => { closeProjectMenu(); deps.exportMasterSvg(); });
+  $('#btnSvgLibrary')?.addEventListener('click', () => { closeProjectMenu(); deps.openSvgLibrary(); });
   bindDialogClosers('#svgModal', '#btnCloseModal');
-  ($('#btnOpenSettings') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); deps.openSettingsModal(); });
+  $('#btnOpenSettings')?.addEventListener('click', () => { closeProjectMenu(); deps.openSettingsModal(); });
   bindDialogClosers('#settingsModal', '#btnCloseSettingsModal', deps.closeSettingsModal);
-  ($('#btnOpenAbout') as HTMLElement | null)?.addEventListener('click', () => { closeProjectMenu(); deps.openAboutModal(); });
+  $('#btnOpenAbout')?.addEventListener('click', () => { closeProjectMenu(); deps.openAboutModal(); });
   bindDialogClosers('#aboutModal', '#btnCloseAboutModal');
 
-  ($('#btnCopyCode') as HTMLElement | null)?.addEventListener('click', async () => {
-    const copyBtn = $('#btnCopyCode') as HTMLElement | null;
+  $('#btnCopyCode')?.addEventListener('click', async () => {
+    const copyBtn = $('#btnCopyCode');
     if (await copyOrSay(getSketch()) && copyBtn) {
       copyBtn.textContent = t('inspector.copied');
       setTimeout(() => { copyBtn.textContent = t('inspector.copyCode'); }, 1300);
     }
   });
-  ($('#btnDownloadIno') as HTMLElement | null)?.addEventListener('click', () => {
+  $('#btnDownloadIno')?.addEventListener('click', () => {
     const blob = new Blob([getSketch()], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -313,7 +313,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
     a.click();
     URL.revokeObjectURL(url);
   });
-  ($('#btnCodeToDevice') as HTMLElement | null)?.addEventListener('click', () => {
+  $('#btnCodeToDevice')?.addEventListener('click', () => {
     void activateWorkspace('device');
   });
 
@@ -322,12 +322,12 @@ export function bindUIEvents(deps: AppEventDeps): void {
       document.querySelectorAll<HTMLElement>('.itab').forEach((tb) => tb.classList.remove('active'));
       document.querySelectorAll<HTMLElement>('.tab-panel').forEach((p) => p.classList.remove('active'));
       tab.classList.add('active');
-      if (tab.dataset.tab) ($('#' + tab.dataset.tab) as HTMLElement | null)?.classList.add('active');
+      if (tab.dataset.tab) $('#' + tab.dataset.tab)?.classList.add('active');
     });
   });
 
-  const menuBtn = $('#btnMobileMenu') as HTMLElement | null;
-  const menuBox = $('#topbarActions') as HTMLElement | null;
+  const menuBtn = $('#btnMobileMenu');
+  const menuBox = $('#topbarActions');
   if (menuBtn && menuBox) {
     menuBtn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();

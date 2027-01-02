@@ -18,6 +18,7 @@ import { openPrintStopSheet } from '../ui/modals/labsheet';
 import { battery, circuitOf, diode, fuse, relay, slide, to5V, type Placed } from './helpers/load-circuits';
 import { resetArchEnv } from './helpers/test-env';
 import { derive, state } from './helpers/project-state';
+import { showPage } from './helpers/page';
 
 const GND_PIN: Readonly<Record<string, string>> = { 'kcomp-v2': 'PWR_GND1', 'esp32-s3-devkit': 'GND_L1' };
 const BOTH = ['kcomp-v2', 'esp32-s3-devkit'] as const;
@@ -198,7 +199,7 @@ describe('every net that carries the current of a module, and its voltage (#258)
 
 describe('lab sheet', () => {
   const sheet = (): HTMLElement => {
-    document.body.innerHTML = '<div id="printModal" class="hidden"><div id="printSheet"></div></div>';
+    showPage();
     openPrintStopSheet();
     return document.getElementById('printSheet')!;
   };

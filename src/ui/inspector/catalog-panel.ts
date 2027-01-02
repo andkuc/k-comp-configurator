@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Left Component Catalog Panel (Topic/Bus Grouping, Filtering, Portrait Module Cards & Quick Locate)
 import { resolveAssetUrl } from '../../core/constants';
-import { escapeHtml } from '../../core/html';
+import { escapeHtml, html } from '../../core/html';
 import { state } from '../../store/state';
 import { $, bindHwHover } from '../dom-utils';
+import { setHtml } from '../markup';
 import { isMobileShell } from '../layout/viewport';
 import { selectOnCanvas } from '../workbench/canvas-selection';
 import { placementInputFor } from '../workbench/placement/input';
@@ -77,12 +78,10 @@ export function renderCategoryTabs(): void {
     b.setAttribute('aria-selected', String(isActive));
   });
 
-  const container = $('#categoryTabs') as HTMLElement | null;
+  const container = $('#categoryTabs');
   if (!container) return;
-  container.innerHTML = cats.map((c) => {
-    const label = c === ONBOARD_CATEGORY ? t('catalog.catOnboard') : tCategory(c);
-    return `<button class="cat-btn ${category === c ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(label)}</button>`;
-  }).join('');
+  setHtml(container, html`${cats.map((c) => html`<button class="cat-btn ${category === c ? 'active' : ''}" data-cat="${c}">${
+    c === ONBOARD_CATEGORY ? t('catalog.catOnboard') : tCategory(c)}</button>`)}`);
   container.querySelectorAll<HTMLElement>('.cat-btn').forEach((btn) => {
     btn.addEventListener('click', () => showCatalogCategory(btn.dataset.cat || 'All'));
   });
@@ -192,7 +191,7 @@ export function renderCatalogList(): void {
         return `${locName} ${locSub} ${c.friendlyName || ''} ${c.name} ${c.subtitle || ''} ${c.topic || ''} ${c.interface} ${c.i2cAddr || ''} ${guideSummary}`.toLowerCase().includes(q);
       });
 
-  const container = $('#catalogList') as HTMLElement | null;
+  const container = $('#catalogList');
   if (!container) return;
   const externalHtml = list.map((c) => {
     const cnt = countActiveByCompId(state, c.id);

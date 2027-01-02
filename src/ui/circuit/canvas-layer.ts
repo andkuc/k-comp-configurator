@@ -51,8 +51,8 @@ export function renderCircuitWorkbenchLayer(
   doc: CircuitDocument | null,
   cb: CircuitCanvasCallbacks
 ): () => void {
-  const cardLayer = $('#circuitLayer') as SVGGElement | null;
-  const wireLayer = $('#circuitWiresLayer') as SVGGElement | null;
+  const cardLayer = $<SVGGElement>('#circuitLayer');
+  const wireLayer = $<SVGGElement>('#circuitWiresLayer');
   if (!cardLayer || !wireLayer) return () => {};
 
   cardLayer.innerHTML = '';

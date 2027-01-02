@@ -3,8 +3,6 @@
 // #130 Undo, redo, Delete and R belong to the open workspace, #132 another design starts with an empty Shield and no steps,
 // #133 no shortcut changes what lies behind an open dialog, #134 Ctrl+S saves from a text field too, with what was just typed:
 // real shell, shortcuts, topbar and Shield module in jsdom.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { addDiscretePart, createEmptyCircuit } from '../core/circuit';
@@ -29,6 +27,7 @@ import { resetArchEnv } from './helpers/test-env';
 import { captureSnapshot, state } from './helpers/project-state';
 import { nextTask, until } from './helpers/waiting';
 import { canvasSelection } from '../store/canvas-selection';
+import { showPage } from './helpers/page';
 
 const byId = <T extends HTMLElement = HTMLButtonElement>(id: string): T => document.getElementById(id) as T;
 const originalWidth = window.innerWidth;
@@ -58,8 +57,7 @@ beforeAll(() => {
   const noop = (): void => {};
   resetArchEnv('kcomp-v2');
   // The document listeners cannot be removed again, so they are bound once; the topbar is new in every test.
-  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
-  document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
+  showPage();
   bindUIEvents({
     openPrintStopSheet: noop, openProjectCharterLazy: async () => {},
     openSvgLibrary: noop, openAboutModal: noop, openSettingsModal: noop, closeSettingsModal: noop, exportMasterSvg: noop,

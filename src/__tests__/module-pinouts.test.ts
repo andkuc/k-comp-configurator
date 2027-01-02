@@ -17,6 +17,7 @@ import { openComponentInfo } from '../ui/modals';
 import { renderDockedComponentsAndWires } from '../ui/workbench/component-cards';
 import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
+import { showPage } from './helpers/page';
 
 const MODULES = resolve(process.cwd(), 'catalog/modules');
 
@@ -236,7 +237,7 @@ describe('Modules without a driver', () => {
 
   it.each(['tft-gc9a01', 'rf433-rx', 'rf433-tx'])('does not claim in the info window that %s needs no library', (id) => {
     resetEnv('kcomp-v2');
-    document.body.innerHTML = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8').replace(/^[\s\S]*<body[^>]*>|<\/body>[\s\S]*$/g, '');
+    showPage();
     openComponentInfo(id);
     const text = document.querySelector('#infoModal')?.textContent ?? document.body.textContent ?? '';
     expect(text).toContain('There is no library for this module yet');
@@ -270,7 +271,7 @@ describe('Modules plugged into the K-Comp V2 wireless slot', () => {
     { id: 'hc05', pins: ['HC05_VCC', 'HC05_GND', 'HC05_TX', 'HC05_RX'] }
   ])('draws the header of $id exactly on the contacts of the slot', async ({ id, pins }) => {
     resetEnv('kcomp-v2');
-    document.body.innerHTML = '<svg><g id="wiresLayer"></g><g id="componentsLayer"></g></svg>';
+    showPage();
     await addComponent(id);
     renderDockedComponentsAndWires();
     const pads = [...document.querySelectorAll('.onboard-mounted-module circle[fill="#eab308"]')]

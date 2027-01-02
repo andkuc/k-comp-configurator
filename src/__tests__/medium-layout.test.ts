@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #92 Medium layout (600–1023 px): the canvas keeps its place next to one pane, workspace tabs in the topbar
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { state } from '../store/state';
 import { appBus } from '../store/bus';
@@ -15,6 +13,7 @@ import { isMobileShell, isSinglePanel } from '../ui/layout/viewport';
 import { cascade, declarations, element, valueAt } from './helpers/css-cascade';
 import { resetArchEnv } from './helpers/test-env';
 import { canvasSelection } from '../store/canvas-selection';
+import { showPage } from './helpers/page';
 
 const view = (): string => uiSessionStore.get().mobileView;
 let cleanup: Array<() => void> = [];
@@ -34,8 +33,7 @@ function startAt(width: number, height: number): void {
 beforeEach(() => {
   resetArchEnv('kcomp-v2');
   uiSessionStore.reset();
-  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
-  document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
+  showPage();
 });
 afterEach(() => {
   cleanup.forEach((off) => off());

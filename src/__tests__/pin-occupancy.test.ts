@@ -13,6 +13,7 @@ import { openProjectCharter } from '../ui/charter';
 import { renderActiveComponentsInspector } from '../ui/inspector';
 import { buildAllBoardPinsHtml, showPins, showWiringTab } from '../ui/inspector/wiring-panel';
 import { openComponentInfo } from '../ui/modals/component-info';
+import { closeInfoDialog } from '../ui/modals/info-dialog';
 import { updateBoardSvgState } from '../ui/workbench/board-layer';
 import { bindBoardPinInfo } from '../ui/workbench/pin-info';
 import { getBoardPicture } from '../ui/workbench/shared';
@@ -43,6 +44,7 @@ beforeEach(() => {
   showWiringTab('pins');
 });
 afterEach(() => {
+  closeInfoDialog();
   showPins('all');
   showWiringTab('modules');
   env.release();

@@ -64,12 +64,12 @@ function setCollapsed(panel: SidePanel, collapsed: boolean): void {
 }
 
 function bindResizer(panel: SidePanel, other: SidePanel): void {
-  const resizer = $(panel.resizer) as HTMLElement | null;
+  const resizer = $(panel.resizer);
   if (!resizer) return;
   const isCollapsed = (): boolean => uiSessionStore.get()[panel.collapsedKey];
   const isOnButton = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.resizer-collapse-btn'));
 
-  const collapseBtn = $(panel.collapseBtn) as HTMLElement | null;
+  const collapseBtn = $(panel.collapseBtn);
   collapseBtn?.addEventListener('pointerdown', (e: PointerEvent) => e.stopPropagation());
   collapseBtn?.addEventListener('click', (e: MouseEvent) => {
     e.stopPropagation();

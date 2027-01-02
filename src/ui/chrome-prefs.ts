@@ -48,12 +48,12 @@ export function applyUiScaleToDom(
 export function applyThemeToDom(theme: 'dark' | 'light' = uiSessionStore.get().theme): void {
   const light = theme === 'light';
   document.documentElement.setAttribute('data-theme', theme);
-  const bg = $('#canvasBackdropRect') as SVGElement | null;
-  const gridPath = $('#bgGridPath') as SVGElement | null;
+  const bg = $<SVGElement>('#canvasBackdropRect');
+  const gridPath = $<SVGElement>('#bgGridPath');
   if (bg) bg.setAttribute('fill', light ? '#f8fafc' : '#0b1120');
   if (gridPath) gridPath.setAttribute('stroke', light ? '#e2e8f0' : '#1e293b');
 
-  const btn = $('#btnThemeToggle') as HTMLElement | null;
+  const btn = $('#btnThemeToggle');
   if (btn) {
     btn.textContent = light ? '☾' : '☀';
     const title = light ? t('topbar.themeToDark') : t('topbar.themeToLight');
@@ -77,14 +77,14 @@ export function toggleTheme(): 'dark' | 'light' {
 
 function applyPanelCollapseState(): void {
   const { sidebarCollapsed, inspectorCollapsed } = uiSessionStore.get();
-  const ws = $('#workspace') as HTMLElement | null;
+  const ws = $('#workspace');
   if (ws) {
     ws.classList.toggle('sidebar-collapsed', sidebarCollapsed);
     ws.classList.toggle('inspector-collapsed', inspectorCollapsed);
   }
-  const bL = $('#btnCollapseSidebar') as HTMLElement | null;
+  const bL = $('#btnCollapseSidebar');
   if (bL) bL.textContent = sidebarCollapsed ? '▶' : '◀';
-  const bR = $('#btnCollapseInspector') as HTMLElement | null;
+  const bR = $('#btnCollapseInspector');
   if (bR) bR.textContent = inspectorCollapsed ? '◀' : '▶';
 }
 
@@ -98,8 +98,8 @@ export function setPanelCollapsed(panel: 'sidebarCollapsed' | 'inspectorCollapse
 /** Also after a change of language: the title of the button is a text. */
 export function applyPinLegendState(): void {
   const { pinLegendCollapsed: collapsed } = uiSessionStore.get();
-  const leg = $('#pinLegend') as HTMLElement | null;
-  const btn = $('#btnPinLegendToggle') as HTMLElement | null;
+  const leg = $('#pinLegend');
+  const btn = $('#btnPinLegendToggle');
   if (!leg) return;
   leg.classList.toggle('is-collapsed', collapsed);
   if (btn) {

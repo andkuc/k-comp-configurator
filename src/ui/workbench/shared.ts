@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Shared Workbench SVG Helpers & Pointer Utilities
 import { SVG_NS } from '../../core/constants';
-import { $ } from '../dom-utils';
+import { $, must } from '../dom-utils';
 import { capturePointer, releasePointer } from '../input/pointer-capture';
 import type { BoardProfile, ViewBoxRect } from '../../types';
 import { getViewBox } from './view-box';
+
+/** The canvas with the board, the modules and the wires. */
+export const getCanvasSvg = (): SVGSVGElement => must<SVGSVGElement>('#masterSvg');
 
 /** The picture of the board, as `mountBoardSvg()` put it on the canvas. */
 export const getBoardPicture = (): SVGGElement | null => document.querySelector<SVGGElement>('#boardMount > #kcomp-board-root');
@@ -34,7 +37,7 @@ export function clientToSvgWithVb(
   clientY: number,
   vb: ViewBoxRect
 ): { x: number; y: number } {
-  const svg = $('#masterSvg') as SVGSVGElement | null;
+  const svg = $<SVGSVGElement>('#masterSvg');
   if (!svg) return { x: 0, y: 0 };
   const rect = svg.getBoundingClientRect();
   if (!rect.width || !rect.height || !vb.w || !vb.h) return { x: 0, y: 0 };
@@ -51,5 +54,5 @@ export function clientToSvg(clientX: number, clientY: number): { x: number; y: n
   return clientToSvgWithVb(clientX, clientY, getViewBox());
 }
 
-export const capturePointerSafe = (pointerId: number): void => capturePointer($('#masterSvg'), pointerId);
-export const releasePointerSafe = (pointerId: number | undefined): void => releasePointer($('#masterSvg'), pointerId);
+export const capturePointerSafe = (pointerId: number): void => capturePointer($<SVGSVGElement>('#masterSvg'), pointerId);
+export const releasePointerSafe = (pointerId: number | undefined): void => releasePointer($<SVGSVGElement>('#masterSvg'), pointerId);

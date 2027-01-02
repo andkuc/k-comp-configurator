@@ -23,12 +23,12 @@ import {
 import { resetArchEnv } from './helpers/test-env';
 import { state } from './helpers/project-state';
 import { until } from './helpers/waiting';
+import { showPage } from './helpers/page';
 
 const MOBILE_VIEWS = ['board', 'parts', 'wiring', 'code'] as const;
 
 function loadAppShell(): void {
-  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
-  document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
+  showPage();
 }
 
 function stubDeps(): AppEventDeps {

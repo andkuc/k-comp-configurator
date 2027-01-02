@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #70 Click-to-Place for modules: ghost geometry, session state machine, commit / cancel / undo semantics.
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardGeometry, boardOf } from '../boards';
 import { GRID_SNAP } from '../core/constants';
@@ -29,6 +27,7 @@ import { giveEveryModuleArt } from './helpers/component-art';
 import { until } from './helpers/waiting';
 import { resetCanvasDrawing } from '../ui/workbench/canvas-drawing';
 import { canvasSelection } from '../store/canvas-selection';
+import { showPage } from './helpers/page';
 
 const BOARD = { minX: 400, minY: 150, maxX: 900, maxY: 550 };
 const SLOT = { x: 18, y: 18, w: 278, h: 193 };
@@ -94,8 +93,7 @@ function resetWorkbench(): void {
 }
 
 function loadAppShell(): void {
-  const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
-  document.body.innerHTML = html.slice(html.indexOf('<body'), html.lastIndexOf('</body>')).replace(/^<body[^>]*>/, '');
+  showPage();
 }
 
 function boardCentre(): { x: number; y: number } {

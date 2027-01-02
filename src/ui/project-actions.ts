@@ -107,7 +107,7 @@ export async function shareProjectLink(): Promise<void> {
 /** Names the two share buttons after what they do here: open the share sheet or copy the link. */
 export function bindShareLabels(): void {
   const label = (sel: string, key: string, titleKey?: string): void => {
-    const el = $(sel) as HTMLElement | null;
+    const el = $(sel);
     if (!el) return;
     el.dataset.i18n = key;
     el.textContent = t(key);
@@ -133,7 +133,7 @@ export function announceStartupProject(shareLink: OpenOutcome, draft: OpenOutcom
 }
 
 export function populatePresets(): void {
-  const sel = $('#presetSelect') as HTMLSelectElement | null;
+  const sel = $<HTMLSelectElement>('#presetSelect');
   if (!sel) return;
   const presets = getBoardPresets(projectStore.getDerived().board.id);
   sel.replaceChildren(new Option(t('topbar.loadPreset'), ''), ...presets.map((p) => new Option(tPreset(p), p.id)));
