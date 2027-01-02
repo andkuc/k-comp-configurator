@@ -35,6 +35,7 @@ import {
 import { initI18n } from '../i18n';
 import { projectStore, settingsStore } from '../store';
 import { serializeProjectDocument } from '../store/project';
+import type { ShieldDocument } from '../types';
 import { activateWorkspace, initWorkspaceShell, resetWorkspaceShell } from '../workspaces';
 import { state, useBoard } from './helpers/project-state';
 import { ledOn, motorOn, shieldWith } from './helpers/shield-circuits';
@@ -216,7 +217,8 @@ describe('GND Copper Pour Engine (clipper2-ts, Thermal Reliefs & Dead-Copper Fil
 describe('Pure DOM-Free ERC, DRC, IPC-2221 Physics, 1-Click Fixes & Pre-Flight Coach (v0.5.0-c)', () => {
   it('flags undersized 12V/1.2A MOSFET trace via IPC-2221 and resolves it via 1-click cmdResizeNetTraces', () => {
     const board = BOARDS['kcomp-v2'];
-    let doc = shieldWith(board, motorOn('NET_D10', 25_400, 25_400, 1500));
+    const wired = shieldWith(board, motorOn('NET_D10', 25_400, 25_400));
+    let doc: ShieldDocument = { ...wired, nets: wired.nets.map((net) => (net.id === 'NET_DRAIN' ? { ...net, maxCurrentMa: 1500 } : net)) };
     const stack = new ShieldCommandStack();
 
     // Route drain net too narrow (0.30 mm for 1.5 A -> ΔT > 10 K)

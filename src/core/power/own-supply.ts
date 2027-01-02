@@ -1,15 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Second supply for servos and motors: which source suits a module, and how module pins follow the circuit (100% DOM-Free)
-import type { BoardProfile, CircuitDocument, CircuitPartInstance, SupplyLoad, SupplySource, SupplyStage, SupplyStatus } from '../../types';
+import type { BoardProfile, CircuitDocument, CircuitPartInstance, SupplyLoad, SupplySource, SupplyStatus } from '../../types';
 import { findInputAt, FIXED_RAIL_IDS, listInputsBehind } from '../board-nets';
 import { getCellModel } from './cells';
-import { isShieldConnector } from './connectors';
+import { followWire, type WirePoint } from './lead-wire';
 import { isSourcePart } from './source';
 import { listModuleLoads, listSupplyPins, type ModuleInstance, type ModuleLookup } from './module-loads';
-import { LEAD_STEPS, loadSteps, TWO_WAY } from './steps';
 import { computeSupplyReport, MOTOR_PACK } from './supply-report';
-import { listWays, type Way } from './ways';
 
 const GND = 'NET_GND';
 
@@ -22,37 +20,31 @@ export function loadAt(active: ReadonlyArray<ModuleInstance>, getDef: ModuleLook
   return listModuleLoads(tried, getDef).find((l) => l.instanceId === instanceId && l.pinId === pinId) ?? null;
 }
 
-/** Where a module can join a source, and what lies in the lead up to there. No net: the plus wire of the source is still open. */
-type Place = Pick<Way<SupplyStage, string | undefined>, 'end' | 'stages'>;
-
-/** Every net the plus wire of a source reaches with a known voltage. A switch can lead to GND as well, but that is no place for a plus pin. */
-const listPlaces = (circuit: CircuitDocument, source: CircuitPartInstance): Array<Way<SupplyStage, string>> =>
-  listWays(circuit, source.pinNets['+'], loadSteps(0)).filter(({ end, stages }) => end !== GND && !stages.some(({ kind }) => kind === 'other'));
+/** Where a module can join a source, and the way up to there. No net: the plus wire of the source is still open. */
+type Place = Pick<WirePoint, 'way'> & { readonly net?: string };
 
 /** The far end of the minus wire, behind its switch and its fuse: there a module and the ground of the board join it. */
 export function endOfMinusWire(circuit: CircuitDocument, source: CircuitPartInstance): string | undefined {
-  const nets = listWays(circuit, source.pinNets['-'], TWO_WAY).map(({ end }) => end);
+  const nets = followWire(circuit, '-', source.pinNets['-']).points.map(({ net }) => net);
   return nets.includes(GND) ? GND : nets.at(-1);
 }
 
 /** Beside the modules a source feeds already. One that feeds the board, too, takes no more of them. */
 function placesBesideModules(circuit: CircuitDocument, source: CircuitPartInstance, { report }: SupplyStatus): Place[] {
-  return report && !report.input ? listPlaces(circuit, source).filter(({ end }) => report.consumers.some((c) => c.netId === end)) : [];
+  return report && !report.input ? followWire(circuit, '+', source.pinNets['+']).points.filter(({ net }) => report.consumers.some((c) => c.netId === net)) : [];
 }
 
-/** The far end of a plus wire that feeds nothing: it is open, or only the parts of a lead and connectors hang on it. */
-function placeAtFreeEnd(circuit: CircuitDocument, source: CircuitPartInstance, { report }: SupplyStatus): Place[] {
-  if (report) return [];
-  if (!source.pinNets['+']) return [{ end: undefined, stages: [] }];
-  const places = listPlaces(circuit, source);
-  const nets = places.map(({ end }) => end);
-  const isInLead = (part: CircuitPartInstance): boolean => nets.some((net) => (LEAD_STEPS[part.partDefId]?.(part, net) ?? []).length > 0);
-  const others = circuit.parts.filter((p) => p !== source && Object.values(p.pinNets).some((net) => nets.includes(net)));
-  const isFree = others.every((p) => isInLead(p) || isShieldConnector(p.partDefId)) && nets.every((net) => circuit.nets.find((n) => n.id === net)?.scope !== 'board');
+/** The far end of a plus wire that feeds nothing: it is open, or only the parts of a lead and the plug of the source hang on it. */
+function placeAtFreeEnd(circuit: CircuitDocument, source: CircuitPartInstance, { report, stopsAt }: SupplyStatus): Place[] {
+  if (report || stopsAt) return [];
+  if (!source.pinNets['+']) return [{ way: [] }];
+  const places = followWire(circuit, '+', source.pinNets['+']).points;
+  const isFree = places.every(({ net }) => circuit.nets.find((n) => n.id === net)?.scope !== 'board');
   return isFree ? places.slice(-1) : [];
 }
 
-function hasRightVoltage(source: SupplySource, load: SupplyLoad, stages: ReadonlyArray<SupplyStage>): boolean {
+function hasRightVoltage(source: SupplySource, load: SupplyLoad, { way }: Place): boolean {
+  const stages = way.flatMap((link) => link.stages);
   const report = computeSupplyReport({ sourceRef: '', source, lead: [], loads: [{ load, stages, hasWayBack: true }], boardMa: 0, measuredMa: 0, modulesOnInput: false });
   return report.consumers.every((c) => c.fit === 'ok' && !c.motorsTooFast);
 }
@@ -65,10 +57,10 @@ export interface SupplyChoice {
 
 /** The source a module can join: one that feeds other modules already, or one that feeds nothing yet. The voltage that arrives there has to fit, and none may be shorted. */
 export function pickOwnSupply(circuit: CircuitDocument | null | undefined, supplies: ReadonlyArray<SupplyStatus>, load: SupplyLoad): SupplyChoice | null {
-  const choices = (placesOf: typeof placeAtFreeEnd): SupplyChoice[] => supplies.filter(({ short }) => !short).flatMap((supply) => {
+  const choices = (placesOf: typeof placeAtFreeEnd): SupplyChoice[] => supplies.filter(({ state }) => state !== 'short').flatMap((supply) => {
     const source = circuit?.parts.find((p) => p.id === supply.partId);
     const places = circuit && source ? placesOf(circuit, source, supply) : [];
-    return places.filter(({ stages }) => hasRightVoltage(supply.source, load, stages)).map(({ end }) => ({ supply, plusNet: end }));
+    return places.filter((place) => hasRightVoltage(supply.source, load, place)).map(({ net }) => ({ supply, plusNet: net }));
   });
   return choices(placesBesideModules)[0] ?? choices(placeAtFreeEnd)[0] ?? null;
 }

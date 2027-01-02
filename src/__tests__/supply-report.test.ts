@@ -233,7 +233,7 @@ describe('the way of the current through the lead', () => {
 
 describe('switch and fuse in the lead (#185)', () => {
   const refsOf = (doc: CircuitDocument, id: string): string[] =>
-    traceSupplyLead(BOARDS[doc.boardId], doc, doc.parts.find((p) => p.id === id)!).plusWay.map(({ stage }) => stage.ref);
+    traceSupplyLead(BOARDS[doc.boardId], doc, doc.parts.find((p) => p.id === id)!).plusWay.map(({ part }) => part!.refDes);
   const hintOf = (r: SupplyReport | undefined) => [r?.findings.some((f) => f.id === 'SUP-08' && f.severity === 'hint'), r?.missingInLead];
 
   it('SUP-08 names what is missing, for batteries only and not while the voltage is wrong', () => {
@@ -327,7 +327,7 @@ describe('a source beside the board, wired to the Shield (#185)', () => {
     return { doc, id: part.id };
   };
   const plusRefs = (doc: CircuitDocument, id: string): string[] =>
-    traceSupplyLead(BOARDS[doc.boardId], doc, doc.parts.find((p) => p.id === id)!).plusWay.map(({ stage }) => stage.ref);
+    traceSupplyLead(BOARDS[doc.boardId], doc, doc.parts.find((p) => p.id === id)!).plusWay.map(({ part }) => part!.refDes);
 
   it.each(['jst-xh', 'terminal', 'dc-jack'] as const)('%s: connector, fuse, switch and diode on the Shield, up to VIN', (connector) => {
     const { doc, id } = unwired('battery:8xAA');

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Sources, the fuse and the connectors of a lead as circuit parts, and the ready-made choices of the parts list (100% DOM-Free)
 import { PART_SCHEMA_ID, type CircuitPartInstance, type DiscretePartDef } from '../../types';
-import { ADAPTER_PART_ID, ADAPTER_VOLTS, BATTERY_PART_ID, CELL_COUNTS, FUSE_MODELS, FUSE_PART_ID, LOAD_FIELD } from '../power';
+import { ADAPTER_PART_ID, ADAPTER_VOLTS, BATTERY_PART_ID, CELL_COUNTS, FUSE_MODELS, FUSE_PART_ID } from '../power';
 import { DC_JACK_FOOTPRINT_ID, fuseFootprintId, xhFootprintId, type XhPinCount } from '../shield/footprints-power';
 
 const SOURCE_PINS: DiscretePartDef['pins'] = [
@@ -24,14 +24,6 @@ export const LEAD_PLACE = {
     { value: 'cable', label: 'In the cable', labelKey: 'supply.placeCable' }
   ]
 } as const;
-
-/** For connectors. Without a load, a part does not have the parameter at all. */
-export const LOAD_CURRENT = {
-  ...LOAD_FIELD, label: 'Largest current of the load', labelKey: 'supply.loadMa', kind: 'number', unit: 'mA', min: 0, step: 100,
-  defaultValue: 0, minLevel: 'professional', onlyAt: 'load'
-} as const;
-
-export const isInCable = (params: CircuitPartInstance['params']): boolean => params.place === 'cable';
 
 export const XH_PIN_COUNTS: ReadonlyArray<XhPinCount> = [2, 3, 4];
 
@@ -153,8 +145,7 @@ export const POWER_PARTS: ReadonlyArray<DiscretePartDef> = [
       { id: '2', name: 'Pin 2', electricalRole: 'io' }
     ],
     paramsSchema: [
-      { key: 'pinCount', label: 'Poles', kind: 'select', defaultValue: '2', options: XH_PIN_COUNTS.map((n) => ({ value: String(n), label: `${n}-Pin (RM 2.5 mm)` })) },
-      LOAD_CURRENT
+      { key: 'pinCount', label: 'Poles', kind: 'select', defaultValue: '2', options: XH_PIN_COUNTS.map((n) => ({ value: String(n), label: `${n}-Pin (RM 2.5 mm)` })) }
     ],
     defaultParams: { pinCount: 2 },
     defaultValueLabel: 'XH 2P',

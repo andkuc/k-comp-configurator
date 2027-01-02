@@ -3,7 +3,6 @@
 // Battery measurement: where a source can be measured, and the divider the user has put there (100% DOM-Free)
 import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, MonitorDivider } from '../../types';
 import { listInputsBehind, listWirableSignalPins, resolveBoardNet } from '../board-nets';
-import { canSwitchOff } from './connector-loads';
 import { traceSupplyLead } from './supply-path';
 
 const GND = 'NET_GND';
@@ -13,7 +12,7 @@ export interface MonitorTap {
   readonly netId: string;
   /** What the diodes before it take away. The small drop of a fuse is left out. */
   readonly dropV: number;
-  /** Behind the last fuse and the last part that switches: only here the divider does not drain a battery that is switched off. */
+  /** Behind the last switch and fuse: only here the divider does not drain a battery that is switched off. */
   readonly isProtected: boolean;
 }
 
@@ -45,13 +44,13 @@ export function listMonitorTaps(board: BoardProfile, circuit: CircuitDocument, s
   if (!input || !plus) return [];
   if (board.mcu.adcMaxV === undefined && ![...stages, ...input.stages].some((s) => s.kind === 'linear-regulator')) return [];
 
-  const lastGuard = plusWay.reduce((last, { stage }, i) => (canSwitchOff([stage]) || stage.kind === 'fuse' ? i : last), -1);
+  const lastGuard = plusWay.reduce((last, link, i) => (link.stages.some(({ kind }) => kind === 'switch' || kind === 'fuse') ? i : last), -1);
   const taps: MonitorTap[] = [{ netId: plus, dropV: 0, isProtected: lastGuard < 0 }];
   let dropV = 0;
-  for (const [i, { stage, net }] of plusWay.entries()) {
-    if (stage.kind === 'linear-regulator') return taps;
-    if (stage.kind === 'diode') dropV += stage.dropV;
-    taps.push({ netId: net, dropV, isProtected: i >= lastGuard });
+  for (const [i, { stages: passed, to }] of plusWay.entries()) {
+    if (passed.some(({ kind }) => kind === 'linear-regulator')) return taps;
+    for (const stage of passed) if (stage.kind === 'diode') dropV += stage.dropV;
+    taps.push({ netId: to, dropV, isProtected: i >= lastGuard });
   }
   const behind = findPinBehindJack(board, input);
   return behind ? [...taps, { netId: behind.netId, dropV: dropV + behind.dropV, isProtected: true }] : taps;

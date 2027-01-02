@@ -13,6 +13,13 @@ export function showSupplyCard(circuit: CircuitDocument): HTMLElement {
   return host.querySelector<HTMLElement>('.supply-card')!;
 }
 
+/** The first module of the project hangs on these nets of the circuit, with the pins named here. */
+export function wireFirstModule(supplyNets: Readonly<Record<string, string>>): void {
+  const [inst] = state.active;
+  const pinMap = Object.fromEntries(Object.entries(inst.pinMap).filter(([pin]) => !(pin in supplyNets)));
+  state.active[0] = { ...inst, pinMap, supplyNets: Object.fromEntries(Object.entries(supplyNets).map(([pin, net]) => [pin, `NET_${net}`])) };
+}
+
 /** What the warnings of the project say about its first part. */
 export const warningsOfSource = (): WarningItem[] => derive().warnings.filter((w) => w.target?.circuitPartId === state.circuit!.parts[0].id);
 

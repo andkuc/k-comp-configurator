@@ -51,10 +51,9 @@ export const usbPowerBudgetRule: HardwareConstraintRule = {
 
     // The largest one is where a supply of its own helps most
     const largest = cur.lines.filter((l) => l.target).sort((a, b) => b.amount - a.amount)[0];
-    const isAtConnector = Boolean(largest?.target?.circuitPartId);
     return [{
       critical: true,
-      text: t(isAtConnector ? 'warn.usbPowerLoad' : 'warn.usbPower', { total: cur.total, max: maxMa, name: largest?.label ?? '', ma: largest?.amount ?? 0 }),
+      text: t('warn.usbPower', { total: cur.total, max: maxMa, name: largest?.label ?? '', ma: largest?.amount ?? 0 }),
       quickActions: ownSupplyAction(ctx.design.active),
       target: largest ? { ...largest.target, panIfOffscreen: true } : null
     }];

@@ -87,13 +87,10 @@ export interface FuseModel {
   readonly maxV: number;
 }
 
-/** What the current passes on its way: the parts in the lead, those on the board, and what switches a load (`load-switch`): a transistor, a relay or a button. */
+/** What the current passes on its way: the parts in the lead and those on the board. */
 export type SupplyStage =
   | PowerStage
   | { readonly kind: 'switch'; readonly ref: string }
-  | { readonly kind: 'load-switch'; readonly ref: string }
-  /** An LM317, a coil or a resistor: it lets the current pass, but which voltage is left behind it nobody calculates. */
-  | { readonly kind: 'other'; readonly ref: string }
   | { readonly kind: 'fuse'; readonly ref: string; readonly ohm: number; readonly holdMa: number };
 
 export interface SupplyVoltages {
@@ -175,15 +172,6 @@ export interface SupplyLoad {
   readonly motors: MotorGroup | null;
 }
 
-/** A motor or a lamp at a connector of the circuit. The connector says how much it draws at most; which voltage it needs nobody knows. */
-export interface ConnectorLoad {
-  readonly partId: string;
-  readonly ref: string;
-  readonly currentMa: number;
-  /** True when a switch, a transistor or a relay takes it off the source. */
-  readonly isSwitched: boolean;
-}
-
 /** `weak`: does not work. `reduced`: works, but not with full power. `strong`: the part gets damaged. */
 export type SupplyFit = 'ok' | 'weak' | 'reduced' | 'strong';
 
@@ -202,14 +190,6 @@ export interface SupplyConsumer extends SupplyLoad {
 /** What a battery should have in its lead. */
 export type LeadProtection = 'fuse' | 'switch';
 
-/** A way on which another supply of the board (USB, an adapter) charges a battery, because no diode on it holds the current back. */
-export interface ChargingWay {
-  /** Reference designators of the parts on it: there can be another way with a diode beside it. */
-  readonly over: ReadonlyArray<string>;
-  /** The input of the board it comes from. Missing when it is a rail the board makes itself. */
-  readonly input?: BoardPowerInput;
-}
-
 /** Everything the app says about one supply. Card, warnings and lab sheet read it and calculate nothing themselves. */
 export interface SupplyReport {
   readonly source: SupplySource;
@@ -217,15 +197,14 @@ export interface SupplyReport {
   readonly input?: BoardPowerInput;
   /** Servos and motors that get their current straight from this source. */
   readonly consumers: ReadonlyArray<SupplyConsumer>;
-  readonly connectorLoads: ReadonlyArray<ConnectorLoad>;
   readonly stations: ReadonlyArray<SupplyStation>;
   readonly nominalV: number;
-  /** Lowest voltage of the source at which the rail still has its full voltage, 0 when only loads at connectors hang on it. */
+  /** Lowest voltage of the source at which the rail still has its full voltage. */
   readonly requiredV: number;
   /** Highest voltage at the board pin, and the value it must stay below. */
   readonly pinV: number;
   readonly pinLimitV: number | null;
-  /** The most that flows from the source at the same time, including what the regulators need for themselves. */
+  /** Current from the source, including what the regulators need for themselves. */
   readonly loadMa: number;
   readonly ownMa: number;
   /** The weakest link: the fuse `loadLimitRef`, without it the source. `limitedMa` flows there, `loadLimitMa` is the most it can carry. */
@@ -233,10 +212,6 @@ export interface SupplyReport {
   readonly loadLimitMa: number;
   readonly loadLimitRef?: string;
   readonly loadMeasured: boolean;
-  /** True when board and loads never draw all at the same time, because a switch or a transistor gives only one of them current. */
-  readonly takesTurns: boolean;
-  /** The relays, transistors and buttons on the way to the board, when there are any: it runs only while they let the current pass. */
-  readonly switchedBy?: ReadonlyArray<string>;
   /** The most the servos and motors draw together while they start or are blocked. */
   readonly stallMa: number;
   /** Share of the capacity after which the rail loses its full voltage (0 to 1). */
@@ -247,15 +222,13 @@ export interface SupplyReport {
   readonly betterPack: string | null;
   /** The regulator that gets hottest, with a fresh source. */
   readonly heat: { readonly ref: string; readonly watts: number; readonly riseK: number } | null;
-  /** Only for batteries: the way on which one gets charged from an input of the board (SUP-04). */
-  readonly charging?: ChargingWay;
   /** Only for batteries: what is missing in the lead (SUP-08). */
   readonly missingInLead: ReadonlyArray<LeadProtection>;
   readonly findings: ReadonlyArray<SupplyFinding>;
 }
 
-/** `open`: no way to an input. `no-gnd`: plus arrives, minus does not. `reversed`: plus and minus are swapped. */
-export type SupplyLeadState = 'connected' | 'open' | 'no-gnd' | 'reversed';
+/** `open`: no way to an input. `no-gnd`: plus arrives, minus does not. `reversed`: plus and minus are swapped. `short`: they are joined. */
+export type SupplyLeadState = 'connected' | 'open' | 'no-gnd' | 'reversed' | 'short';
 
 /** A voltage divider between a source and an analog pin, as it is in the circuit. */
 export interface MonitorDivider {
@@ -283,21 +256,13 @@ export interface BatteryMonitor extends MonitorDivider {
   readonly presentV: number;
 }
 
-/** A way from plus to minus of a source on which nothing draws current. */
-export interface SupplyShort {
-  /** Reference designators of the parts on it, from plus to minus. None when both hang on the same net. */
-  readonly refs: ReadonlyArray<string>;
-  /** False when a switch, a button, a transistor or a relay on it can open it. */
-  readonly isClosed: boolean;
-}
-
 /** A rail the board makes itself and takes from nobody (3.3 V), where a source is wired all the same: past the regulator of the board. */
 export interface SuppliedRail {
   readonly net: CircuitNetDef;
   /** The most a fresh source brings there. */
   readonly freshV: number;
-  /** Only for batteries: as soon as the board runs on something else, its regulator charges the battery on this way (SUP-13). */
-  readonly charging?: ChargingWay;
+  /** Only for batteries without a diode: as soon as the board runs on something else, its regulator charges them (SUP-13). */
+  readonly isCharging: boolean;
 }
 
 /** One source of the circuit and what became of it. */
@@ -308,19 +273,17 @@ export interface SupplyStatus {
   readonly state: SupplyLeadState;
   /** Reference designators of the parts in the lead. */
   readonly leadRefs: ReadonlyArray<string>;
-  /** Present when the source feeds the board, a module or a load at a connector. */
+  /** Present when the source feeds the board or at least one module. */
   readonly report?: SupplyReport;
-  /** Present when plus and minus are joined (`SUP-10`). While that is so all the time, nothing in the report comes true. */
-  readonly short?: SupplyShort;
+  /** The parts that join plus and minus (`SUP-10`), from plus on; none when both hang on the same net. Only in the state `short`. */
+  readonly shortOver?: ReadonlyArray<string>;
   /** The rail it feeds that is no input of the board. Without a diode that is a fault (`SUP-13`). How long it lasts nobody calculates. */
   readonly rail?: SuppliedRail;
-  /** The connector it leads to instead, while nobody has said how much hangs there. */
-  readonly waitsFor?: string;
   /**
-   * The LM317, coils and resistors on its way to the board, to a rail or to a module. Which voltage is left behind them nobody calculates, so the
-   * report says nothing about what hangs there, or there is none.
+   * The app calculates with a plain lead only: fuse, switch, diode and regulator in a row. Here stands where it stops: at a relay, a transistor,
+   * a motor at a connector, a signal pin. What hangs there is missing in the report, or there is none.
    */
-  readonly unknownBehind?: ReadonlyArray<string>;
+  readonly stopsAt?: ReadonlyArray<string>;
   /** Present when a divider leads from this battery to an analog pin. */
   readonly monitor?: BatteryMonitor;
 }

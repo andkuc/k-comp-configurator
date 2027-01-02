@@ -4,7 +4,7 @@
 import type { BoardPowerInput, BoardProfile, CircuitDocument, CircuitPartInstance, SupplyLoad, SupplyReport } from '../../types';
 import { resolveBoardNet } from '../board-nets';
 import {
-  ADAPTER_PART_ID, computeSupplyStatuses, FUSE_PART_ID, isSourcePart, pickFuse, SHIELD_CONNECTORS, traceSupplyLead, type ShieldConnector
+  ADAPTER_PART_ID, computeSupplyStatuses, findSourceConnector, FUSE_PART_ID, isInCable, isSourcePart, pickFuse, SHIELD_CONNECTORS, traceSupplyLead, type ShieldConnector
 } from '../power';
 import { addDiscretePart, assignPartPinNet, connectPartPins, disconnectCircuitPin } from './circuit-ops';
 import { headerNets, nearestHeaderPin } from './header-pins';
@@ -69,26 +69,22 @@ function insertLeadPart(
   loadMa: number,
   loads: ReadonlyArray<SupplyLoad>
 ): CircuitDocument {
-  const lead = traceSupplyLead(board, doc, source, loads);
-  // A diode belongs where the battery would be charged, also when the current of the board takes another way
-  const charging = kind === 'diode' ? lead.charging : undefined;
-  const { plusWay, input } = charging ?? lead;
-  const order = LEAD_PARTS.map((p) => p.kind as string);
+  const { plusWay, input } = traceSupplyLead(board, doc, source, loads);
+  const order = LEAD_PARTS.map((p) => p.partDefId as string);
   const spec = LEAD_PARTS.find((p) => p.kind === kind)!;
-  // There it stands behind the parts that lead past the diode of the lead: in front of them it would be in the way of both
-  const past = charging?.plusWay.filter(({ stage }) => !lead.stages.some(({ ref }) => ref === stage.ref)) ?? [];
-  const before = past.at(-1) ?? plusWay.filter(({ stage }) => order.includes(stage.kind) && order.indexOf(stage.kind) < order.indexOf(kind)).at(-1);
-  const upstream = before ? doc.parts.find((p) => p.refDes === before.stage.ref) : source;
-  const upstreamPin = before ? Object.entries(upstream?.pinNets ?? {}).find(([, net]) => net === before.net)?.[0] : '+';
-  const net = upstreamPin && upstream?.pinNets[upstreamPin];
-  if (!upstream || !upstreamPin || !net) return doc;
+  const before = plusWay.filter(({ part }) => part && order.includes(part.partDefId) && order.indexOf(part.partDefId) < order.indexOf(spec.partDefId)).at(-1);
+  const upstream = before?.part ?? source;
+  const upstreamPin = before ? Object.keys(upstream.pinNets).find((pin) => upstream.pinNets[pin] === before.to) : '+';
+  const net = upstreamPin && upstream.pinNets[upstreamPin];
+  if (!upstreamPin || !net) return doc;
 
+  // The jack of the board is reached by a cable only, and so is everything in front of the connector on the Shield
+  const isCable = input?.connector === 'barrel-jack' || ((!before?.part || isInCable(before.part.params)) && findSourceConnector(doc, source) !== undefined);
   const pos = spotBelow(doc, source);
   const added = addDiscretePart(doc, spec.partDefId, {
     params: {
       ...(kind === 'fuse' ? { fuseModel: pickFuse(loadMa).id } : kind === 'diode' ? { diodeType: '1N5819' } : {}),
-      // The jack of the board is reached by a cable only, so its lead has no place on the Shield.
-      ...(input?.connector === 'barrel-jack' ? { place: 'cable' } : {})
+      ...(isCable ? { place: 'cable' } : {})
     },
     pinNets: { [spec.outPin]: net },
     ...(pos ? { workbenchPos: pos } : {})

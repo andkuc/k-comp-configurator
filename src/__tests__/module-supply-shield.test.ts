@@ -15,7 +15,7 @@ import {
 import { addComponent } from '../store/project';
 import type { ActiveComponentInstance, PlacedShieldPart, ShieldDocument, ShieldNetDef } from '../types';
 import { openPrintStopSheet } from '../ui/modals/labsheet';
-import { battery, circuitOf, relay, terminal, type Placed } from './helpers/load-circuits';
+import { battery, circuitOf, diode, fuse, relay, slide, to5V, type Placed } from './helpers/load-circuits';
 import { resetArchEnv } from './helpers/test-env';
 import { derive, state } from './helpers/project-state';
 
@@ -79,13 +79,6 @@ describe('the net of a servo with its own battery on the Shield', () => {
     expect(Object.values(plug.padNets).sort()).toEqual([plugNet.id, 'NET_GND'].sort());
     expect(Object.values(sw.padNets)).toEqual(expect.arrayContaining([plugNet.id, servoNet.id]));
     expect(Object.values(sw.padNets)).not.toContain('NET_5V');
-  });
-
-  it('a motor at a terminal on the same battery comes on top of the servo (#234)', async () => {
-    await design('kcomp-v2', ['sg90-180'], { connector: 'jst-xh' });
-    const servoNet = netAt(shieldOf(), 'sg90-180', '5V')!.id;
-    state.circuit = addDiscretePart(state.circuit!, 'terminal', { params: { loadMa: 1500 }, pinNets: { '1': servoNet, '2': 'NET_GND' } }).doc;
-    expect(shieldOf().nets.filter((n) => n.ownSupply).map((n) => n.maxCurrentMa)).toEqual([2100, 2100]);
   });
 
   it('no two parts have the same name: the plug of the servo gives way to the connector of the lab sheet', async () => {
@@ -165,26 +158,33 @@ describe('every net that carries the current of a module, and its voltage (#258)
       .filter((n) => n.ownSupply || n.maxCurrentMa !== undefined)
       .map((n) => [n.label, ...(n.ownSupply ? [`${n.nominalVoltageV}V`] : []), n.maxCurrentMa].join(' ').trim()).sort();
 
-  const slide = (first: string, middle: string, second: string): Placed => ['switch', { '1': first, '2': middle, '3': second }];
-  const fuse = (a: string, b: string): Placed => ['fuse', { '1': a, '2': b }];
   const [six, nine] = [battery('A', 'GND', { cells: 4 }), battery('B', 'GND', { cells: 6 })];
 
   it.each([
     ['two batteries at a slide switch: the middle has the higher voltage and carries the servo once', [six, nine, slide('A', 'COM', 'B')], 'COM', ['A 6V 600', 'B 9V 600', 'COM 9V 600']],
-    ['two ways from one battery', [nine, fuse('B', 'P'), ['lm78xx', { IN: 'B', OUT: 'Q', GND: 'GND' }], slide('P', 'VM', 'Q')], 'VM', ['B 9V 600', 'P 9V 600', 'Q 5V 600', 'VM 9V 600']],
+    ['switch, fuse and regulator in a row', [nine, slide('P', 'B'), fuse('P', 'Q'), to5V('Q', 'VM')], 'VM', ['B 9V 600', 'P 9V 600', 'Q 9V 600', 'VM 5V 600']],
+    ['two ways from one battery: nobody knows which one the current takes', [nine, fuse('B', 'P'), to5V('B', 'Q'), slide('P', 'VM', 'Q')], 'VM', []],
     ['a fuse in the minus wire', [battery('A', 'BACK'), fuse('BACK', 'GND')], 'A', ['A 6V 600', 'BACK 600']],
-    ['behind a relay', [six, relay('A', 'OUT')], 'OUT', ['A 6V 600', 'OUT 6V 600']],
-    ['behind an LM317, where nobody knows the voltage', [nine, ['lm317', { IN: 'B', OUT: 'OUT', ADJ: 'ADJ' }]], 'OUT', ['B 600', 'OUT 600']],
-    ['a power supply at a connector', [terminal({ '1': 'IN', '2': 'GND' }), fuse('IN', 'VM')], 'VM', ['IN 600', 'VM 600']],
-    ['over VIN of the board, which passes the current on', [six, fuse('A', 'VIN'), fuse('VIN', 'F')], 'F', ['A 6V 600', 'F 6V 600', 'VIN 600']],
-    ['5V of the board, behind a fuse', [fuse('5V', 'F')], 'F', ['F 600']]
+    ['behind a relay, where the app does not calculate', [six, relay('A', 'OUT')], 'OUT', []],
+    ['over VIN of the board, which passes the current on', [six, fuse('A', 'VIN'), fuse('VIN', 'F')], 'F', ['A 6V 600', 'F 6V 600', 'VIN 600']]
   ] satisfies ReadonlyArray<[string, Placed[], string, string[]]>)('%s', (_, placed, plus, expected) => {
     expect(netsOf(placed, servo(plus))).toEqual(expected);
     expect(netsOf([...placed].reverse(), servo(plus))).toEqual(expected);
   });
 
-  it('two servos add up, and a lamp comes on top where it hangs', () => {
-    expect(netsOf([six, slide('A', 'VM', 'X'), terminal({ '1': 'A', '2': 'GND' }, 100)], servo('VM'), servo('VM'))).toEqual(['A 6V 1300', 'VM 6V 1200']);
+  it('two servos add up', () => {
+    expect(netsOf([six, slide('A', 'VM')], servo('VM'), servo('VM'))).toEqual(['A 6V 1200', 'VM 6V 1200']);
+  });
+
+  it('a battery for the board carries what the board draws, up to its input (#261)', () => {
+    const netsWith = (...placed: Placed[]): string[] =>
+      syncHardwareAndCircuitToShield({ board: BOARDS['kcomp-v2'], catalog: CATALOG, activeModules: [], circuit: circuitOf(...placed), existingShield: null, boardMa: 100 }).doc.nets
+        .filter((n) => n.maxCurrentMa !== undefined).map((n) => `${n.label} ${n.maxCurrentMa}`).sort();
+    expect(netsWith(battery('A', 'BACK'), fuse('A', 'VIN'), fuse('BACK', 'GND'))).toEqual(['A 100', 'BACK 100', 'VIN 100']);
+    expect(netsWith(battery('A'), fuse('A', 'F'), diode('F', 'DC_IN'))).toEqual(['A 100', 'DC_IN 100', 'F 100']);
+    // Nobody knows which traces at 5 V are on the way
+    expect(netsWith(battery('A'), diode('A', '5V'))).toEqual(['A 100']);
+    expect(netsWith(battery('A'), relay('A', 'VIN'))).toEqual([]);
   });
 
   it('a driver without a motor has a supply, but draws nothing', () => {

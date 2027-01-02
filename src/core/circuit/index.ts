@@ -9,5 +9,4 @@ export * from './circuit-wires';
 export * from './supply-ops';
 export * from './module-supply-ops';
 export * from './monitor-ops';
-export { listLoadCurrents } from './load-currents';
 export * from './shield-sync';

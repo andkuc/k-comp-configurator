@@ -67,9 +67,7 @@ export function listSupplyWires(ctx: WiringContext): SupplyWireRow[] {
     const item = `${status.refDes} (${sourceLabel(status.source)})`;
     const { '+': plus, '-': minus } = source.pinNets;
     const connector = findSourceConnector(circuit, source);
-    const isLoad = (p: CircuitPartInstance): boolean => status.report?.connectorLoads.some((l) => l.partId === p.id) ?? false;
-    const next = connector ?? [(p: CircuitPartInstance) => status.leadRefs.includes(p.refDes), isLoad]
-      .flatMap((fits) => circuit.parts.filter((p) => p.id !== source.id && fits(p) && pinOn(p, plus)))[0];
+    const next = [connector, ...circuit.parts.filter((p) => status.leadRefs.includes(p.refDes))].find((p) => p && pinOn(p, plus));
     const gndPin = minus === 'NET_GND' ? circuit.nets.find((n) => n.id === minus)?.boardPinIds[0] : undefined;
     const minusTo = connector ? `${connector.refDes} ${pinText(pinOn(connector, minus) ?? '')}` : gndPin ? t('print.commonGnd', { pin: board.pins[gndPin]?.label || gndPin }) : null;
     return [

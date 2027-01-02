@@ -5,7 +5,7 @@ import { boardOf } from '../../boards';
 import { canConnectToJack, canMeasureBattery, listShieldConnectors, type LeadPartKind } from '../../core/circuit';
 import {
   formatHours, formatNumber, formatVolts, getCompDef, getDisplayLabel, heaviestOnBoard, inputLabel, monitorText, pickBatteryPin, railLabel, sourceLabel,
-  supplyFindingText, supplyNotes, wiringFaultTexts
+  supplyFindingText, supplyNotes, wiringFaultText
 } from '../../core/hardware';
 import { html, type Html } from '../../core/html';
 import { batteryWarnV } from '../../core/patterns';
@@ -37,9 +37,9 @@ const STATION_TEXT = { fuse: 'supply.fuse', diode: 'supply.diode', 'linear-regul
 
 function summarize(board: BoardProfile, status: SupplyStatus): { readonly light: Light; readonly text: string } {
   const r = status.report;
-  const [fault] = wiringFaultTexts(board, status);
+  const fault = wiringFaultText(board, status);
   if (fault) return { light: 'bad', text: fault };
-  if (!r) return { light: 'off', text: supplyNotes(status)[0] ?? (status.waitsFor ? t('supply.waitsFor', { ref: status.waitsFor }) : t('supply.open')) };
+  if (!r) return { light: 'off', text: supplyNotes(status)[0] ?? t('supply.open') };
   const first = r.findings.find((f) => f.severity === 'error') ?? r.findings.find((f) => f.severity === 'warning');
   if (first) return { light: first.severity === 'error' ? 'bad' : 'warn', text: supplyFindingText(board, status, r, first) };
   if (!r.input) return { light: 'ok', text: moduleSupplySummary(r) };
@@ -52,16 +52,15 @@ function stationName(st: SupplyStation, r: SupplyReport): string {
   return `${st.ref} · ${t(STATION_TEXT[st.kind])}`;
 }
 
-/** The voltage behind every part on the way, for a fresh source, at the limit and when it is empty. Without a limit there is nothing to judge. */
+/** The voltage behind every part on the way, for a fresh source, at the limit and when it is empty. */
 function renderStationsHtml(r: SupplyReport): Html {
-  const hasLimit = r.requiredV > 0;
-  const columns = (['fresh', 'limit', 'empty'] as const).filter((c) => (c === 'limit' ? hasLimit : c === 'fresh' || r.source.kind === 'battery'));
+  const columns = (['fresh', 'limit', 'empty'] as const).filter((c) => c !== 'empty' || r.source.kind === 'battery');
   const heads = { fresh: r.source.kind === 'battery' ? 'supply.colFresh' : 'supply.volts', limit: 'supply.colLimit', empty: 'supply.colEmpty' };
   const rows = r.stations.map((st, i) => {
     const isLast = i === r.stations.length - 1;
     const cells = columns.map((c) => {
       const isLow = st[c] < st.limit - 0.005;
-      const mark = isLast && hasLimit ? html` <span aria-hidden="true">${isLow ? '✗' : '✓'}</span>` : '';
+      const mark = isLast ? html` <span aria-hidden="true">${isLow ? '✗' : '✓'}</span>` : '';
       return html`<td class="${isLow ? 'is-low' : ''}">${formatNumber(st[c], 1)} V${mark}</td>`;
     });
     return html`<tr><th scope="row">${stationName(st, r)}</th>${cells}</tr>`;
@@ -77,7 +76,6 @@ function renderRuntimeHtml(r: SupplyReport): Html {
   const ma = Math.round(r.loadMa);
   const load = t(r.loadMeasured ? 'supply.loadMeasured' : 'supply.loadEstimated', { ma });
   if (!r.runtime) return html`<p>${load}</p>`;
-  if (r.requiredV === 0) return html`<p>${load} ${t('supply.runtimeTotal', { total: formatHours(r.runtime.total) })}</p>`;
   const pct = Math.round(r.cleanShare * 100);
   const text = pct > 0
     ? t('supply.runtime', { clean: formatHours(r.runtime.clean), total: formatHours(r.runtime.total) })
@@ -131,7 +129,6 @@ function renderDetailsHtml(board: BoardProfile, r: SupplyReport, monitorLine: st
     ${renderStationsHtml(r)}
     ${limit ? html`<p>${limit}</p>` : ''}
     ${renderRuntimeHtml(r)}
-    ${r.switchedBy ? html`<p>${t('supply.switchedBy', { parts: r.switchedBy.join(', ') })}</p>` : ''}
     ${renderModuleLoadsHtml(r)}
     ${monitorLine ? html`<p data-supply-monitor>${monitorLine}</p>` : ''}
     ${heat}
@@ -141,10 +138,9 @@ function renderDetailsHtml(board: BoardProfile, r: SupplyReport, monitorLine: st
 /** All that is wrong besides the sentence at the top. Without a fault of the wires, the findings stand there together once there are two. */
 function renderFindingsHtml(board: BoardProfile, status: SupplyStatus): Html | '' {
   const { report } = status;
-  const [fault, ...moreFaults] = wiringFaultTexts(board, status);
+  const fault = wiringFaultText(board, status);
   const findings = report ? report.findings.filter((f) => f.severity !== 'hint').map((f) => supplyFindingText(board, status, report, f)) : [];
-  const texts = fault || findings.length > 1 ? [...moreFaults, ...findings] : [];
-  return texts.length > 0 ? html`<ul class="supply-findings">${texts.map((text) => html`<li>${text}</li>`)}</ul>` : '';
+  return findings.length > (fault ? 0 : 1) ? html`<ul class="supply-findings">${findings.map((text) => html`<li>${text}</li>`)}</ul>` : '';
 }
 
 const INSERT_TEXT = { diode: 'supply.insertDiode', switch: 'supply.insertSwitch', fuse: 'supply.insertFuse' } as const;
@@ -170,8 +166,8 @@ export function renderSupplyCardHtml(design: Design, doc: CircuitDocument, statu
   const { light, text } = summarize(board, status);
   const summary = html`<span class="supply-light" aria-hidden="true"></span><span>${text}</span>`;
   const frame = (content: Html): Html => html`<section class="supply-card${light === 'off' ? '' : ` is-${light}`}" aria-label="${t('supply.cardTitle')}">${content}</section>`;
-  // Shorted all the time: no run time comes true, and nothing is worth adding to the lead
-  if (status.short?.isClosed) return frame(html`<div>${summary}</div>`);
+  // Nothing is worth adding to the lead of a short circuit
+  if (status.state === 'short') return frame(html`<div>${summary}</div>`);
   const hint = status.report?.findings.find((f) => f.severity === 'hint');
   const hintHtml = status.report && hint ? html`<p data-supply-hint>${supplyFindingText(board, status, status.report, hint)}</p>` : '';
   const monitor = getMonitorState(design, doc, status);

@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Public barrel of the supply calculation: always loaded, small, knows neither the circuit editor nor the Shield
 export { adcLimitV, findMonitorDivider, listAdcPins, listMonitorTaps } from './battery-monitor';
-export { canSwitchOff, dropSpare, listLoadCircuits, listWaysHome, listWaysTo, LOAD_FIELD, loadAtConnector, loadMaOf, loadOfModule, type Load, type LoadCircuit } from './connector-loads';
-export { findSourceConnector, isConnector, isShieldConnector, LOAD_CONNECTORS, SHIELD_CONNECTORS, type ShieldConnector } from './connectors';
+export { findSourceConnector, isInCable, isShieldConnector, SHIELD_CONNECTORS, type ShieldConnector } from './connectors';
 export { CELL_MODELS, cellPackLabel, getCellModel } from './cells';
 export { FUSE_MODELS, FUSE_PART_ID, getFuseModel, pickFuse } from './fuse';
 export {
@@ -16,12 +15,10 @@ export {
   readBatteryParams,
   readSupplySource
 } from './source';
-export { listHomes, listSourceCircuits, listSupplies, loadOfBoard, type LoadSupplies, type LoadSupply } from './load-supplies';
+export { listLeadNets, type LeadNet } from './lead-nets';
+export { hasSwitch } from './lead-wire';
 export { boardCurrentOf, canUseSupplyNet, listModuleLoads, listSupplyPins, type ModuleInstance, type ModuleLookup, type SupplyPinSpec } from './module-loads';
 export { endOfMinusWire, followSupplyNets, loadAt, pickOwnSupply, PROPOSED_SOURCE, type SupplyChoice, type SupplyNetMove } from './own-supply';
-export { listOwnSupplyNets, type OwnSupplyNet } from './own-supply-nets';
-export { peakMaOf, type Draw } from './load-peak';
 export { computeSupplyReport, computeSupplyStatuses, MOTOR_PACK } from './supply-report';
 export { listBoardLoads, traceSupplyLead } from './supply-path';
 export type { SupplySetup } from './supply-report';
-export type { Positions } from './ways';

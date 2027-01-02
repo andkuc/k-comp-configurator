@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Circuits with a motor or a lamp at a connector, written down as parts and the names of their nets (K-Comp V2)
+// Circuits with a battery and its lead, written down as parts and the names of their nets (K-Comp V2)
 import { addDiscretePart, createEmptyCircuit } from '../../core/circuit';
 import type { CircuitDocument, CircuitNetDef, CircuitPartInstance } from '../../types';
 
@@ -20,12 +20,17 @@ export function circuitOf(...placed: ReadonlyArray<Placed>): CircuitDocument {
   };
 }
 export const battery = (plus: string, minus = 'GND', params: CircuitPartInstance['params'] = { cells: 4 }): Placed => ['battery', { '+': plus, '-': minus }, params];
-export const terminal = (pins: Pins, loadMa = 0): Placed => ['terminal', pins, { pinCount: Object.keys(pins).length, loadMa }];
+export const fuse = (a: string, b: string): Placed => ['fuse', { '1': a, '2': b }, { fuseModel: 'MF-R050' }];
+export const diode = (a: string, k: string, diodeType = '1N5819'): Placed => ['diode', { A: a, K: k }, { diodeType }];
+/** Its middle contact is joined with `first` or with `second`. */
+export const slide = (first: string, middle: string, second?: string): Placed => ['switch', { '1': first, '2': middle, ...(second ? { '3': second } : {}) }];
+export const to5V = (from: string, to: string): Placed => ['lm78xx', { IN: from, OUT: to, GND: 'GND' }, { regModel: 'LM7805' }];
+export const terminal = (pins: Pins): Placed => ['terminal', pins, { pinCount: Object.keys(pins).length }];
 export const resistor = (a: string, b: string, resistanceOhm: number): Placed => ['resistor', { '1': a, '2': b }, { resistanceOhm }];
-/** A motor between `plus` and a MOSFET to `source`, with its flyback diode. */
-export const motor = (plus: string, drain: string, loadMa: number, source = 'GND'): Placed[] => [
-  terminal({ '1': plus, '2': drain }, loadMa),
-  ['diode', { A: drain, K: plus }],
-  ['nmos', { G: 'D5', D: drain, S: source }]
+/** A motor at a terminal between `plus` and a MOSFET, with its flyback diode. */
+export const motor = (plus: string, drain: string): Placed[] => [
+  terminal({ '1': plus, '2': drain }),
+  diode(drain, plus),
+  ['nmos', { G: 'D5', D: drain, S: 'GND' }]
 ];
 export const relay = (com: string, no: string, nc?: string): Placed => ['relay', { COIL1: '5V', COIL2: 'KD', COM: com, NO: no, ...(nc ? { NC: nc } : {}) }];

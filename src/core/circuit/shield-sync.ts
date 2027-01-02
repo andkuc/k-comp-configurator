@@ -16,9 +16,8 @@ import {
 } from '../../types';
 import { resolveBoardNet } from '../board-nets';
 import { keepParts } from './circuit-nets';
-import { listLoadCurrents } from './load-currents';
 import { isRequiredPin } from '../pin-tiers';
-import { listModuleLoads, listOwnSupplyNets, type OwnSupplyNet } from '../power';
+import { listLeadNets, listModuleLoads, type LeadNet } from '../power';
 import {
   allocateNextRefDes,
   buildCableBreakoutFootprint,
@@ -49,7 +48,7 @@ export interface ShieldSyncInput {
   readonly activeModules: ReadonlyArray<ActiveComponentInstance>;
   readonly circuit?: CircuitDocument | null;
   readonly existingShield?: ShieldDocument | null;
-  /** What the board draws, with all that hangs on it: the nets between a battery and the board carry it. Without it only the loads count that hang on the circuit. */
+  /** What the board draws, with all that hangs on it: the nets between a battery and the board carry it. Without it only servos and motors count. */
   readonly boardMa?: number;
 }
 
@@ -104,16 +103,15 @@ function netOfModulePin(board: BoardProfile, own: CircuitDocument | null, inst: 
   return boardPin ? resolveBoardNet(board, boardPin).id : null;
 }
 
-function toShieldNet(cn: CircuitDocument['nets'][number], prev: ShieldNetDef | undefined, supply: OwnSupplyNet | undefined, maxCurrentMa = 0): ShieldNetDef {
+function toShieldNet(cn: CircuitDocument['nets'][number], prev: ShieldNetDef | undefined, ofLead: LeadNet | undefined): ShieldNetDef {
   return {
     id: cn.id,
     label: cn.label,
-    kind: supply ? 'power' : cn.kind,
+    kind: ofLead?.ownSupply ? 'power' : cn.kind,
     scope: cn.scope === 'board' ? 'board' : 'shield-internal',
     boardPinIds: [...cn.boardPinIds],
     ...(cn.nominalVoltageV !== undefined ? { nominalVoltageV: cn.nominalVoltageV } : {}),
-    ...supply,
-    ...(maxCurrentMa > 0 ? { maxCurrentMa } : {}),
+    ...ofLead,
     ...(prev?.traceWidthOverrideUm !== undefined ? { traceWidthOverrideUm: prev.traceWidthOverrideUm } : {})
   };
 }
@@ -199,15 +197,14 @@ function mergeNets(
   parts: ReadonlyArray<PlacedShieldPart>,
   own: CircuitDocument | null,
   circuit: CircuitDocument | null,
-  supplied: ReadonlyMap<string, OwnSupplyNet>,
-  currents: ReadonlyMap<string, number>
+  ofLeads: ReadonlyMap<string, LeadNet>
 ): ShieldNetDef[] {
   const netMap = new Map(before.map((n) => [n.id, n]));
   const onPads = new Set(parts.flatMap((p) => Object.values(p.padNets)));
   const onShield = new Set(circuit?.nets.map((n) => n.id));
   for (const n of own?.nets ?? []) {
     // A net that only a servo and its battery share is not in the circuit of the Shield, but its pad is.
-    if (onShield.has(n.id) || (n.scope !== 'board' && onPads.has(n.id))) netMap.set(n.id, toShieldNet(n, netMap.get(n.id), supplied.get(n.id), currents.get(n.id)));
+    if (onShield.has(n.id) || (n.scope !== 'board' && onPads.has(n.id))) netMap.set(n.id, toShieldNet(n, netMap.get(n.id), ofLeads.get(n.id)));
   }
   return [...netMap.values()];
 }
@@ -274,14 +271,12 @@ export function syncHardwareAndCircuitToShield(input: ShieldSyncInput): { readon
   }
   renameModules(nextParts, newParts, baseDoc);
 
-  const moduleLoads = listModuleLoads(activeModules, (id) => compById.get(id));
-  const supplied = own ? listOwnSupplyNets(board, own, moduleLoads) : new Map<string, OwnSupplyNet>();
-  const currents = own ? listLoadCurrents(board, own, input.boardMa ?? 0, moduleLoads) : new Map<string, number>();
+  const ofLeads = own ? listLeadNets(board, own, input.boardMa ?? 0, listModuleLoads(activeModules, (id) => compById.get(id))) : new Map<string, LeadNet>();
   return {
     doc: {
       ...baseDoc,
       parts: placeNewParts(nextParts, newParts, { board, doc: baseDoc, area: placementArea }),
-      nets: mergeNets(baseDoc.nets, nextParts, own, circuit, supplied, currents)
+      nets: mergeNets(baseDoc.nets, nextParts, own, circuit, ofLeads)
     }
   };
 }

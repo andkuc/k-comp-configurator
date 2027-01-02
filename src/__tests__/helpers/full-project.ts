@@ -78,7 +78,7 @@ const PART: DiscretePartDef = {
   ],
   paramsSchema: [
     { key: 'gain', label: 'Gain', labelKey: 'own.gain', kind: 'select', options: [{ value: 'high', label: 'High', labelKey: 'own.high' }], defaultValue: 'high' },
-    { key: 'limit', label: 'Limit', kind: 'number', unit: 'mT', min: 1, max: 9, step: 1, defaultValue: 5, zeroIsAuto: true, minLevel: 'intermediate', onlyAt: 'load', hiddenWhen: { key: 'gain', equals: 'low' } },
+    { key: 'limit', label: 'Limit', kind: 'number', unit: 'mT', min: 1, max: 9, step: 1, defaultValue: 5, zeroIsAuto: true, minLevel: 'intermediate', onlyAt: 'lead', hiddenWhen: { key: 'gain', equals: 'low' } },
     { key: 'pull', label: 'Pull', kind: 'ohm', defaultValue: 10000 },
     { key: 'latch', label: 'Latch', kind: 'boolean', defaultValue: true }
   ],

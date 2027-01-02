@@ -26,13 +26,13 @@ export const ledOn = (pin: string, xUm: number, yUm: number): Block => ({
   nets: [net('NET_LED', 'LED_A')]
 });
 
-/** An N-MOSFET that switches a 12 V motor (`loadMa`) at a terminal, with its gate resistors and a flyback diode. */
-export const motorOn = (pin: string, xUm: number, yUm: number, loadMa = 1200): Block => ({
+/** An N-MOSFET that switches a 12 V motor at a terminal, with its gate resistors and a flyback diode. */
+export const motorOn = (pin: string, xUm: number, yUm: number): Block => ({
   parts: [
     ['resistor', ohm(220, pin, 'NET_GATE'), xUm, yUm],
     ['resistor', ohm(10_000, 'NET_GATE', 'NET_GND'), xUm, yUm + 5_080],
     ['nmos', { pinNets: { G: 'NET_GATE', D: 'NET_DRAIN', S: 'NET_GND' } }, xUm + 12_700, yUm],
-    ['terminal', { params: { loadMa }, pinNets: { '1': 'NET_LOAD', '2': 'NET_DRAIN' } }, xUm + 12_700, yUm + 8_890],
+    ['terminal', { pinNets: { '1': 'NET_LOAD', '2': 'NET_DRAIN' } }, xUm + 12_700, yUm + 8_890],
     ['diode', { pinNets: { A: 'NET_DRAIN', K: 'NET_LOAD' } }, xUm, yUm + 10_160]
   ],
   nets: [

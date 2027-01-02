@@ -4,7 +4,7 @@
 import type { BoardProfile, CircuitDocument, SupplyLoad } from '../../types';
 import { tidyCircuit } from './circuit-nets';
 import {
-  ADAPTER_PART_ID, BATTERY_PART_ID, canSwitchOff, endOfMinusWire, findSourceConnector, isSourcePart, MOTOR_PACK, SHIELD_CONNECTORS, traceSupplyLead, type ShieldConnector
+  ADAPTER_PART_ID, BATTERY_PART_ID, endOfMinusWire, findSourceConnector, hasSwitch, isSourcePart, MOTOR_PACK, SHIELD_CONNECTORS, traceSupplyLead, type ShieldConnector
 } from '../power';
 import { addDiscretePart, assignPartPinNet, connectPartPins, resolveBoardPinNetDef, upsertNet } from './circuit-ops';
 import { headerNets, nearestHeaderPin } from './header-pins';
@@ -71,12 +71,12 @@ export function connectCommonGround(doc: CircuitDocument, board: BoardProfile, p
   return tidyCircuit({ ...doc, parts, nets: upsertNet(doc.nets, resolveBoardPinNetDef(board, gndPinId)) });
 }
 
-/** The connectors for a source that feeds motors only, as modules or at another connector, and has none yet. */
+/** The connectors for a source that feeds modules only and has none yet. */
 export function listModuleConnectors(doc: CircuitDocument, board: BoardProfile, partId: string, loads: ReadonlyArray<SupplyLoad>): ShieldConnector[] {
   const source = doc.parts.find((p) => p.id === partId);
   if (!source || !headerNets(board).has(GND) || findSourceConnector(doc, source)) return [];
-  const { input, loads: fed, connectors, state } = traceSupplyLead(board, doc, source, loads);
-  if (input || fed.length + connectors.length === 0 || state !== 'connected' || source.pinNets['-'] !== GND) return [];
+  const { input, loads: fed, state } = traceSupplyLead(board, doc, source, loads);
+  if (input || fed.length === 0 || state !== 'connected' || source.pinNets['-'] !== GND) return [];
   return source.partDefId === ADAPTER_PART_ID ? ['dc-jack'] : SHIELD_CONNECTORS.map((c) => c.partDefId);
 }
 
@@ -94,12 +94,11 @@ export function connectModulesToShield(
   const source = doc.parts.find((p) => p.id === partId);
   if (!source || !listModuleConnectors(doc, board, partId, loads).includes(connector)) return doc;
   const spec = SHIELD_CONNECTORS.find((c) => c.partDefId === connector)!;
-  const { loads: fed, connectors } = traceSupplyLead(board, doc, source, loads);
-  const hasSwitch = [...fed, ...connectors].every((l) => canSwitchOff(l.stages));
+  const isSwitched = traceSupplyLead(board, doc, source, loads).loads.every((l) => hasSwitch(l.stages));
   const rotation = turnOf(source, connector);
   const pos = spotBelow(doc, source, rotation ? TURNED_LABEL_ROOM : 0);
   const added = addDiscretePart(doc, connector, { ...(pos ? { workbenchPos: pos } : {}), rotation });
-  const guarded = hasSwitch || source.partDefId === ADAPTER_PART_ID ? added.doc : insertLeadParts(added.doc, board, partId, ['switch'], 0, loads);
+  const guarded = isSwitched || source.partDefId === ADAPTER_PART_ID ? added.doc : insertLeadParts(added.doc, board, partId, ['switch'], 0, loads);
   const joined = connectPartPins(guarded, partId, '+', added.part.id, spec.plus).doc;
   const gndPin = joined.nets.find((n) => n.id === GND)?.boardPinIds[0];
   const minusPin = gndPin ? nearestHeaderPin(board, GND, gndPin) : undefined;

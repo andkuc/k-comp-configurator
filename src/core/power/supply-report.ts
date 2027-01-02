@@ -5,7 +5,6 @@ import type {
   BatteryMonitor,
   BoardPowerInput,
   BoardProfile,
-  ChargingWay,
   CellModel,
   CircuitDocument,
   CircuitPartInstance,
@@ -23,11 +22,10 @@ import type {
 import { maxInputVoltage, minInputVoltage, resolveBoardNet } from '../board-nets';
 import { adcLimitV, findMonitorDivider } from './battery-monitor';
 import { capacityAt, cellPackLabel, getCellModel, usedShareAt } from './cells';
-import { canSwitchOff } from './connector-loads';
 import { partsOf, splitCurrent, type Branch, type CurrentSplit } from './current-split';
-import { peakMaOf, totalMaOf } from './load-peak';
+import { hasSwitch } from './lead-wire';
 import { readSupplySource } from './source';
-import { leadRefsOf, traceSupplyLead, type ConnectorLead, type LoadLead, type SupplyLead } from './supply-path';
+import { leadRefsOf, traceSupplyLead, type LoadLead, type SupplyLead } from './supply-path';
 
 /** Above this temperature rise a regulator without a heat sink burns fingers and soon switches itself off. */
 const MAX_RISE_K = 60;
@@ -47,13 +45,8 @@ export interface SupplySetup {
   readonly lead: ReadonlyArray<SupplyStage>;
   /** Without it the source feeds only `loads`: a second supply. */
   readonly input?: BoardPowerInput;
-  /** The positions of the switches in which the source feeds the board. Without them it always does. */
-  readonly boardRuns?: Branch['runs'];
-  /** The way on which the board can charge the source. */
-  readonly charging?: ChargingWay;
   /** Servos and motors that hang on the source. */
-  readonly loads?: ReadonlyArray<Pick<LoadLead, 'load' | 'stages' | 'hasWayBack' | 'runs'>>;
-  readonly connectors?: ReadonlyArray<Pick<ConnectorLead, 'load' | 'stages' | 'runs'>>;
+  readonly loads?: ReadonlyArray<Pick<LoadLead, 'load' | 'stages' | 'hasWayBack'>>;
   /** False when the minus wire is missing. */
   readonly hasCommonGnd?: boolean;
   /** Estimated current of board and modules. */
@@ -97,7 +90,7 @@ function buildStations(setup: SupplySetup, stages: ReadonlyArray<SupplyStage>, r
   let here = { fresh, limit: requiredV, empty };
   const out: SupplyStation[] = [{ ref: setup.sourceRef, kind: 'source', ...here }];
   for (const stage of stages) {
-    if (stage.kind === 'switch' || stage.kind === 'load-switch' || stage.kind === 'selector' || stage.kind === 'other') continue;
+    if (stage.kind === 'switch' || stage.kind === 'selector') continue;
     const ma = into(stage);
     here = {
       fresh: voltageBehind(stage, here.fresh, ma),
@@ -162,15 +155,15 @@ function findMissingGnd({ hasCommonGnd = true, loads = [] }: SupplySetup, consum
   return out;
 }
 
-/** Current that gets back into an adapter does no harm. */
-const chargingOf = (source: SupplySource, charging?: ChargingWay): { readonly charging?: ChargingWay } =>
-  (charging && source.kind === 'battery' ? { charging: { over: charging.over, ...(charging.input ? { input: charging.input } : {}) } } : {});
+/** Another supply of the board (USB, an adapter) charges a battery when no diode holds the current back. Current that gets into an adapter does no harm. */
+const isCharged = (source: SupplySource, stages: ReadonlyArray<SupplyStage>): boolean =>
+  source.kind === 'battery' && !stages.some(({ kind }) => kind === 'diode');
 
-/** `boardV`: the source voltage the board needs. */
-function findProblems(r: Draft, boardV: number): SupplyFinding[] {
+/** `boardV`: the source voltage the board needs. `boardWay`: all between the source and the rail of the board, `null` when it feeds only modules. */
+function findProblems(r: Draft, boardV: number, boardWay: ReadonlyArray<SupplyStage> | null): SupplyFinding[] {
   const wrongVoltage = [findTooWeak(r, boardV), findTooStrong(r)].filter((f) => f !== null);
   const out: SupplyFinding[] = [...wrongVoltage];
-  if (r.charging) out.push({ id: 'SUP-04', severity: 'error' });
+  if (boardWay && isCharged(r.source, boardWay)) out.push({ id: 'SUP-04', severity: 'error' });
   // With the wrong voltage the pack has to be replaced anyway; its run time and heat would only distract.
   if (wrongVoltage.some((f) => f.severity === 'error')) return out;
   if (r.cleanShare < MIN_CLEAN_SHARE && !wrongVoltage.some((f) => f.id === 'SUP-01')) out.push({ id: 'SUP-02', severity: 'warning' });
@@ -193,13 +186,12 @@ function findLoadLimit(source: SupplySource, parts: ReadonlyArray<SupplyStage>, 
 /**
  * An adapter has a switch-off of its own and is unplugged; a battery delivers until it is empty. A motor battery only
  * misses its switch: it starts with a multiple of the running current, so a fuse for it is a science of its own.
- * `boardLead` is the lead to the board, if there is one; otherwise `branches` are the ways to the motors. A relay or a transistor
- * takes the battery off as well as a switch.
+ * `boardLead` is the lead to the board, if there is one; otherwise `branches` are the ways to the motors.
  */
 function findMissingInLead(source: SupplySource, boardLead: ReadonlyArray<SupplyStage> | null, branches: ReadonlyArray<Branch>): LeadProtection[] {
   if (source.kind !== 'battery') return [];
-  if (!boardLead) return branches.every((b) => canSwitchOff(b.stages)) ? [] : ['switch'];
-  return [...(canSwitchOff(boardLead) ? [] : ['switch' as const]), ...(boardLead.some(({ kind }) => kind === 'fuse') ? [] : ['fuse' as const])];
+  if (!boardLead) return branches.every((b) => hasSwitch(b.stages)) ? [] : ['switch'];
+  return [...(hasSwitch(boardLead) ? [] : ['switch' as const]), ...(boardLead.some(({ kind }) => kind === 'fuse') ? [] : ['fuse' as const])];
 }
 
 const NOT_THE_PACK: ReadonlyArray<SupplyFinding['id']> = ['SUP-04', 'SUP-07', 'SUP-08'];
@@ -222,9 +214,7 @@ function findBetterPack(setup: SupplySetup): string | null {
   return null;
 }
 
-/** A load at a connector needs a voltage nobody knows, so with one there is no advice on another pack. */
-function needsBetterPack({ source, input, connectors = [] }: SupplySetup, findings: ReadonlyArray<SupplyFinding>): boolean {
-  if (connectors.length > 0) return false;
+function needsBetterPack({ source, input }: SupplySetup, findings: ReadonlyArray<SupplyFinding>): boolean {
   const reasons: ReadonlyArray<SupplyFinding['id']> = input ? ['SUP-01', 'SUP-02'] : ['SUP-01', 'SUP-02', 'SUP-03', 'SUP-05'];
   return source.kind === 'battery' && findings.some((f) => reasons.includes(f.id));
 }
@@ -253,14 +243,14 @@ function judgeLoad(load: SupplyLoad, lead: ReadonlyArray<SupplyStage>, source: S
   const fit = nominalV > needs.maxV || freshV > needs.peakV ? 'strong'
     : !reaches(needs.minV) ? 'weak'
     : !reaches(needs.fullV ?? needs.minV) ? 'reduced' : 'ok';
-  return { ...load, nominalV, freshV, fit, motorsTooFast: fit !== 'strong' && motors !== null && nominalV > motors.maxV, isSwitched: canSwitchOff(lead) };
+  return { ...load, nominalV, freshV, fit, motorsTooFast: fit !== 'strong' && motors !== null && nominalV > motors.maxV, isSwitched: hasSwitch(lead) };
 }
 
 function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
-  const { source, input, lead, loads = [], connectors = [] } = setup;
+  const { source, input, lead, loads = [] } = setup;
   const stages: ReadonlyArray<SupplyStage> = [...lead, ...(input?.stages ?? [])];
-  const motors: ReadonlyArray<Branch> = [...loads, ...connectors].map(({ stages: own, load, runs }) => ({ stages: own, ma: load.currentMa, runs }));
-  const branches: ReadonlyArray<Branch> = [...(input ? [{ stages, ma: setup.boardMa, runs: setup.boardRuns }] : []), ...motors];
+  const motors: ReadonlyArray<Branch> = loads.map(({ stages: own, load }) => ({ stages: own, ma: load.currentMa }));
+  const branches: ReadonlyArray<Branch> = [...(input ? [{ stages, ma: setup.boardMa }] : []), ...motors];
   const allParts = partsOf(branches);
   const { nominal, fresh } = sourceVoltages(source);
   const split = splitCurrent(branches, setup.measuredMa);
@@ -271,7 +261,7 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
   let cleanShare = source.kind === 'adapter' && source.volts >= requiredV ? 1 : 0;
   let runtime: SupplyReport['runtime'] = null;
   if (source.kind === 'battery') {
-    cleanShare = requiredV > 0 ? usedShareAt(source.cell, requiredV / source.cells, loadMa) : 1;
+    cleanShare = usedShareAt(source.cell, requiredV / source.cells, loadMa);
     if (loadMa > 0) {
       const total = capacityAt(source.cell, loadMa) / loadMa;
       runtime = { clean: hours(total * cleanShare), total: hours(total) };
@@ -280,12 +270,10 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
 
   const longest = motors.reduce<ReadonlyArray<SupplyStage>>((best, l) => (l.stages.length > best.length ? l.stages : best), []);
   const way = input ? stages : longest;
-  const switchedBy = [...new Set(lead.filter(({ kind }) => kind === 'load-switch').map(({ ref }) => ref))];
   const draft: Draft = {
     source,
     ...(input ? { input } : {}),
     consumers: loads.map(({ load, stages: own }) => judgeLoad(load, own, source, split)),
-    connectorLoads: connectors.map(({ load }) => load),
     stations: buildStations(setup, way, requiredV, split),
     nominalV: round(nominal),
     requiredV,
@@ -296,17 +284,14 @@ function evaluateSupply(setup: SupplySetup): Omit<SupplyReport, 'betterPack'> {
     ownMa,
     ...findLoadLimit(source, allParts, split),
     loadMeasured: setup.measuredMa > 0,
-    takesTurns: peakMaOf(branches) < totalMaOf(branches),
-    ...(switchedBy.length > 0 ? { switchedBy } : {}),
-    stallMa: peakMaOf(loads.map(({ load, runs }) => ({ ma: load.stallMa, runs }))),
+    stallMa: loads.reduce((sum, { load }) => sum + load.stallMa, 0),
     cleanShare,
     runtime,
     heat: hottestRegulator(branches, fresh, split),
-    ...chargingOf(source, setup.charging),
     missingInLead: findMissingInLead(source, input ? lead : null, motors)
   };
   // Without a common ground nothing works, whatever the voltage.
-  return { ...draft, findings: [...findMissingGnd(setup, draft.consumers), ...findProblems(draft, boardV)] };
+  return { ...draft, findings: [...findMissingGnd(setup, draft.consumers), ...findProblems(draft, boardV, input ? stages : null)] };
 }
 
 /** The code warns this much before the rail loses its full voltage, so there is time to change the cells. */
@@ -327,15 +312,21 @@ function findBatteryMonitor(board: BoardProfile, circuit: CircuitDocument, part:
   };
 }
 
-function suppliedRail(circuit: CircuitDocument, source: SupplySource, { rail }: SupplyLead): Pick<SupplyStatus, 'rail'> {
-  const net = circuit.nets.find(({ id }) => id === rail?.netId);
-  if (!rail || !net) return {};
-  return { rail: { net, freshV: behindLead(rail.stages, sourceVoltages(source).fresh), ...chargingOf(source, rail.charging) } };
+function suppliedRail(circuit: CircuitDocument, source: SupplySource, { railId, stages }: SupplyLead): Pick<SupplyStatus, 'rail'> {
+  const net = circuit.nets.find(({ id }) => id === railId);
+  return net ? { rail: { net, freshV: behindLead(stages, sourceVoltages(source).fresh), isCharging: isCharged(source, stages) } } : {};
+}
+
+/** Where the app stops to calculate, without the parts that measure the battery: these it knows. */
+function stopsBeside(circuit: CircuitDocument, { stopsAt }: SupplyLead, monitor: BatteryMonitor | null): Pick<SupplyStatus, 'stopsAt'> {
+  const known = circuit.parts.filter(({ id }) => monitor?.partIds.includes(id)).map(({ refDes }) => refDes);
+  const others = stopsAt.filter((ref) => !known.includes(ref));
+  return others.length > 0 ? { stopsAt: others } : {};
 }
 
 /**
- * Every source of a circuit with the state of its lead, and a report for those that reach the board, a module or a load at a connector.
- * `boardMa` is the current of the board without the pins in `loads`.
+ * Every source of a circuit with the state of its lead, and a report for those that reach the board or a module.
+ * `boardMa` is the current of the board with all that hangs on it.
  */
 export function computeSupplyStatuses(
   board: BoardProfile,
@@ -357,12 +348,11 @@ export function computeSupplyStatuses(
       source,
       state: lead.state,
       leadRefs: leadRefsOf(lead),
-      ...(lead.short ? { short: lead.short } : {}),
-      ...(lead.unknownBehind.length > 0 ? { unknownBehind: lead.unknownBehind } : {}),
+      ...(lead.state === 'short' ? { shortOver: lead.shortOver } : {}),
       ...suppliedRail(circuit, source, lead)
     };
-    if (!lead.input && lead.loads.length === 0 && lead.connectors.length === 0) {
-      out.push({ ...base, ...(lead.waitsFor ? { waitsFor: lead.waitsFor } : {}) });
+    if (!lead.input && lead.loads.length === 0) {
+      out.push({ ...base, ...stopsBeside(circuit, lead, null) });
       continue;
     }
     const inputNet = lead.input ? resolveBoardNet(board, lead.input.plusPin).id : null;
@@ -371,22 +361,15 @@ export function computeSupplyStatuses(
       source,
       lead: lead.stages,
       input: lead.input,
-      boardRuns: lead.runs,
-      charging: lead.charging,
       loads: lead.loads,
-      connectors: lead.connectors,
       hasCommonGnd: lead.hasCommonGnd,
       boardMa,
       measuredMa,
       modulesOnInput: modulePinIds.some((id) => resolveBoardNet(board, id).id === inputNet)
     });
     const monitor = lead.input ? findBatteryMonitor(board, circuit, part, report) : null;
-    if (!monitor) {
-      out.push({ ...base, report });
-      continue;
-    }
-    const isTooHigh = monitor.pinV > monitor.limitV;
-    out.push({ ...base, monitor, report: isTooHigh ? { ...report, findings: [...report.findings, { id: 'SUP-09', severity: 'error' }] } : report });
+    const findings: SupplyFinding[] = monitor && monitor.pinV > monitor.limitV ? [...report.findings, { id: 'SUP-09', severity: 'error' }] : [...report.findings];
+    out.push({ ...base, ...stopsBeside(circuit, lead, monitor), ...(monitor ? { monitor } : {}), report: { ...report, findings } });
   }
   return out;
 }

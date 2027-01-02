@@ -39,7 +39,7 @@ function connectorPlug(connector: CircuitPartInstance | undefined): { readonly n
 
 function sourceLines({ source, refDes: ref, report }: SupplyStatus, part: CircuitPartInstance | undefined, connector: CircuitPartInstance | undefined): BomLine[] {
   // With two batteries on the table the list says which one belongs to the motor.
-  const refDes = report && !report.input ? `${ref} (${loadNames(report)})` : ref;
+  const refDes = report && !report.input ? `${ref} (${loadNames(report.consumers)})` : ref;
   const input = report?.input?.connector === 'barrel-jack' ? report.input : undefined;
   if (source.kind === 'adapter') {
     const spec = [`${sourceLabel(source)}, ${source.maxMa} mA`, ...(input ? [plugName(input), connectionText(input)] : [])];

@@ -171,7 +171,7 @@ const PARAM = object<DiscretePartParamSpec>({
   zeroIsAuto: optional(flag()),
   minLevel: optional(choice({ intermediate: true, professional: true })),
   hiddenWhen: optional(object<NonNullable<DiscretePartParamSpec['hiddenWhen']>>({ key: id(), equals: text() })),
-  onlyAt: optional(choice({ lead: true, load: true }))
+  onlyAt: optional(choice({ lead: true }))
 });
 
 export const PART_FORMAT: Shape<DiscretePartDef> = object<DiscretePartDef>({

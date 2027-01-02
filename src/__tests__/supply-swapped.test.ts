@@ -4,27 +4,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BOARDS } from '../boards';
 import { addDiscretePart, connectToJack, connectToShield, createEmptyCircuit, insertLeadParts, listShieldConnectors, resolvePartChoice } from '../core/circuit';
-import { listWirableSharedNets } from '../core/board-nets';
 import { getWouldBeLoad } from '../core/hardware';
 import { computeSupplyStatuses } from '../core/power';
 import { setLocale, setLocaleAsync } from '../i18n/index';
 import { settingsStore } from '../store';
 import { addComponent } from '../store/project';
 import type { CircuitDocument, SupplyLoad, SupplyStatus } from '../types';
-import { createDice, type Dice } from './design-record/dice';
-import { fixedContacts, netsFrom, slideSettings } from './helpers/contacts';
-import { battery, circuitOf, motor, relay, terminal, type Placed } from './helpers/load-circuits';
+import { battery, circuitOf, diode, fuse, relay, slide, to5V, type Placed } from './helpers/load-circuits';
 import { state } from './helpers/project-state';
-import { showSupplyCard, summaryOf, warningsOfSource } from './helpers/supply-card';
+import { showSupplyCard, summaryOf, warningsOfSource, wireFirstModule } from './helpers/supply-card';
 import { resetArchEnv } from './helpers/test-env';
 
 const BOARD = BOARDS['kcomp-v2'];
-
-const fuse = (a: string, b: string): Placed => ['fuse', { '1': a, '2': b }];
-const diode = (a: string, k: string): Placed => ['diode', { A: a, K: k }];
-/** Its middle contact is joined with `first` or with `second`. */
-const slide = (first: string, middle: string, second?: string): Placed => ['switch', { '1': first, '2': middle, ...(second ? { '3': second } : {}) }];
-const lamp = (plus: string, minus = 'GND', loadMa = 300): Placed => terminal({ '1': plus, '2': minus }, loadMa);
 
 const statusOf = (circuit: CircuitDocument, loads: ReadonlyArray<SupplyLoad> = []): SupplyStatus => computeSupplyStatuses(BOARD, circuit, 100, [], loads)[0];
 /** The same circuit with the two wires of its first part changed over. */
@@ -57,10 +48,9 @@ describe('swapped wires', () => {
   });
 
   it.each<[string, Placed[]]>([
-    ['behind a regulator', [battery('BAT', 'GND', { cells: 8 }), ['lm78xx', { IN: 'BAT', OUT: '5V', GND: 'GND' }, { regModel: 'LM7805' }]]],
+    ['behind a regulator', [battery('BAT', 'GND', { cells: 8 }), to5V('BAT', '5V')]],
     ['with a fuse in the minus wire', [battery('VIN', 'BACK'), fuse('BACK', 'GND')]],
-    ['at a motor with its MOSFET', [battery('BAT'), fuse('BAT', 'VMOT'), ...motor('VMOT', 'M', 300)]],
-    ['at a motor behind a relay', [battery('BAT'), relay('BAT', 'OUT'), lamp('OUT')]]
+    ['at 3.3 V', [battery('BAT', 'GND', { cells: 2 }), diode('BAT', '3V3')]]
   ])('%s', (_name, placed) => {
     expect([circuitOf(...placed), swapped(circuitOf(...placed))].map((c) => statusOf(c).state)).toEqual(['connected', 'reversed']);
   });
@@ -74,50 +64,12 @@ describe('swapped wires', () => {
     expect(statusOf(circuitOf(battery('BACK', 'VMOT')), [{ ...servo, groundNets: ['NET_BACK'] }]).state).toBe('reversed');
   });
 
-  it.each<[string, string, Placed[]]>([
-    ['a lamp in a circuit without GND', 'connected', [battery('BACK', 'BAT'), lamp('BAT', 'BACK')]],
-    ['plus at GND, and minus not wired yet', 'open', [['battery', { '+': 'GND' }]]],
-    ['plus at GND, and minus leading nowhere', 'open', [battery('GND', 'BAT'), fuse('BAT', 'X')]],
-    // The switch joins plus either with GND or with the board, never GND with the way through the diode to the board
-    ['a clamp diode at a switch that can lead to GND', 'no-gnd', [battery('BAT', 'BACK'), diode('BACK', 'BAT'), slide('VIN', 'BAT', 'GND')]]
-  ])('are not what is wrong with %s', (_name, expected, placed) => {
-    expect(statusOf(circuitOf(...placed)).state).toBe(expected);
-  });
-});
-
-describe('a random circuit', () => {
-  const NETS = ['BAT', 'BACK', 'GND', 'VIN', 'DC_IN', '5V', '3V3', 'X'];
-  const SUPPLIES = listWirableSharedNets(BOARD).filter(({ net }) => net.kind === 'power').map(({ net }) => net.id);
-
-  function randomCircuit(dice: Dice, makers: ReadonlyArray<(a: string, b: string, c: string) => Placed>): CircuitDocument {
-    const net = (): string => dice.pick(NETS)!;
-    return circuitOf(battery(net(), net(), { cells: 6 }), ...Array.from({ length: 1 + dice.below(5) }, () => dice.pick(makers)!(net(), net(), net())));
-  }
-
-  it('has swapped wires exactly when some position of its switches joins plus with GND and minus with a supply net of the board', () => {
-    const counts = { reversed: 0, other: 0 };
-    for (let seed = 1; seed <= 1500; seed++) {
-      const circuit = randomCircuit(createDice(seed), [fuse, diode, slide]);
-      const [{ pinNets: wires }, ...parts] = circuit.parts;
-      const isReversed = slideSettings(parts).some((slid) => netsFrom(wires['+'], [...fixedContacts(parts, 'fuse'), ...slid]).has('NET_GND')
-        && [...netsFrom(wires['-'], [...fixedContacts(parts, 'fuse', 'diode'), ...slid])].some((net) => SUPPLIES.includes(net)));
-      expect(statusOf(circuit).state === 'reversed', `seed ${seed}`).toBe(isReversed);
-      counts[isReversed ? 'reversed' : 'other']++;
-    }
-    for (const count of Object.values(counts)) expect(count).toBeGreaterThan(200);
-  });
-
-  it('has a red card exactly when there is a red warning, with the same words, and a yellow one with a yellow warning', () => {
-    const seen = new Set<string>();
-    for (let seed = 1; seed <= 400; seed++) {
-      const card = showSupplyCard(randomCircuit(createDice(seed), [fuse, diode, slide, relay, (a, b) => lamp(a, b)]));
-      const warnings = warningsOfSource();
-      const color = warnings.some((w) => w.critical) ? 'is-bad' : warnings.length > 0 ? 'is-warn' : 'neither';
-      expect(['is-bad', 'is-warn'].find((c) => card.classList.contains(c)) ?? 'neither', `seed ${seed}`).toBe(color);
-      if (warnings.length > 0) expect(warnings.map((w) => w.text), `seed ${seed}`).toContain(summaryOf(card));
-      seen.add(`${color} ${statusOf(state.circuit!).state}`);
-    }
-    expect([...seen]).toEqual(expect.arrayContaining(['is-bad reversed', 'is-bad no-gnd', 'is-bad connected', 'neither open', 'neither connected']));
+  it.each<[string, Placed[]]>([
+    ['plus at GND, and minus not wired yet', [['battery', { '+': 'GND' }]]],
+    ['plus at GND, and minus leading nowhere', [battery('GND', 'BAT'), fuse('BAT', 'X')]],
+    ['plus at GND, and minus at a relay', [battery('GND', 'BAT'), relay('BAT', 'VIN')]]
+  ])('are not what is wrong with %s', (_name, placed) => {
+    expect(statusOf(circuitOf(...placed)).state).toBe('open');
   });
 });
 
@@ -137,9 +89,11 @@ describe('card and warnings', () => {
     expect(shown(battery('DC_IN', 'BACK', { cells: 8 }))).toEqual([NO_MINUS, 'supply-card is-bad', [[true, NO_MINUS]]]);
   });
 
-  it('with a motor there is only one sentence about the missing GND, the one with its name (SUP-07)', () => {
-    const [summary, , warnings] = shown(battery('VMOT', 'BACK', { cells: 4, chemistry: 'nimh' }), ...motor('VMOT', 'M', 300)) as [string, string, unknown[]];
-    expect([summary, warnings]).toEqual([expect.stringMatching(/^J1 and the board have no common GND/), [[true, summary]]]);
+  it('with a servo there is only one sentence about the missing GND, the one with its name (SUP-07)', async () => {
+    await addComponent('sg90-180');
+    wireFirstModule({ '5V': 'VMOT' });
+    const [summary, , warnings] = shown(battery('VMOT', 'BACK', { cells: 4, chemistry: 'nimh' })) as [string, string, unknown[]];
+    expect([summary, warnings]).toEqual([expect.stringMatching(/^Angle Servo Motor \(0–180°\) and the board have no common GND/), [[true, summary]]]);
   });
 
   it('a short circuit comes first', () => {

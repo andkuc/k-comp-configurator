@@ -9,7 +9,7 @@ import type {
 } from '../../types';
 import { computeCodeBlocksSramFromList } from '../code-blocks-sram';
 import { normalizeCodeProfile } from '../code-profiles';
-import { boardCurrentOf, computeSupplyStatuses, listBoardLoads, loadMaOf } from '../power';
+import { boardCurrentOf, computeSupplyStatuses, listBoardLoads } from '../power';
 import { formatRam } from '../ram-format';
 import { getCompDef, getDisplayLabel, getModeLabel } from './catalog-queries';
 
@@ -57,9 +57,11 @@ export function computeSramBreakdown(design: Design): SramBreakdown {
   return { used: sum, total: sramBytes, lines, tip };
 }
 
-/** Everything that draws its current from 5 V, 3.3 V or a signal pin of the board. `supplyLoads` hang on a source of their own. */
+/** Everything that draws its current from 5 V or 3.3 V of the board. `supplyLoads` hang on a net of the circuit: with a source there, they are none of it. */
 export function computeUsbCurrent(design: Design, supplyLoads: ReadonlyArray<SupplyLoad>): UsbCurrentEstimate {
   const board = boardOf(design);
+  const onBoard = listBoardLoads(board, design.circuit, supplyLoads);
+  const atRailsMa = (instanceId: string): number => onBoard.filter((load) => load.instanceId === instanceId).reduce((ma, load) => ma + load.currentMa, 0);
   const { sum, lines } = addUp<CurrentLine>([
     { label: t('current.base', { board: board.shortName }), amount: board.electrical.baseCurrentMa },
     ...board.onboardPeripherals
@@ -67,10 +69,8 @@ export function computeUsbCurrent(design: Design, supplyLoads: ReadonlyArray<Sup
       .map((ob) => ({ label: t('current.onboard', { name: tOnboard(board, ob, 'shortName') }), amount: ob.currentMa ?? 0 })),
     ...design.active.flatMap((inst) => {
       const def = getCompDef(inst.compId);
-      return def ? [{ label: getDisplayLabel(def), amount: boardCurrentOf(def, inst), target: { instanceId: inst.instanceId } }] : [];
-    }),
-    ...listBoardLoads(board, design.circuit, supplyLoads)
-      .map((p) => ({ label: t('current.load', { ref: p.refDes }), amount: loadMaOf(p), target: { circuitPartId: p.id } }))
+      return def ? [{ label: getDisplayLabel(def), amount: boardCurrentOf(def, inst) + atRailsMa(inst.instanceId), target: { instanceId: inst.instanceId } }] : [];
+    })
   ]);
   return { total: sum, lines };
 }

@@ -8,10 +8,9 @@ import { setLocale, t } from '../i18n/index';
 import { settingsStore } from '../store';
 import { renderCircuitInspectorHtml } from '../ui/circuit/inspector-panel';
 import { deriveEmpty, designWith } from './helpers/design';
-import { battery, circuitOf, resistor, terminal, type Placed } from './helpers/load-circuits';
+import { battery, circuitOf, fuse, motor, resistor, terminal, type Placed } from './helpers/load-circuits';
 
 const led = (anode: string, cathode: string): Placed => ['led', { A: anode, K: cathode }];
-const fuse = (a: string, b: string): Placed => ['fuse', { '1': a, '2': b }];
 
 beforeEach(() => { setLocale('en'); settingsStore.applyPreset('professional', false); });
 
@@ -19,7 +18,8 @@ describe('no warning about the circuit', () => {
   it.each<[string, Placed[]]>([
     ['an LED without a resistor at a pin', [led('D5', 'GND')]],
     ['an LED the wrong way round', [led('GND', 'M'), resistor('M', 'D5', 330)]],
-    ['a motor straight at a pin', [terminal({ '1': 'D5', '2': 'GND' }, 300)]],
+    ['a motor straight at a pin', [terminal({ '1': 'D5', '2': 'GND' })]],
+    ['a motor of 5 V of the board', motor('5V', 'M')],
     ['9 V at a pin', [battery('BAT', 'GND', { cells: 6 }), ['button', { '1': 'BAT', '2': 'D5' }]]],
     ['5 V joined with 3.3 V', [fuse('5V', '3V3')]],
     ['5 V joined with GND', [fuse('5V', 'GND')]]
@@ -27,8 +27,7 @@ describe('no warning about the circuit', () => {
     for (const { id } of listBoards()) {
       const circuit = { ...circuitOf(...placed), boardId: id };
       const texts = deriveWorkspace(designWith(id, { circuit })).warnings.map(({ text }) => text);
-      // The current of the motor counts at USB, and that is about the board
-      expect(texts.filter((text) => !text.includes('USB')), id).toEqual(deriveEmpty(id).warnings.map(({ text }) => text));
+      expect(texts, id).toEqual(deriveEmpty(id).warnings.map(({ text }) => text));
     }
   });
 });

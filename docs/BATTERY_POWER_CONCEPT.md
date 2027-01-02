@@ -290,7 +290,7 @@ A source without wires offers two ways: to the jack of the board, or through the
 
 - **The DC jack has round holes of Ø3.2 mm** instead of slots of 1.0 × 3.0 mm, because no export knows slots yet (`#190`). Its third contact stays free: it opens when a plug goes in.
 - **A new connector goes to the edge of the Shield with its opening outwards** when there is room (`#192`). One that is on the Shield already stays; the coach says when something stands in front of it.
-- **The traces of the lead are as wide as the board needs them** (`#261`): every net from the connector to the input of the board, and those of the minus wire, carry the current the card of the battery counts, with all lamps and motors behind them.
+- **The traces of the lead are as wide as the board needs them** (`#261`): every net from the connector to the input of the board, and those of the minus wire, carry the current of the board.
 - **Not on the Tiny Arc Buddy:** its `VCC` is on no header of the Shield.
 
 ### 6.4 A Second Supply for Servos and Motors
@@ -305,7 +305,7 @@ The board stays on USB or its own battery, the servo gets a second one, and both
 
 - **One button in the module card** adds 4 AA, wires plus to the servo or to `VM`, and minus to GND of the board. Back works the same way. A second servo joins a battery that suits it. Wires can be drawn by hand as well, from both ends, with the mouse, by touch or with two clicks.
 - **The card of the second battery** answers the same questions as that of the first: enough, too much, how long. 4 AA suit nearly everything. 3 AA are too weak for a servo, 5 AA too strong. From 3 servos on (540 mA) alkaline cells deliver too little, and the card names rechargeable ones.
-- **Over the board** (`#269`): a servo or a driver at `VIN` gets its current from a battery at the jack, too, and D2 takes 0.8 V of it. It stands in the card of that battery with the voltage that arrives, and so does one at 5 V behind the regulator, where its current heats IC4. The board and a servo never fit on one battery at the jack: the board needs 7.8 V there, and the servo takes 6 V. A driver fits.
+- **Over the board** (`#269`): a servo or a driver at `VIN` gets its current from a battery at the jack, too, and D2 takes 0.8 V of it. It stands in the card of that battery with the voltage that arrives. One at 5 V counts as part of the board, like at its pin. The board and a servo never fit on one battery at the jack: the board needs 7.8 V there, and the servo takes 6 V. A driver fits.
 - **No news for old projects.** "Does the board restart as soon as something moves?" stands in the card of the servo as a hint, not among the warnings, and a driver without a motor supply is reported nowhere.
 - **No fuse for motors.** A motor that starts or is blocked draws many times its running current, so a fuse either trips for nothing or protects nothing. The card has a fixed note instead: take the battery off before you change the wiring. A fuse that somebody inserts is calculated like any other.
 - **On the Shield** plus of the second supply is a net of its own (`VMOT`), never 5V, and carries its voltage and the current of blocked motors. So the traces get wide enough, and beside the plug of the servo the Shield prints `VMOT` instead of `5V`. A connector brings a switch along, but no fuse and no diode: this supply never meets USB.
@@ -321,7 +321,8 @@ src/types/power.ts                     contracts: cell, source, board input, sup
 src/core/power/                        small, always loaded, DOM-free, no imports from circuit or shield
   cells.ts                             table of cells: size, weight, voltages, capacity at current, source
   source.ts                            parameters of a part → source
-  supply-path.ts                       lead of a source: through diode, switch, fuse, 78xx to an input of the board
+  lead-wire.ts                         the two wires of a source, through fuse, switch, diode and 78xx
+  supply-path.ts                       where they lead: an input of the board, servos and motor drivers, or a part nobody calculates
   supply-report.ts                     source + lead + board input + load → stations, limits, heat, run time
 src/core/circuit/power-parts.ts        parts "battery", "dc-adapter", "fuse", "jst-xh" and "dc-jack" (kcomp-part/1)
 src/core/circuit/supply-ops.ts         wiring to the jack or to a connector on the Shield, inserting the parts of the lead
@@ -414,26 +415,26 @@ Three small, behavior-preserving steps, all done. Without them the battery would
 | `SUP-01` ✓ | error | Nominal voltage below what the input, the servo or the driver needs (4 or 5 AA at the jack, 3 AA at a servo). A driver below 4.5 V: warning, it works with less current | the smallest AA pack that works here |
 | `SUP-02` ✓ | warning | Clean 5 V for less than half of the capacity (6 AA, 9 V block) | the same |
 | `SUP-03` ✓ | error | Fresh pack at or above the limit of a pin (4 AA alkaline on `5V`, 5 AA at a servo). Only the motors behind a driver get too much: warning | for servos and motors a pack that fits |
-| `SUP-04` ✓ | error | Battery with a way to `VIN` or `5V` that has no diode, in any position of the switches. The text names the parts on it | insert 1N5819 on that way (button) |
+| `SUP-04` ✓ | error | Battery at `VIN` or `5V` without a diode in its lead | insert 1N5819 (button) |
 | `SUP-05` ✓ | warning | Load too high for the pack (9 V block with servo or motor) | AA pack, second supply (button, also for the USB warning) |
 | `SUP-06` ✓ | warning | Regulator more than 60 K above room temperature | fewer cells, less current, heat sink |
 | `SUP-07` ✓ | error | Minus of a source that feeds the board does not lead to GND, or a second supply has no common GND: minus of the source or the ground pin of a module is missing | connect GND (button for a second supply) |
 | `SUP-08` ✓ | hint | No switch or no fuse in the battery lead; for servos and motors only the switch | insert what is missing (button) |
 | `SUP-09` ✓ | error | The divider of the battery measurement lets more through than the analog pin can measure | adapt the upper resistor (button) |
-| `SUP-10` ✓ | error | Plus and minus of a source are joined without a load between them: by a wire, a fuse, a diode or a regulator all the time, or as soon as a switch, a button, a transistor or a relay closes the way. The text names the parts on it | – |
+| `SUP-10` ✓ | error | Plus and minus of a source are joined without a load between them: by a wire, or through fuse, switch, diode and regulator. The text names the parts | – |
 | `SUP-11` ✓ | error | Plus and minus of a source are swapped, also behind switch, fuse, diode and regulator | change the wires over |
-| `SUP-13` ✓ | error | Battery with a way without a diode to a rail of the board that is no input (3.3 V of the K-Comp V2 and the ESP32-S3): as soon as the board runs on USB or an adapter, its regulator charges the battery | the input for a battery: DC jack or 5 V pin |
+| `SUP-13` ✓ | error | Battery without a diode in its lead at a rail of the board that is no input (3.3 V of the K-Comp V2 and the ESP32-S3): as soon as the board runs on USB or an adapter, its regulator charges the battery | the input for a battery: DC jack or 5 V pin |
 | `HOL-01` ✓ | warning | Screwed, but hole positions were not measured or taken from a data sheet | measuring card |
 | `HOL-02` ✓ | warning | Pack heavier than 100 g on a Shield without standoffs (6 AA: 138 g cells alone) | standoffs, or beside the board |
 | `HOL-03` ✓ | hint | Cells cannot be taken out: a board or a part is in the way, or half of them lie below the holder (two layers) | – |
 
 - `SUP-01` compares the nominal voltage, because a fresh pack loses its extra tenths within minutes: 5 AA have 8.0 V when fresh and would pass.
 - With `SUP-01` or `SUP-03` the pack has to be replaced anyway, so run time and heat are not reported as well.
-- `SUP-04` and `SUP-13` ask one question (`#271`): can a current from the board get into the plus of the battery? It flows the other way round, so the app turns every diode of the circuit round and looks what the battery reaches then. A relay, a button, a fuse, a shunt or a second diode the wrong way round beside the diode lets it through, and so does a way from the jack to `VIN` past the D2 of the board. The voltage the board gets has nothing to do with this: that follows the surest way.
-- `SUP-08` stands only in the card. It changes no light and is not among the warnings, because such a lead works. A relay, a transistor or a button in the lead takes the battery off as well, so then no switch is missing.
-- **What lies in the lead of a source** (`#268`): fuse, slide switch, diode, regulator, relay, transistor and button, in the plus and in the minus wire, to the board as to a servo or a connector. When one of the last three switches the board, the card says so. Behind an LM317, a coil or a resistor nobody calculates the voltage: the card names the part (`unknownBehind`) and says nothing about what hangs there.
-- `SUP-10` (`#259`) is no finding of the report, because a source without a report can be shorted, too: it stands beside it (`short`). While it is always closed, the card says nothing else. Two buttons, transistors or relays that have to close at once are no short circuit: every half of a motor bridge could do that, and the program takes care. They are one when something can run only while they are closed, as behind a relay in the plus and one in the minus wire (`#268`). A coil counts as a load.
-- `SUP-11` (`#265`) looks at the two wires only: plus leads to GND, and minus leads to a supply net of the board or to a load. A source in this state has no report either. Card and warnings say the same sentence, for this one as for `SUP-10` and a missing minus wire (`wiringFaultTexts()`).
+- `SUP-04` and `SUP-13` ask one question: is there a diode between the battery and the rail of the board? The D2 of the K-Comp V2 behind its jack counts.
+- `SUP-08` stands only in the card. It changes no light and is not among the warnings, because such a lead works.
+- **The app calculates only with a plain lead** (`#276`): fuse, slide switch, diode and 78xx regulator in a row, in the minus wire fuse and switch, then the board, a servo or a motor driver. At anything else the card says from which part on it does not calculate (`stopsAt`): a relay, a transistor, a button, a resistor, an LM317, a second battery, a diode the wrong way round, a motor or a lamp at a connector, a signal pin. The same when two ways lead to one place, like a fuse beside a diode: nobody knows which one the current takes. No warning comes from that, and nothing is claimed about what hangs there. Until `#276` the app searched through the positions of all switches, relays and transistors, and it grew with every wiring a random test found.
+- `SUP-10` (`#259`) is no finding of the report, because a shorted source has none: it is a state of the lead (`short`), and the card says nothing else. Only the parts of a lead count. What a button, a relay or a transistor between plus and minus does, nobody checks.
+- `SUP-11` (`#265`) looks at the two wires only: plus leads to GND, and minus leads to a supply net of the board or to a load. A source in this state has no report either. Card and warnings say the same sentence, for this one as for `SUP-10` and a missing minus wire (`wiringFaultText()`).
 - `SUP-13` (`#267`) is `SUP-04` at a place where the board has no input, so there is no report either: it stands beside it (`rail`). Two AA cells at 3.3 V have a voltage the rail takes, but nothing keeps the current of the regulator away from them. With a diode the card names the rail and the voltage that arrives, without a run time: 3.3 V is no input in `board.json`, and no source of the app holds 3.3 V there. Two alkaline cells behind a 1N5819 bring 2.9 V when they are new and less after that. Three bring too much, and no warning says so: the search for voltages that had `SUP-12` for this is gone (`#276`).
 - `HOL-02` offers standoffs only if the outline of the Shield covers mounting holes of the board. A carrier lies on the table and needs none.
 - If a source feeds the board, `usb-power-budget` no longer applies. The current gauge then shows the source and its limit.

@@ -87,9 +87,9 @@ export interface SramBreakdown {
   readonly tip: string | null;
 }
 
-/** What draws current from the board. `target` is the module or the connector behind it; the board and its own parts have none. */
+/** What draws current from the board. `target` is the module behind it; the board and its own parts have none. */
 export interface CurrentLine extends BudgetLine {
-  readonly target?: Pick<FlashTargetOptions, 'instanceId' | 'circuitPartId'>;
+  readonly target?: Pick<FlashTargetOptions, 'instanceId'>;
 }
 
 /** Current from the 5 V rail in mA. `total` is the sum of the lines. */
