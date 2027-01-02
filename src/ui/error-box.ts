@@ -24,10 +24,10 @@ const TEXTS: Readonly<Record<Problem, { title: string; body: string }>> = {
   part: { title: 'error.partTitle', body: 'error.partBody' },
   start: { title: 'error.startTitle', body: 'error.startBody' }
 };
-/** More than these do not help anybody, and a fault in a timer never ends. */
-const MAX_ERRORS = 5;
+/** So many stand in the report. More do not help anybody. */
+const MAX_REPORTED = 5;
 
-/** What went wrong since the start, each once. */
+/** Everything that went wrong since the start, each once, the latest at the end. */
 const errors = new Map<string, CountedError>();
 /** Errors of parts that did not load. Most of them have an answer where the part is used, and never come to the window. */
 const partErrors = new WeakSet<object>();
@@ -36,10 +36,18 @@ let shown: Problem | null = null;
 /** Counts an error. `false` when it is an old one. */
 function note(thrown: unknown): boolean {
   const facts = readError(thrown, window.location.origin);
-  const key = [facts.title, facts.places[0]].join('\n');
+  // With another number in its text it is still the same: a fault in a timer never ends
+  const key = [facts.title.replace(/-?\d[\d.]*/g, '0'), facts.places[0]].join('\n');
   const times = errors.get(key)?.times ?? 0;
-  if (times || errors.size < MAX_ERRORS) errors.set(key, { ...facts, times: times + 1 });
+  errors.delete(key);
+  errors.set(key, { ...facts, times: times + 1 });
   return times === 0;
+}
+
+/** The oldest is often the cause of the others, and the latest is what the box is open for. */
+function pickForReport(): CountedError[] {
+  const all = [...errors.values()];
+  return all.length > MAX_REPORTED ? [all[0], ...all.slice(1 - MAX_REPORTED)] : all;
 }
 
 /** `null` when the fault is in the project itself. */
@@ -57,7 +65,7 @@ function writeReport(): string {
   return writeErrorReport({
     time: new Date().toISOString(), browser: getBrowserName(), window: `${Math.round(width)} x ${Math.round(bottom - top)}`,
     language: getLocale(), board: readOpenProject()?.nodes[0]?.boardId ?? 'unknown', workspace: getActiveWorkspace()
-  }, [...errors.values()]);
+  }, pickForReport());
 }
 
 function renderBox(problem: Problem): Html {
@@ -136,6 +144,8 @@ function tell(problem: Problem, thrown: unknown): void {
 
 /** The app did not get through its start. */
 export const tellFailedStart = (err: unknown): void => tell('start', err);
+/** The start goes on without a part that did not load. */
+export const tellMissingPart = (err: unknown): void => tell('part', err);
 
 /** Before anything else runs. Returns the way to end it, which also forgets what was told. */
 export function watchForErrors(): () => void {

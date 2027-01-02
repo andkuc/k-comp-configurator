@@ -62,13 +62,26 @@ describe('when it opens', () => {
     fail(new Error('another one'));
     expect(report()).toContain('Error: in a timer (3 times)');
     expect(report()).toContain('Error: another one');
-    for (let i = 0; i < 20; i++) fail(new Error(`number ${i}`));
-    expect(report().match(/^Error: /gm)).toHaveLength(5);
     byId('btnErrorClose').click();
     fail(fault);
     expect(isOpen()).toBe(false);
-    fail(new Error('a new one after the limit'));
+  });
+
+  it('many different ones: the report holds the first and the last of them, and each stays away once it was closed', () => {
+    const faults = [...'abcdefgh'].map((name) => new Error(`fault ${name}`));
+    faults.forEach((fault) => fail(fault));
+    expect(report().match(/^Error: .+/gm)).toEqual(['a', 'e', 'f', 'g', 'h'].map((name) => `Error: fault ${name}`));
+    byId('btnErrorClose').click();
+    faults.forEach((fault) => fail(fault));
+    expect(isOpen()).toBe(false);
+    fail(new Error('a new one'));
     expect(isOpen()).toBe(true);
+    expect(report()).toContain('Error: a new one');
+  });
+
+  it('with another number in its text it is the same fault', () => {
+    for (const mm of [0, -1.5, 30]) fail(new Error(`no room at ${mm} mm`));
+    expect(report().match(/^Error: .+/gm)).toEqual(['Error: no room at 30 mm (3 times)']);
   });
 
   it('for a part that did not load each time, because somebody has clicked for it; not where the app has an answer', () => {
