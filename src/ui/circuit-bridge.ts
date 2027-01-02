@@ -54,7 +54,6 @@ function offerPowerList(): void {
   const btn = $('#catalogSourceSwitch [data-cat-src="circuit"]') as HTMLElement | null;
   if (!btn) return;
   btn.onclick = () => {
-    btn.onclick = null;
     if (!cachedCtrl) void loadController('circuit');
   };
 }

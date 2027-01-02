@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // [SILENT] for check-boundaries.mjs (#213, AGENTS.md §5.6): a swallowed error says in a comment why it does no harm. Pure functions,
 // unit-tested in silent-rules.test.mjs. What gives back something instead, like `catch { return null; }`, is a question of the review.
+// The clipboard has one way, because every button that took its own forgot to say when it did not copy.
 import ts from 'typescript';
 import { parse } from './complexity-rules.mjs';
 
@@ -23,14 +24,21 @@ function isSilent(node) {
   return Boolean(handler && isPlainFunction(handler) && (isSilentBlock(handler.body) || handler.body.getText() === 'undefined'));
 }
 
+/** The file that may use the clipboard of the browser. */
+const CLIPBOARD_MODULE = 'src/ui/clipboard.ts';
+
+const isClipboard = (node) => ts.isPropertyAccessExpression(node) && node.name.text === 'clipboard' && /(?:^|\.)navigator$/.test(node.expression.getText());
+
 /** The errors of one source file. */
 export function judgeSilence(rel, code) {
   const source = parse(rel, code);
-  const lines = [];
+  const errors = [];
+  const report = (node, problem) => errors.push(`[SILENT] ${rel}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${problem}`);
   const visit = (node) => {
-    if (isSilent(node)) lines.push(source.getLineAndCharacterOfPosition((ts.isCatchClause(node) ? node : rejectionHandler(node)).getStart()).line + 1);
+    if (isSilent(node)) report(ts.isCatchClause(node) ? node : rejectionHandler(node), 'swallows an error; tell the user what happened, or say in a comment inside why it does no harm');
+    if (rel !== CLIPBOARD_MODULE && isClipboard(node)) report(node, `uses the clipboard itself; copyOrSay() in ${CLIPBOARD_MODULE} tells the user when it does not work`);
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return lines.map((line) => `[SILENT] ${rel}:${line} swallows an error; tell the user what happened, or say in a comment inside why it does no harm`);
+  return errors;
 }

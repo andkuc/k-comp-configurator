@@ -3,31 +3,22 @@
 // Lazy Dynamic-Import Loader for the Pattern Guide, Lab Sheet and Project Charter Modals (Zero Startup Bundle Overhead)
 import { $ } from './dom-utils';
 import { holdTrigger } from './layout/dialog';
+import { loadOnce } from './load-once';
 
-let blockGuideModPromise: Promise<typeof import('./block-guide')> | null = null;
-let blockGuideEventsBound = false;
-
-function loadBlockGuideMod(): Promise<typeof import('./block-guide')> {
-  if (!blockGuideModPromise) {
-    blockGuideModPromise = import('./block-guide').then((mod) => {
-      if (!blockGuideEventsBound) {
-        blockGuideEventsBound = true;
-        mod.bindBlockGuideEvents();
-      }
-      return mod;
-    });
-  }
-  return blockGuideModPromise;
-}
+const blockGuide = loadOnce(async () => {
+  const mod = await import('./block-guide');
+  mod.bindBlockGuideEvents();
+  return mod;
+});
 
 export function openBlockInfoLazy(type: string): void {
   const fromTrigger = holdTrigger();
-  void loadBlockGuideMod().then((m) => fromTrigger(() => m.openBlockInfo(type)));
+  void blockGuide.load().then((m) => fromTrigger(() => m.openBlockInfo(type)));
 }
 
 export function openBlocksOverviewLazy(): void {
   const fromTrigger = holdTrigger();
-  void loadBlockGuideMod().then((m) => fromTrigger(() => m.openBlocksOverview()));
+  void blockGuide.load().then((m) => fromTrigger(() => m.openBlocksOverview()));
 }
 
 /** Lab sheet and charter share a dialog; this one was opened last. */
@@ -54,9 +45,9 @@ export function refreshPrintSheet(): void {
 }
 
 export function closeBlockInfoModalSafe(): void {
-  void blockGuideModPromise?.then((m) => m.closeBlockInfoModal());
+  void blockGuide.pending()?.then((m) => m.closeBlockInfoModal());
 }
 
 export function refreshOpenBlockInfoSafe(): void {
-  void blockGuideModPromise?.then((m) => m.refreshOpenBlockInfo());
+  void blockGuide.pending()?.then((m) => m.refreshOpenBlockInfo());
 }

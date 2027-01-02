@@ -14,10 +14,11 @@ import {
 } from '../store/project';
 import { activateWorkspace } from '../workspaces';
 import { uiSessionStore } from '../store/ui-session';
-import { isAutoSaveEnabled, setAutoSaveEnabled, togglePinLegend, toggleTheme } from './chrome-prefs';
+import { isAutoSaveEnabled, togglePinLegend, toggleTheme } from './chrome-prefs';
 import { chooseBoard } from './board-switcher';
+import { copyOrSay } from './clipboard';
 import { $, showToast } from './dom-utils';
-import { clearDraft, writeDraft } from './draft';
+import { switchAutoSave } from './draft';
 import { redoStep, undoStep } from './history';
 import { groupCatalogBy, searchCatalog } from './inspector';
 import { closeLanguageMenu } from './language-switcher';
@@ -104,16 +105,6 @@ export function bindUIEvents(deps: AppEventDeps): void {
     resetToNewDesign();
   });
 
-  const switchAutoSave = (next: boolean): void => {
-    setAutoSaveEnabled(next);
-    if (next) {
-      writeDraft();
-      showToast(t('toast.autoSaveEnabled'));
-    } else {
-      clearDraft();
-      showToast(t('toast.autoSaveDisabled'));
-    }
-  };
   appBus.on('ui:setAutoSave', ({ enabled }) => {
     if (enabled !== isAutoSaveEnabled()) switchAutoSave(enabled);
   });
@@ -308,8 +299,7 @@ export function bindUIEvents(deps: AppEventDeps): void {
 
   ($('#btnCopyCode') as HTMLElement | null)?.addEventListener('click', async () => {
     const copyBtn = $('#btnCopyCode') as HTMLElement | null;
-    await navigator.clipboard.writeText(getSketch());
-    if (copyBtn) {
+    if (await copyOrSay(getSketch()) && copyBtn) {
       copyBtn.textContent = t('inspector.copied');
       setTimeout(() => { copyBtn.textContent = t('inspector.copyCode'); }, 1300);
     }

@@ -4,6 +4,7 @@
 import './ai-assistant.css';
 import { appBus } from '../../store/bus';
 import { onLocaleChange, t } from '../../i18n/index';
+import { loadOnce } from '../../ui/load-once';
 import { aiStore } from './ai-store';
 import { renderAiSettingsPanel } from './settings-panel';
 import {
@@ -14,19 +15,12 @@ import type { AiDrawerController } from './drawer-view';
 
 let mounted = false;
 let drawerController: AiDrawerController | null = null;
-let drawerLoading: Promise<AiDrawerController> | null = null;
 let unsubscribers: Array<() => void> = [];
 
-async function ensureDrawer(): Promise<AiDrawerController> {
-  if (drawerController) return drawerController;
-  if (!drawerLoading) {
-    drawerLoading = import('./drawer-view').then((mod) => {
-      drawerController = mod.createAiDrawer();
-      return drawerController;
-    });
-  }
-  return drawerLoading;
-}
+const drawer = loadOnce(async () => {
+  const mod = await import('./drawer-view');
+  return drawerController = mod.createAiDrawer();
+});
 
 function syncToolbarButton(): void {
   const slot = document.getElementById('topbarExtensionSlot');
@@ -47,7 +41,7 @@ function syncToolbarButton(): void {
     btn.type = 'button';
     btn.className = 'btn btn-ghost btn-sm ai-topbar-btn';
     btn.addEventListener('click', () => {
-      void ensureDrawer().then((ctrl) => {
+      void drawer.load().then((ctrl) => {
         ctrl.toggle();
         syncToolbarButton();
       });
@@ -114,7 +108,7 @@ export function disposeAiAssistant(): void {
   unsubscribers = [];
   drawerController?.dispose();
   drawerController = null;
-  drawerLoading = null;
+  drawer.forget();
   const slot = document.getElementById('topbarExtensionSlot');
   if (slot) slot.innerHTML = '';
   mounted = false;

@@ -16,7 +16,7 @@ import type {
   SignalFlowDirection
 } from '../../types';
 import { bindComponentApiCardEvents, buildComponentApiCardHtml } from '../api-browser';
-import { copyText } from '../clipboard';
+import { copyOrSay } from '../clipboard';
 import { showToast } from '../dom-utils';
 
 export interface SignalFlowSpec {
@@ -248,7 +248,7 @@ export function bindUnifiedInfoSectionEvents(
 ): void {
   bodyEl.querySelector('#btnInfoCopyLib')?.addEventListener('click', async (e: Event) => {
     const btn = e.currentTarget as HTMLElement | null;
-    if (!await copyText(libText)) return;
+    if (!await copyOrSay(libText)) return;
     if (btn) {
       btn.textContent = t('info.copiedInclude');
       setTimeout(() => { btn.textContent = t('info.copyInclude'); }, 1200);
@@ -262,7 +262,7 @@ export function bindUnifiedInfoSectionEvents(
       e.preventDefault();
       e.stopPropagation();
       const btn = e.currentTarget as HTMLElement | null;
-      if (!await copyText(examplePlainCode)) return;
+      if (!await copyOrSay(examplePlainCode)) return;
       if (btn) {
         btn.textContent = t('info.copiedExample');
         setTimeout(() => { btn.textContent = t('info.copyExample'); }, 1200);

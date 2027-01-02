@@ -4,6 +4,7 @@
 import { html, joinHtml } from '../../core/html';
 import { appBus, settingsStore } from '../../store';
 import { t } from '../../i18n/index';
+import { copyOrSay } from '../../ui/clipboard';
 import { setHtml } from '../../ui/markup';
 import { aiStore } from './ai-store';
 import { streamAiChatCompletion } from './http-client';
@@ -103,13 +104,11 @@ export function createAiDrawer(): AiDrawerController {
     })}`);
 
     listEl.querySelectorAll<HTMLButtonElement>('[data-ai-copy]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const raw = decodeURIComponent(btn.dataset.aiCopy || '');
-        if (!raw) return;
-        void navigator.clipboard?.writeText(raw).then(() => {
-          btn.textContent = t('ai.copied');
-          setTimeout(() => { btn.textContent = copyLbl; }, 1400);
-        });
+        if (!raw || !await copyOrSay(raw)) return;
+        btn.textContent = t('ai.copied');
+        setTimeout(() => { btn.textContent = copyLbl; }, 1400);
       });
     });
 

@@ -4,10 +4,12 @@
 import { readProject } from '../core/format/project-format';
 import { t } from '../i18n/index';
 import { readStored, removeStored, writeStored } from '../platform/browser';
-import { appBus } from '../store/bus';
+import { READING_MS, appBus } from '../store/bus';
 import { isEmptyProject, openProject, serializeProjectDocument } from '../store/project';
-import { isAutoSaveEnabled } from './chrome-prefs';
+import { isAutoSaveEnabled, setAutoSaveEnabled } from './chrome-prefs';
+import { showToast } from './dom-utils';
 import { NOT_OPENED, describeOpenProblem, type OpenOutcome } from './open-outcome';
+import { saveProjectFile } from './project-actions';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
 const WRITE_AFTER_MS = 380;
@@ -17,6 +19,8 @@ let timer: ReturnType<typeof setTimeout> | null = null;
  * not remove it. It stays until there is something to take its place (#243, #245).
  */
 let isOfThisProject = false;
+/** The user knows that the browser does not keep the draft. Once is enough: every change would say it again. */
+let isLossTold = false;
 
 function cancelWrite(): void {
   if (timer !== null) clearTimeout(timer);
@@ -30,13 +34,33 @@ export function clearDraft(): void {
   removeStored(DRAFT_KEY);
 }
 
+/** The storage of the browser is full or switched off (#213). The draft before stays there, if there was one. */
+function tellLoss(): void {
+  if (isLossTold) return;
+  isLossTold = true;
+  showToast(t('toast.draftNotStored'), { duration: READING_MS, actionLabel: t('menu.save'), onAction: () => { void saveProjectFile(); } });
+}
+
 export function writeDraft(): void {
   cancelWrite();
   if (!isAutoSaveEnabled()) return;
   const doc = serializeProjectDocument();
-  if (!isEmptyProject(doc)) {
-    if (writeStored(DRAFT_KEY, JSON.stringify(doc))) isOfThisProject = true;
-  } else if (isOfThisProject) clearDraft();
+  if (isEmptyProject(doc)) {
+    if (isOfThisProject) clearDraft();
+  } else if (writeStored(DRAFT_KEY, JSON.stringify(doc))) {
+    isOfThisProject = true;
+    isLossTold = false;
+  } else tellLoss();
+}
+
+/** Says what came of it: switched on is not enough when the browser keeps nothing. */
+export function switchAutoSave(next: boolean): void {
+  isLossTold = false;
+  const isKept = setAutoSaveEnabled(next);
+  if (!next) clearDraft();
+  else if (isKept) writeDraft();
+  else tellLoss();
+  if (!isLossTold) showToast(t(next ? 'toast.autoSaveEnabled' : 'toast.autoSaveDisabled'));
 }
 
 export function writeDraftSoon(): void {

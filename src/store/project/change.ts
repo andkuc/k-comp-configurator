@@ -64,11 +64,14 @@ function settle(before: ProjectContent, boardId: string, opts: Omit<ChangeOption
     dropDerived();
     if (opts.step !== false) recordStep(before, after, PROJECT_PARTS.filter((part) => parts.includes(part) || opts.keeps?.includes(part)), opts.mergeKey);
   }
-  forgetWhatIsGone();
-  if (project.boardId !== boardId) appBus.emit('board:changed', { boardId: project.boardId });
-  beforeDraw?.();
-  if (opts.redraw === 'always' || parts.includes('design') || parts.includes('view')) redraw(opts.redraw === 'soon' ? 'soon' : 'now');
-  if (changed) appBus.emit('project:changed', { parts });
+  try {
+    forgetWhatIsGone();
+    if (project.boardId !== boardId) appBus.emit('board:changed', { boardId: project.boardId });
+    beforeDraw?.();
+    if (opts.redraw === 'always' || parts.includes('design') || parts.includes('view')) redraw(opts.redraw === 'soon' ? 'soon' : 'now');
+  } finally {
+    if (changed) appBus.emit('project:changed', { parts }); // the draft needs it most when the drawing failed (#213)
+  }
   return changed;
 }
 

@@ -13,6 +13,7 @@ import { html } from '../core/html';
 import { t } from '../i18n/index';
 import { noLibraryComment } from './api-compat-badge';
 import type { ComponentDef, ModuleDocQuality, ModuleGuideDoc, SignalFlowDirection } from '../types';
+import { copyOrSay } from './clipboard';
 import { showToast } from './dom-utils';
 import { badgeClass } from './inspector';
 import { setHtml } from './markup';
@@ -385,11 +386,8 @@ export async function mountDocEditor(initialModuleId?: string): Promise<void> {
   });
 
   overlay.querySelector('#deBtnCopy')?.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(getDraftMarkdown(curModuleId, curLocale));
+    if (await copyOrSay(getDraftMarkdown(curModuleId, curLocale), 'Copy failed — use Download .md instead')) {
       showToast(`Copied ${curModuleId}/guide.${curLocale}.md`);
-    } catch {
-      showToast('Copy failed — use Download .md instead');
     }
   });
 

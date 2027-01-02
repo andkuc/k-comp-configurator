@@ -122,6 +122,7 @@ class TypedAppBus {
     };
   }
 
+  /** Everybody hears of it, also when one of them fails: a picture that cannot be drawn must not cost the draft (#213). The error goes on then. */
   emit<K extends keyof AppEventMap>(
     ...args: AppEventMap[K] extends void
       ? [event: K]
@@ -132,9 +133,17 @@ class TypedAppBus {
     const [event, payload] = args as [K, AppEventMap[K]];
     const set = this.listeners.get(event);
     if (!set || set.size === 0) return;
+    const errors: unknown[] = [];
     for (const fn of Array.from(set)) {
-      fn(payload);
+      try {
+        fn(payload);
+      } catch (err) {
+        errors.push(err);
+      }
     }
+    if (!errors.length) return;
+    for (const err of errors.slice(1)) console.error(`Another listener of ${event} failed:`, err);
+    throw errors[0];
   }
 
   handle<K extends keyof AppCommandMap>(

@@ -17,6 +17,7 @@ import {
 } from '../../../services';
 import { appBus } from '../../../store/bus';
 import type { DerivedWorkspace } from '../../../types';
+import { copyOrSay } from '../../../ui/clipboard';
 import { setHtml } from '../../../ui/markup';
 import { triggerDownload, type DeviceViewHostContext } from './shared';
 
@@ -213,12 +214,7 @@ export function createDeviceSelfTestPanel(deps: DeviceSelfTestPanelDeps): Device
       if (!context) return;
       const d = deps.getDerived() || context.getDerived();
       const { code } = buildActiveSelfTest(d);
-      try {
-        await navigator.clipboard.writeText(code);
-        appBus.emit('ui:toast', { msg: context.t('dev.selfTestCopied') });
-      } catch {
-        appBus.emit('ui:toast', { msg: context.t('dev.selfTestDownloadTitle') });
-      }
+      if (await copyOrSay(code, context.t('dev.selfTestCopyFail'))) appBus.emit('ui:toast', { msg: context.t('dev.selfTestCopied') });
     });
 
     host.querySelector<HTMLButtonElement>('#btnDevSelfTestDownload')?.addEventListener('click', () => {

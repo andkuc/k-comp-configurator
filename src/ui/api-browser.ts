@@ -3,6 +3,7 @@
 // Interactive Library API & Functions Browser (Onboard A-Z -> External A-Z, Strict Accordion, Resizable Split)
 import { escapeHtml } from '../core/html';
 import { state } from '../store/state';
+import { copyOrSay } from './clipboard';
 import { $, bindHwHover, showToast } from './dom-utils';
 import { saveLayoutPrefs } from './chrome-prefs';
 import { capturePointer } from './input/pointer-capture';
@@ -312,23 +313,17 @@ function resolveApiEntries(showAll: boolean): ApiBrowserEntry[] {
 }
 
 async function copyTextWithFeedback(text: string, btnEl: HTMLElement | null, toastLabel: string): Promise<void> {
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-    }
-    if (btnEl) {
-      btnEl.classList.add('is-copied');
-      const tag = btnEl.querySelector('.api-copy-tag');
-      if (tag) tag.textContent = '✓';
-      setTimeout(() => {
-        btnEl.classList.remove('is-copied');
-        if (tag) tag.textContent = '📋';
-      }, 1150);
-    }
-    showToast(t('api.toastCopied', { item: toastLabel }));
-  } catch (_) {
-    showToast(t('api.toastCopyFail'));
+  if (!await copyOrSay(text)) return;
+  if (btnEl) {
+    btnEl.classList.add('is-copied');
+    const tag = btnEl.querySelector('.api-copy-tag');
+    if (tag) tag.textContent = '✓';
+    setTimeout(() => {
+      btnEl.classList.remove('is-copied');
+      if (tag) tag.textContent = '📋';
+    }, 1150);
   }
+  showToast(t('api.toastCopied', { item: toastLabel }));
 }
 
 export function renderApiBrowserUI() {

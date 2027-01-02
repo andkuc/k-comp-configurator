@@ -174,7 +174,8 @@ export function initAutoSave(): void {
   autoSaveEnabled = detectInitialAutoSaveEnabled();
 }
 
-export function setAutoSaveEnabled(enabled: boolean): void {
+/** False when the browser does not remember it: then it does not keep a draft either. */
+export function setAutoSaveEnabled(enabled: boolean): boolean {
   autoSaveEnabled = enabled;
-  writeStored(AUTOSAVE_PREF_KEY, enabled ? '1' : '0');
+  return writeStored(AUTOSAVE_PREF_KEY, enabled ? '1' : '0');
 }

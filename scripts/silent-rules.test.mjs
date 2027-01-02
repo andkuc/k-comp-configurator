@@ -21,6 +21,13 @@ test('silent-rules: an error that is swallowed without a reason is reported with
   assert.deepEqual(linesOf('a();\n\ntry {\n  a();\n} catch {}\nfunction b() {\n  void a().catch(() => {});\n}'), [5, 7]);
 });
 
+test('silent-rules: only one file uses the clipboard', () => {
+  const copy = 'void navigator.clipboard?.writeText(text);';
+  for (const code of [copy, `window.${copy.slice(5)}`]) assert.match(judgeSilence('src/a.ts', code).join(), /^\[SILENT\] src\/a\.ts:1 uses the clipboard itself; copyOrSay\(\)/);
+  assert.deepEqual(judgeSilence('src/ui/clipboard.ts', copy), []);
+  assert.deepEqual(judgeSilence('src/a.ts', "await copyOrSay(text); // navigator.clipboard\nconst kind = design.clipboard;"), []);
+});
+
 test('silent-rules: a reason, a result or a message is fine', () => {
   for (const code of [
     'try { a(); } catch {\n  // The port is closed already\n}',

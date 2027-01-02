@@ -22,6 +22,7 @@ import {
 import type { BoardProfile, DerivedWorkspace } from '../../../types';
 import { appBus } from '../../../store/bus';
 import { settingsStore } from '../../../store/settings';
+import { copyOrSay } from '../../../ui/clipboard';
 import { setHtml } from '../../../ui/markup';
 import {
   extractSketchLibraries,
@@ -494,15 +495,13 @@ export function createDeviceCompilePanel(deps: DeviceCompilePanelDeps): DeviceCo
       if (art) triggerBinaryDownload(art.filename, art.data);
       else void runCompileFlow(true);
     });
-    host.querySelector<HTMLButtonElement>('#btnDevExtProgCopyCli')?.addEventListener('click', () => {
+    host.querySelector<HTMLButtonElement>('#btnDevExtProgCopyCli')?.addEventListener('click', async () => {
       const ctx = deps.getContext();
       const d = deps.getDerived() || ctx?.getDerived();
       if (!d || !ctx) return;
       const art = lastCompileResult?.ok ? lastCompileResult.artifacts[0] : undefined;
       const cli = formatExternalProgrammerCli(d.board, art?.filename);
-      if (!cli) return;
-      void navigator.clipboard?.writeText(cli);
-      appBus.emit('ui:toast', { msg: ctx.t('dev.extProgCliCopied') });
+      if (cli && await copyOrSay(cli)) appBus.emit('ui:toast', { msg: ctx.t('dev.extProgCliCopied') });
     });
     host.querySelector<HTMLButtonElement>('#btnDevDismissCompilerUrl')?.addEventListener('click', () => {
       settingsStore.dismissPendingCompilerUrl();
