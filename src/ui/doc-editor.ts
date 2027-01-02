@@ -17,7 +17,7 @@ import { copyOrSay } from './clipboard';
 import { showToast } from './dom-utils';
 import { badgeClass } from './inspector';
 import { setHtml } from './markup';
-import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './modals/info-sections';
+import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, listModuleFacts, type SignalFlowSpec } from './modals/info-sections';
 
 const STYLE_ID = 'kcompDocEditorStyles';
 const ROOT_ID = 'kcompDocEditorOverlay';
@@ -227,23 +227,16 @@ export async function mountDocEditor(initialModuleId?: string): Promise<void> {
       ? { dir: physicsGuide.flowDir, steps: flowSteps, note: physicsGuide.flowNote || '' }
       : null;
 
-    const fallbackFacts: HardwareFactItem[] = [
-      { label: t('info.factInterface'), value: def.interface },
-      ...(def.i2cAddr ? [{ label: t('info.factI2cAddr'), value: def.secondI2cAddr ? `${def.i2cAddr} (Alt: ${def.secondI2cAddr})` : def.i2cAddr }] : []),
-      ...(def.voltage ? [{ label: t('info.factVoltage'), value: def.voltage }] : []),
-      { label: t('info.factCurrent'), value: `~${def.currentMa || 0} mA` },
-      ...(effectiveSram > 0 ? [{ label: t('info.factSram'), value: `~${effectiveSram} B` }] : [])
-    ];
-
     const packTpl = activeDriver?.codeTemplates?.[def.id] || activeDriver?.codeTemplates?.default;
     const incs = packTpl?.includes || packTpl?.imports || (activeDriver ? [`#include <${activeDriver.entrypoint}>`] : (def.code?.includes || []));
     const libText = incs.length ? incs.join('\n') : noLibraryComment(def.id);
 
     const unified = buildUnifiedInfoSections({
       compKey: def.id,
+      setup: { boardId: board.id, codeProfile: board.defaultCodeProfile, onboardVariants: {} },
       physicsGuide,
       fallbackElectricalText: physicsGuide.electrical,
-      fallbackFacts,
+      fallbackFacts: listModuleFacts(def, effectiveSram),
       signalFlow,
       driverPack: activePack || null,
       activeDriver: activeDriver || null,
@@ -286,7 +279,7 @@ export async function mountDocEditor(initialModuleId?: string): Promise<void> {
       ${unified.pitfallsHtml}
       ${unified.librarySectionHtml}`);
 
-    bindUnifiedInfoSectionEvents(previewPane, def.id, libText, unified.examplePlainCode);
+    bindUnifiedInfoSectionEvents(previewPane, libText, unified.examplePlainCode);
   };
 
   const renderEditPane = (): Promise<void> => {

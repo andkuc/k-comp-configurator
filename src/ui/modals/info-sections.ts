@@ -7,6 +7,7 @@ import { mergeInfoPitfalls, type MergedInfoPitfall } from '../../core/doc-sectio
 import { html, rawHtml, type Html } from '../../core/html';
 import { t } from '../../i18n/index';
 import type {
+  ComponentDef,
   DriverPackCore,
   DriverSpec,
   LocalizedDocSection,
@@ -15,7 +16,8 @@ import type {
   LocalizedPhysicsGuide,
   SignalFlowDirection
 } from '../../types';
-import { bindComponentApiCardEvents, buildComponentApiCardHtml } from '../api-browser';
+import { bindApiCard, buildApiCardHtml } from '../api-card';
+import type { LibrarySetup } from '../api-entries';
 import { copyOrSay } from '../clipboard';
 import { showToast } from '../dom-utils';
 
@@ -32,6 +34,8 @@ export interface HardwareFactItem {
 
 export interface UnifiedInfoSectionsInput {
   compKey: string;
+  /** Board and code profile whose library is shown. */
+  setup: LibrarySetup;
   physicsGuide: LocalizedPhysicsGuide | null;
   fallbackElectricalText: string;
   fallbackFacts?: HardwareFactItem[];
@@ -52,6 +56,18 @@ export interface UnifiedInfoSectionsOutput {
   librarySectionHtml: Html;
   examplePlainCode: string;
   pitfalls: MergedInfoPitfall[];
+}
+
+/** What the catalog says about a module, for a guide without facts of its own. An empty value is not shown. */
+export function listModuleFacts(def: ComponentDef, sramBytes: number): HardwareFactItem[] {
+  const address = def.secondI2cAddr ? `${def.i2cAddr} (Alt: ${def.secondI2cAddr})` : def.i2cAddr;
+  return [
+    { label: t('info.factInterface'), value: def.interface },
+    { label: t('info.factI2cAddr'), value: address ?? '' },
+    { label: t('info.factVoltage'), value: def.voltage ?? '' },
+    { label: t('info.factCurrent'), value: `~${def.currentMa || 0} mA` },
+    { label: t('info.factSram'), value: sramBytes > 0 ? `~${sramBytes} B` : '' }
+  ];
 }
 
 function buildSignalFlowChainHtml(flow: SignalFlowSpec | null): Html | null {
@@ -178,8 +194,6 @@ function renderUnifiedLibrarySectionHtml(
     metaHints.push(html`<p class="info-driver-meta"><strong>⏱</strong> ${input.driverL10n.loopHint}</p>`);
   }
 
-  const apiCardHtml = rawHtml(buildComponentApiCardHtml(input.compKey));
-
   const extraRefsHtml = (input.driverL10n?.sections || []).map((sec) => html`
     <div class="info-driver-ref-block">
       <h4>${sec.title}</h4>
@@ -212,7 +226,7 @@ function renderUnifiedLibrarySectionHtml(
         <code class="info-lib-code">${input.libText}</code>
         ${input.canCopyLib ? html`<button id="btnInfoCopyLib" class="btn btn-ghost btn-sm info-copy-btn" type="button">${t('info.copyInclude')}</button>` : ''}
       </div>
-      ${apiCardHtml}
+      ${buildApiCardHtml(input.setup, input.compKey)}
       ${extraRefsHtml}
       ${exampleHtml}
     </div>`;
@@ -242,7 +256,6 @@ export function buildUnifiedInfoSections(input: UnifiedInfoSectionsInput): Unifi
 
 export function bindUnifiedInfoSectionEvents(
   bodyEl: HTMLElement,
-  compKey: string,
   libText: string,
   examplePlainCode: string
 ): void {
@@ -271,5 +284,5 @@ export function bindUnifiedInfoSectionEvents(
     });
   }
 
-  bindComponentApiCardEvents(bodyEl, compKey);
+  bindApiCard(bodyEl);
 }

@@ -385,7 +385,6 @@
       "required": ["header", "functions"],
       "properties": {
         "header": { "type": "string", "minLength": 1 },
-        "headerPaged": { "type": "string", "minLength": 1 },
         "verified": { "type": "boolean" },
         "macros": {
           "type": "array",

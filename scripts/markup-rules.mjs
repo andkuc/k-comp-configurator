@@ -24,7 +24,7 @@ export const MARKUP_PLACES = {
   'src/ui/workbench/board-layer.ts': { writes: 1 },
   'src/ui/workbench/svg-export.ts': { writes: 1 },
   // Guides that a driver pack brings along
-  'src/ui/modals/info-sections.ts': { raw: 2 },
+  'src/ui/modals/info-sections.ts': { raw: 1 },
   // The paper template in a window of its own
   'src/workspaces/views/shield/export-panel.ts': { writes: 1 },
   // A saved page with a policy of its own

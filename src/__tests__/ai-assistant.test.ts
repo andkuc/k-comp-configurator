@@ -237,6 +237,46 @@ describe('AI Assistant — HTTP Client, SSE Streaming & Thinking Filter', () => 
     expect(errRes.ok).toBe(false);
     expect(errRes.error?.code).toBe('auth');
   });
+
+  const ask = (fetchImpl: typeof fetch, onDelta?: (chunk: string) => void) => streamAiChatCompletion({
+    profile: { id: 'p1', label: 'Lab', baseUrl: 'https://llm.example.org/api', model: 'qwen-9b', stripThinking: true },
+    token: '', messages: [{ role: 'user', content: 'Hi' }], fetchImpl, onDelta
+  });
+  const fails = (error: unknown): typeof fetch => async () => { throw error; };
+
+  it('says whether somebody stopped it or the server was not reached (#214)', async () => {
+    const stopped = new DOMException('The user aborted a request.', 'AbortError');
+    expect(await ask(fails(stopped))).toEqual({ ok: false, content: '', error: { code: 'aborted', message: 'Cancelled' } });
+    expect(await ask(fails(new TypeError('Failed to fetch')))).toEqual({ ok: false, content: '', error: { code: 'network', message: 'Failed to fetch' } });
+    expect(await ask(fails(new Error('')))).toMatchObject({ error: { code: 'network', message: 'Network or CORS error' } });
+
+    const probe = (error: unknown) => probeAiServer('https://llm.example.org/api', '', { fetchImpl: fails(error) });
+    expect(await probe(stopped)).toEqual({ online: false, models: [], error: 'Request timed out' });
+    expect(await probe(new TypeError('Failed to fetch'))).toEqual({ online: false, models: [], error: 'Failed to fetch' });
+    expect(await probe(new Error(''))).toEqual({ online: false, models: [], error: 'Network / CORS error' });
+  });
+
+  it('keeps what had arrived when the connection breaks in the middle of the answer (#214)', async () => {
+    const parts = ['data: {"choices":[{"delta":{"content":"Use A4"}}]}\n: keep alive\ndata: {"choi', 'ces":[{"delta":{"content":" and A5"}}]}\ndata: not json\n'];
+    const body = new ReadableStream<Uint8Array>({
+      pull(ctrl) {
+        const part = parts.shift();
+        if (part) ctrl.enqueue(new TextEncoder().encode(part));
+        else ctrl.error(new TypeError('network error'));
+      }
+    });
+    const res = await ask(async () => new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }));
+    expect(res).toEqual({ ok: false, content: 'Use A4 and A5', error: { code: 'network', message: 'network error' } });
+  });
+
+  it('takes a whole answer, too, from a server that does not stream (#214)', async () => {
+    const answers = (body: unknown): typeof fetch => async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    const deltas: string[] = [];
+    expect(await ask(answers({ choices: [{ message: { content: '<think>hm</think>Use A4' } }] }), (chunk) => deltas.push(chunk))).toEqual({ ok: true, content: 'Use A4' });
+    expect(deltas.join('')).toBe('Use A4');
+    expect(await ask(answers({ choices: [{ text: 'Use A5' }] }))).toEqual({ ok: true, content: 'Use A5' });
+    expect(await ask(answers({ error: 'busy' }))).toEqual({ ok: true, content: '' });
+  });
 });
 
 describe('AI Assistant — XSS-Safe Markdown Renderer', () => {

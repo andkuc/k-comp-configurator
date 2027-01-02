@@ -236,7 +236,6 @@ export interface LibraryApiFunction {
 
 export interface LibraryApiEntry {
   header: string;
-  headerPaged?: string;
   verified?: boolean;
   macros?: string[];
   fields?: string[];

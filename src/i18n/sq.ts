@@ -517,7 +517,6 @@ const locale: LocaleDefinition = {
     'print.bomGroveNote': 'Përfshihet me modulin CardKB',
     'print.jumperSummary': 'Tela Jumper gjithsej: {total}×',
     'print.jumperNone': '0× (vetëm pajisjet në pllakë)',
-    'print.jumperBreakdown': '{mf}× M–F • {mm}× M–M',
     'print.jumperGroveTag': '+ {grove}× Grove (4-pin)',
     'print.wireColorRed': 'E kuqe (5V)',
     'print.wireColorOrange': 'Portokalli (3.3V/PWM)',

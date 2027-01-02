@@ -1,8 +1,7 @@
 {
   "lines": {
     "src/services/compiler-http.ts": 586,
-    "src/services/device-session.ts": 628,
-    "src/ui/api-browser.ts": 713
+    "src/services/device-session.ts": 628
   },
   "complexity": {
     "src/boards/board-validator.ts#validateBoardJson": 87,
@@ -42,7 +41,6 @@
     "src/core/shield/svg-importer.ts#parsePathD": 41,
     "src/core/shield/svg-importer.ts#sanitizeAndFlattenSvg": 53,
     "src/extensions/ai-assistant/context-builder.ts#buildAiContextPacket": 38,
-    "src/extensions/ai-assistant/http-client.ts#streamAiChatCompletion": 34,
     "src/services/compiler-http.ts#HttpCompilerProvider.compile": 32,
     "src/services/device-session.ts#DeviceSessionController.flashArtifact": 32,
     "src/services/flash/esptool-flasher.ts#EsptoolFlasher.flash": 30,
@@ -50,21 +48,16 @@
     "src/services/selftest-runner.ts#evaluateSelfTestReport": 30,
     "src/services/simulator-transport.ts#SimulatorTransport.buildNextTelemetryLine": 28,
     "src/services/simulator-transport.ts#SimulatorTransport.writeText": 27,
-    "src/ui/api-browser.ts#formatApiDescription": 41,
-    "src/ui/api-browser.ts#resolveApiEntries": 57,
-    "src/ui/charter.ts#openProjectCharter": 30,
     "src/ui/circuit/part-svg.ts#renderPartGraphicInnerSvg": 50,
-    "src/ui/doc-editor.ts#mountDocEditor.renderPreview": 44,
+    "src/ui/doc-editor.ts#mountDocEditor.renderPreview": 39,
     "src/ui/inspector/active-modules-panel.ts#renderExternalCardHtml": 38,
     "src/ui/inspector/wiring-panel.ts#buildAllBoardPinsHtml": 26,
     "src/ui/inspector/wiring-panel.ts#buildAllBoardPinsHtml.renderSignalRow": 29,
     "src/ui/modals/component-info.ts#buildRichPinMappingHtml.*": 37,
-    "src/ui/modals/component-info.ts#openComponentInfo": 64,
-    "src/ui/modals/labsheet.ts#buildBomData": 41,
-    "src/ui/modals/labsheet.ts#openPrintStopSheet": 54,
+    "src/ui/modals/component-info.ts#openComponentInfo": 59,
+    "src/ui/modals/labsheet.ts#openPrintStopSheet": 42,
     "src/ui/modals/onboard-info.ts#openOnboardInfo": 66,
     "src/ui/shortcuts.ts#bindGlobalShortcuts.*": 40,
-    "src/ui/workbench/board-layer.ts#updateBoardSvgState": 27,
     "src/ui/workbench/wire-layer.ts#renderWiresAndHandles": 43,
     "src/ui/workbench/wires/drag-overlay.ts#renderDragOverlay": 40,
     "src/ui/workbench/wires/net-highlight.ts#renderPinFlags": 35,
@@ -96,7 +89,6 @@
   },
   "markup.writes": {
     "src/i18n/index.ts": 1,
-    "src/ui/api-browser.ts": 2,
     "src/ui/inspector/catalog-panel.ts": 1,
     "src/ui/modals/about.ts": 1,
     "src/ui/modals/svg-library.ts": 1,
@@ -108,8 +100,6 @@
   },
   "markup.values": {
     "src/catalog/module-markdown.ts": 12,
-    "src/ui/api-browser.ts": 88,
-    "src/ui/api-compat-badge.ts": 5,
     "src/ui/inspector/catalog-panel.ts": 46,
     "src/ui/modals/about.ts": 15,
     "src/ui/modals/svg-library.ts": 6,

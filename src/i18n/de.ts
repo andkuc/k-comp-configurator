@@ -517,7 +517,6 @@ const locale: LocaleDefinition = {
     'print.bomGroveNote': 'Im Lieferumfang des CardKB',
     'print.jumperSummary': 'Jumper-Kabel gesamt: {total}×',
     'print.jumperNone': '0× (nur Onboard-Komponenten)',
-    'print.jumperBreakdown': '{mf}× M–F • {mm}× M–M',
     'print.jumperGroveTag': '+ {grove}× Grove (4-Pin)',
     'print.wireColorRed': 'Rot (5V)',
     'print.wireColorOrange': 'Orange (3,3V/PWM)',

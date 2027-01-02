@@ -130,7 +130,7 @@ describe('a copy button', () => {
     await addComponent('bmp280');
     if (drawer.classList.contains('hidden')) byId('btnToggleApiDrawer').click();
     await until(() => expect(drawer.querySelector('[data-api-toggle]')).not.toBeNull());
-    if (!drawer.querySelector('[data-api-copy-key]')) drawer.querySelector<HTMLElement>('[data-api-toggle]')!.click();
+    if (!drawer.querySelector('.api-fn-row')) drawer.querySelector<HTMLElement>('[data-api-toggle]')!.click();
   };
   const openChat = async (): Promise<void> => {
     aiStore.addProfile({ baseUrl: 'http://localhost:11434', model: 'any' });
@@ -141,8 +141,8 @@ describe('a copy button', () => {
   };
   const BUTTONS: ReadonlyArray<CopyButton> = [
     { name: 'of the sketch', open: () => undefined, button: '#btnCopyCode' },
-    { name: 'of a function in the list of functions', open: openApi, button: '#apiRefDrawer [data-api-copy-key]' },
-    { name: 'of an include line there', open: openApi, button: '#apiRefDrawer [data-api-inc]' },
+    { name: 'of a function in the list of functions', open: openApi, button: '#apiRefDrawer .api-fn-row' },
+    { name: 'of an include line there', open: openApi, button: '#apiRefDrawer .api-hdr-chip' },
     { name: 'of the include lines of a module', open: openInfo, button: '#btnInfoCopyLib' },
     { name: 'of the example of a module', open: openInfo, button: '#btnInfoCopyExample' },
     { name: 'of the command for a programmer', board: 'tinyarcbuddy', open: () => activateWorkspace('device'), button: '#btnDevExtProgCopyCli' },

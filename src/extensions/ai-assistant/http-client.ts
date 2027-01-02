@@ -106,6 +106,11 @@ function extractModelsFromPayload(payload: unknown): string[] {
   return Array.from(new Set(out));
 }
 
+/** A request that somebody stopped ends with a `DOMException`, which is not an `Error` everywhere. */
+const isError = (err: unknown): err is Error => err instanceof Error || err instanceof DOMException;
+const isAbort = (err: unknown): boolean => isError(err) && err.name === 'AbortError';
+const messageOf = (err: unknown): string => (isError(err) ? err.message : String(err));
+
 export async function probeAiServer(
   baseUrl: string,
   token: string,
@@ -142,143 +147,103 @@ export async function probeAiServer(
         error: txt.trim().slice(0, 180) || `HTTP ${res.status}`
       };
     }
-    const data = await res.json().catch(() => ({}));
+    const data: unknown = await res.json().catch(() => ({}));
     return {
       online: true,
       latencyMs,
       models: extractModelsFromPayload(data)
     };
-  } catch (err: any) {
-    const aborted = err && err.name === 'AbortError';
-    return {
-      online: false,
-      models: [],
-      error: aborted ? 'Request timed out' : (err?.message || 'Network / CORS error')
-    };
+  } catch (err) {
+    return { online: false, models: [], error: isAbort(err) ? 'Request timed out' : (messageOf(err) || 'Network / CORS error') };
   } finally {
     clearTimeout(timeoutId);
     opts.signal?.removeEventListener('abort', onParentAbort);
   }
 }
 
+/** The text in an answer, or in a piece of a streamed one. It comes from a server, so each part of it can be missing or something else. */
+function textIn(payload: unknown): string {
+  interface Choice { delta?: { content?: unknown } | null; message?: { content?: unknown } | null; text?: unknown }
+  const choices = (payload as { choices?: unknown } | null)?.choices;
+  const choice = Array.isArray(choices) ? (choices[0] as Choice | null | undefined) : null;
+  const text = choice?.delta?.content ?? choice?.message?.content ?? choice?.text;
+  return typeof text === 'string' ? text : '';
+}
+
+async function* readLines(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let rest = '';
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    const lines = (rest + decoder.decode(chunk.value, { stream: true })).split('\n');
+    rest = lines.pop() ?? '';
+    yield* lines;
+  }
+}
+
+/** The pieces of a streamed answer (OpenAI SSE): one JSON in each line with `data:`. */
+async function* streamedTexts(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  for await (const line of readLines(body)) {
+    const data = /^data:(.*)$/.exec(line.trim())?.[1].trim();
+    if (!data || data === '[DONE]') continue;
+    let payload: unknown = null;
+    try {
+      payload = JSON.parse(data);
+    } catch {
+      // Keep-alives and comments of a proxy are no JSON, the answer goes on behind them
+    }
+    yield textIn(payload);
+  }
+}
+
+/** Streamed or, from a server or proxy that does not do that, all at once. */
+async function* textsOf(res: Response): AsyncGenerator<string> {
+  const isJson = (res.headers?.get('content-type') || '').toLowerCase().includes('application/json');
+  if (!isJson && typeof res.body?.getReader === 'function') yield* streamedTexts(res.body);
+  else yield textIn(await res.json().catch(() => null));
+}
+
+/** Collects the answer and tells `onDelta` about each piece, without what the model thinks to itself. */
+function collectAnswer({ profile, onDelta }: AiStreamOptions) {
+  const filter = profile.stripThinking !== false ? createThinkingTagFilter() : null;
+  let content = '';
+  const append = (piece: string): void => {
+    if (!piece) return;
+    content += piece;
+    onDelta?.(piece, content);
+  };
+  return {
+    add: (text: string): void => append(filter && text ? filter.push(text) : text),
+    end: (): void => append(filter?.flush() ?? ''),
+    content: (): string => content.trim()
+  };
+}
+
+function buildChatRequest({ profile, token, messages, temperature = 0.3, maxTokens = 2048, signal }: AiStreamOptions): RequestInit {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json' };
+  if (token.trim()) headers.Authorization = `Bearer ${token.trim()}`;
+  const body = JSON.stringify({ model: profile.model.trim(), messages, stream: true, temperature, max_tokens: maxTokens });
+  return { method: 'POST', headers, body, signal };
+}
+
 export async function streamAiChatCompletion(options: AiStreamOptions): Promise<AiStreamResult> {
+  const failed = (error: AiClientError, content = ''): AiStreamResult => ({ ok: false, content, error });
   const fetchFn = options.fetchImpl || globalThis.fetch;
-  if (typeof fetchFn !== 'function') {
-    return { ok: false, content: '', error: { code: 'invalid', message: 'fetch API unavailable' } };
-  }
+  if (typeof fetchFn !== 'function') return failed({ code: 'invalid', message: 'fetch API unavailable' });
   const baseUrl = options.profile.baseUrl.replace(/\/+$/, '');
-  const model = options.profile.model.trim();
-  if (!baseUrl || !model) {
-    return { ok: false, content: '', error: { code: 'invalid', message: 'Missing server URL or model ID' } };
-  }
+  if (!baseUrl || !options.profile.model.trim()) return failed({ code: 'invalid', message: 'Missing server URL or model ID' });
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Accept: 'text/event-stream, application/json'
-  };
-  if (options.token.trim()) {
-    headers.Authorization = `Bearer ${options.token.trim()}`;
-  }
-
-  const body = JSON.stringify({
-    model,
-    messages: options.messages,
-    stream: true,
-    ...(options.temperature !== undefined ? { temperature: options.temperature } : { temperature: 0.3 }),
-    ...(options.maxTokens !== undefined ? { max_tokens: options.maxTokens } : { max_tokens: 2048 })
-  });
-
-  const stripThinking = options.profile.stripThinking !== false;
-  const thinkFilter = stripThinking ? createThinkingTagFilter() : null;
-  let fullText = '';
-
-  const emitChunk = (rawText: string) => {
-    if (!rawText) return;
-    const clean = thinkFilter ? thinkFilter.push(rawText) : rawText;
-    if (clean) {
-      fullText += clean;
-      options.onDelta?.(clean, fullText);
-    }
-  };
-
+  const answer = collectAnswer(options);
   try {
-    const res = await fetchFn(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers,
-      body,
-      signal: options.signal
-    });
-
-    if (!res.ok) {
-      const errTxt = await res.text().catch(() => '');
-      return { ok: false, content: '', error: classifyHttpError(res.status, errTxt) };
-    }
-
-    const contentType = (res.headers?.get('content-type') || '').toLowerCase();
-
-    // Non-streaming JSON fallback (e.g. if server/proxy returns plain JSON)
-    if (contentType.includes('application/json') || !res.body || typeof res.body.getReader !== 'function') {
-      const json = (await res.json().catch(() => null)) as {
-        choices?: Array<{ message?: { content?: string }; text?: string }>;
-      } | null;
-      const msg = json?.choices?.[0]?.message?.content ?? json?.choices?.[0]?.text ?? '';
-      emitChunk(msg);
-      if (thinkFilter) {
-        const tail = thinkFilter.flush();
-        if (tail) {
-          fullText += tail;
-          options.onDelta?.(tail, fullText);
-        }
-      }
-      return { ok: true, content: fullText.trim() };
-    }
-
-    // Standard OpenAI SSE streaming
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let lineBuf = '';
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      lineBuf += decoder.decode(value, { stream: true });
-
-      let nlIdx: number;
-      while ((nlIdx = lineBuf.indexOf('\n')) !== -1) {
-        const rawLine = lineBuf.slice(0, nlIdx).trim();
-        lineBuf = lineBuf.slice(nlIdx + 1);
-        if (!rawLine || !rawLine.startsWith('data:')) continue;
-        const payload = rawLine.slice(5).trim();
-        if (payload === '[DONE]') continue;
-        try {
-          const parsed = JSON.parse(payload) as {
-            choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
-          };
-          const delta = parsed.choices?.[0]?.delta?.content ?? parsed.choices?.[0]?.message?.content ?? '';
-          if (delta) emitChunk(delta);
-        } catch {
-          // Ignore malformed keep-alive or partial SSE comments
-        }
-      }
-    }
-
-    if (thinkFilter) {
-      const tail = thinkFilter.flush();
-      if (tail) {
-        fullText += tail;
-        options.onDelta?.(tail, fullText);
-      }
-    }
-
-    return { ok: true, content: fullText.trim() };
-  } catch (err: any) {
-    if (err && err.name === 'AbortError') {
-      return { ok: false, content: fullText.trim(), error: { code: 'aborted', message: 'Cancelled' } };
-    }
-    return {
-      ok: false,
-      content: fullText.trim(),
-      error: { code: 'network', message: err?.message || 'Network or CORS error' }
-    };
+    const res = await fetchFn(`${baseUrl}/chat/completions`, buildChatRequest(options));
+    if (!res.ok) return failed(classifyHttpError(res.status, await res.text().catch(() => '')));
+    for await (const text of textsOf(res)) answer.add(text);
+    answer.end();
+    return { ok: true, content: answer.content() };
+  } catch (err) {
+    const error: AiClientError = isAbort(err)
+      ? { code: 'aborted', message: 'Cancelled' }
+      : { code: 'network', message: messageOf(err) || 'Network or CORS error' };
+    return failed(error, answer.content());
   }
 }

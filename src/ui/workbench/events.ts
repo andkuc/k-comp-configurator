@@ -4,7 +4,7 @@
 import { BASE_VB } from '../../core/constants';
 import type { Point2D } from '../../core/routing';
 import type { ViewBoxRect } from '../../types';
-import { $, must } from '../dom-utils';
+import { $, closestTo, must } from '../dom-utils';
 import {
   autoLayoutComponents, refitView, refreshTouchHitSizes, resetModulePositions, resetViewFit, scheduleTouchHitRefresh,
   showView, zoomAt, zoomToBoard
@@ -56,7 +56,13 @@ const CANVAS_THINGS = [
   '[data-dip]', '.ob-pcb-hit'
 ].join(', ');
 
-const isBackground = (e: Event): boolean => !(e.target instanceof Element && e.target.closest(CANVAS_THINGS));
+/** What starts something of its own when it is pressed: a wire, a part of the circuit, a switch, a button on a card. */
+const HAS_OWN_PRESS = [
+  '.wire-drag-handle', '.wire-seg-hit', '.circuit-card-group', '.circuit-pin-hit', '.circuit-wire-group', '[data-dip]',
+  '.comp-quick-btn', '.comp-quick-rotate'
+].join(', ');
+
+const isBackground = (e: Event): boolean => !closestTo(e, CANVAS_THINGS);
 
 /** A click on a board pin ends the wire that waits for one, a click elsewhere gives it up. Pins of the circuit do that themselves. */
 function endLink(link: PendingLink, target: EventTarget | null): void {
@@ -134,7 +140,7 @@ export function bindViewportAndDragEvents() {
   });
   touch = canvasTouch;
 
-  svg.addEventListener('wheel', (e: any) => {
+  svg.addEventListener('wheel', (e) => {
     e.preventDefault();
     canvasTouch.dismiss();
     const pt = clientToSvg(e.clientX, e.clientY);
@@ -207,8 +213,8 @@ export function bindViewportAndDragEvents() {
   });
 
   // Prevent iOS Safari native gesture hijack on the SVG workbench
-  svg.addEventListener('gesturestart', (e: any) => e.preventDefault(), { passive: false });
-  svg.addEventListener('gesturechange', (e: any) => e.preventDefault(), { passive: false });
+  svg.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  svg.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
 
   // Two-finger pinch (#86): touch pointers are tracked in the capture phase, before rewire handles and wire
   // segments stop the event, so the pinch also counts a first finger that started a drag there. A second finger
@@ -230,37 +236,23 @@ export function bindViewportAndDragEvents() {
   }, true);
 
   // Mouse and pen, delegated on #masterSvg: handles wires, rotation, card drag, and canvas pan
-  svg.addEventListener('pointerdown', (e: any) => {
+  svg.addEventListener('pointerdown', (e) => {
     appBus.emit('tooltip:hide');
 
-    if (e.button !== 0 || pinch || canvasDrags.active || isPanelResizing()) return;
+    if (e.button !== 0 || pinch || canvasDrags.active || isPanelResizing() || closestTo(e, HAS_OWN_PRESS)) return;
 
-    // 1. Wire drag handles, discrete circuit parts/pins/wires & draggable Manhattan wire segments take top priority
-    if (
-      e.target.closest('.wire-drag-handle') ||
-      e.target.closest('.wire-seg-hit') ||
-      e.target.closest('.circuit-card-group') ||
-      e.target.closest('.circuit-pin-hit') ||
-      e.target.closest('.circuit-wire-group') ||
-      e.target.closest('[data-dip]')
-    ) return;
-
-    // 1a. Quick +90° rotate button on card header
-    if (e.target.closest('.comp-quick-btn') || e.target.closest('.comp-quick-rotate')) return;
-
-    // 1b. Component mouse/touch-rotation handle
-    const rotEl = e.target.closest('.comp-rotate-handle');
-    if (rotEl) {
+    // 1. The knob that turns a module card
+    const turnedId = closestTo(e, '.comp-rotate-handle')?.getAttribute('data-inst-id');
+    if (turnedId) {
       e.preventDefault();
-      canvasDrags.begin(e, () => compRotateHandlers(e, rotEl.getAttribute('data-inst-id')));
+      canvasDrags.begin(e, () => compRotateHandlers(e, turnedId));
       return;
     }
 
     // 2. External component card drag-to-position
-    const cardEl = e.target.closest('.comp-card-svg');
-    const instId = cardEl && cardEl.getAttribute('data-inst-id');
-    if (instId) {
-      canvasDrags.begin(e, () => startCompDrag(e, instId));
+    const cardId = closestTo(e, '.comp-card-svg')?.getAttribute('data-inst-id');
+    if (cardId) {
+      canvasDrags.begin(e, () => startCompDrag(e, cardId));
       return;
     }
 

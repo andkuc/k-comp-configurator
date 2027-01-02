@@ -163,6 +163,7 @@ export function openOnboardInfo(obId: string): boolean {
 
   const unified = buildUnifiedInfoSections({
     compKey: obId,
+    setup: state,
     physicsGuide: physicsGuide || null,
     fallbackElectricalText: physicsGuide?.electrical || boardInfo.electrical || '',
     fallbackFacts,
@@ -223,7 +224,7 @@ export function openOnboardInfo(obId: string): boolean {
   }
 
   bodyEl.scrollTop = 0;
-  bindUnifiedInfoSectionEvents(bodyEl, obId, libText, unified.examplePlainCode);
+  bindUnifiedInfoSectionEvents(bodyEl, libText, unified.examplePlainCode);
 
   const docLink = $<HTMLAnchorElement>('#infoModalDocLink');
   if (docLink) {

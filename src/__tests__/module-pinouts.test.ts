@@ -12,7 +12,7 @@ import { getCompDef, getInstancePowerRail } from '../core/hardware';
 import { initI18n } from '../i18n';
 import { projectStore } from '../store';
 import { addComponent, setInstancePowerRail } from '../store/project';
-import { buildComponentApiCardHtml } from '../ui/api-browser';
+import { buildApiCardHtml } from '../ui/api-card';
 import { openComponentInfo } from '../ui/modals';
 import { renderDockedComponentsAndWires } from '../ui/workbench/component-cards';
 import { derive, state, useBoard } from './helpers/project-state';
@@ -228,7 +228,7 @@ describe('Modules without a driver', () => {
       for (const profile of getSupportedProfiles(board)) {
         state.codeProfile = profile.id;
         expect(getDriverCompat(id, board, profile.id), `${board.id} ${profile.id}`).toBe('unsupported');
-        const card = buildComponentApiCardHtml(id);
+        const card = String(buildApiCardHtml(state, id));
         expect(card).toContain('Not supported yet');
         expect(card).not.toMatch(/BETA|no driver yet/);
       }

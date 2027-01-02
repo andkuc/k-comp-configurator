@@ -30,7 +30,7 @@ import { projectStore } from '../../store';
 import type { BoardProfile, ComponentDef, ComponentPinSpec, PinSupplySpec } from '../../types';
 import { setHtml } from '../markup';
 import { getInfoDialogId, openInfoDialog } from './info-dialog';
-import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, type HardwareFactItem, type SignalFlowSpec } from './info-sections';
+import { bindUnifiedInfoSectionEvents, buildUnifiedInfoSections, listModuleFacts, type SignalFlowSpec } from './info-sections';
 import { openOnboardInfo } from './onboard-info';
 
 function updateInfoModalDocLink(def: ComponentDef | null | undefined): void {
@@ -348,16 +348,6 @@ export function openComponentInfo(compId: string): void {
       }
     : null;
 
-  const fallbackFacts: HardwareFactItem[] = [
-    { label: t('info.factInterface'), value: def.interface },
-    ...(def.i2cAddr
-      ? [{ label: t('info.factI2cAddr'), value: def.secondI2cAddr ? `${def.i2cAddr} (Alt: ${def.secondI2cAddr})` : def.i2cAddr }]
-      : []),
-    ...(def.voltage ? [{ label: t('info.factVoltage'), value: def.voltage }] : []),
-    { label: t('info.factCurrent'), value: `~${def.currentMa || 0} mA` },
-    ...(effectiveSram > 0 ? [{ label: t('info.factSram'), value: `~${effectiveSram} B` }] : [])
-  ];
-
   const legacyTips: string[] = [];
   const locMaxReason = tComp(def, 'maxReason');
   if (locMaxReason) {
@@ -383,9 +373,10 @@ export function openComponentInfo(compId: string): void {
 
   const unified = buildUnifiedInfoSections({
     compKey: def.id,
+    setup: state,
     physicsGuide: physicsGuide || null,
     fallbackElectricalText: elecText,
-    fallbackFacts,
+    fallbackFacts: listModuleFacts(def, effectiveSram),
     signalFlow,
     driverPack: activePack || null,
     activeDriver: activeDriver || null,
@@ -430,7 +421,7 @@ export function openComponentInfo(compId: string): void {
     ${unified.librarySectionHtml}`);
 
   bodyEl.scrollTop = 0;
-  bindUnifiedInfoSectionEvents(bodyEl, def.id, libText, unified.examplePlainCode);
+  bindUnifiedInfoSectionEvents(bodyEl, libText, unified.examplePlainCode);
 
   updateInfoModalDocLink(def);
 

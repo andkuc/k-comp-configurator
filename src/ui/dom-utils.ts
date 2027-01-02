@@ -22,6 +22,9 @@ export function must<T extends Element = HTMLElement>(sel: string): NoInfer<T> {
   return el;
 }
 
+/** The element for `sel` an event happened in, or `null`. */
+export const closestTo = (e: Event, sel: string): Element | null => (e.target instanceof Element ? e.target.closest(sel) : null);
+
 /** Lights up `hwId` on the board while mouse or pen is over `el`. A finger has no hover: its enter and leave come with
  *  the tap, which has an effect of its own (#95). */
 export function bindHwHover(el: Element, hwId: string): void {

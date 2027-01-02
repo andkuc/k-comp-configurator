@@ -8,212 +8,17 @@ import { state } from '../../store/state';
 import { getCleanProjectName } from '../../core/project-name';
 import { $, must } from '../dom-utils';
 import { openDialog } from '../layout/dialog';
-import { getCompDef, getDisplayLabel, getModeLabel, moduleRequires5vLogicWarning } from '../../core/hardware';
+import { getCompDef, getDisplayLabel, getModeLabel } from '../../core/hardware';
 import { setHtml } from '../markup';
 import { getCanvasDrawing, wireKeyOf } from '../workbench/canvas-drawing';
 import { takeCleanPicture } from '../workbench/clean-picture';
 import { t, tComp, tDipName, tOnboard, getLocale } from '../../i18n/index';
 import { carrierOf, getActiveOnboardVariant } from '../../boards';
 import { projectStore } from '../../store';
-import type { BoardProfile, DerivedWorkspace } from '../../types';
-import { buildSupplyBomLines } from './labsheet-supply';
-import { listJumperPins, listSupplyWires, listWiredPins, needsMotorSupply, pinDestination } from './labsheet-wires';
-
-function classifyWireColor(hex: string | undefined) {
-  const c = String(hex || '').toLowerCase();
-  if (c === '#ef4444' || c === '#dc2626' || c === '#f43f5e') return { key: 'red', dot: '#ef4444', i18n: 'print.wireColorRed' };
-  if (c === '#f97316' || c === '#fb923c' || c === '#ea580c') return { key: 'orange', dot: '#f97316', i18n: 'print.wireColorOrange' };
-  if (c === '#334155' || c === '#475569' || c === '#64748b' || c === '#1e293b' || c === '#78350f' || c === '#0f172a') return { key: 'dark', dot: '#334155', i18n: 'print.wireColorDark' };
-  if (c === '#eab308' || c === '#facc15' || c === '#fbbf24' || c === '#ca8a04') return { key: 'yellow', dot: '#eab308', i18n: 'print.wireColorYellow' };
-  if (c === '#10b981' || c === '#22c55e' || c === '#16a34a' || c === '#34d399') return { key: 'green', dot: '#10b981', i18n: 'print.wireColorGreen' };
-  return { key: 'blue', dot: '#0ea5e9', i18n: 'print.wireColorBlue' };
-}
-
-// Compute complete board-aware Bill of Materials (BOM) & physical Jumper Wire counts (M-F, M-M, F-F, Grove, colors)
-
-function buildBomData({ board, supplies }: DerivedWorkspace) {
-  const { rails, feeders } = getCanvasDrawing();
-  const isBaseDipBoard = board.capabilities.hasDipSwitches;
-  const carrierActive = Boolean(carrierOf(state));
-  const isStandaloneMaleHeader = !isBaseDipBoard && !carrierActive;
-
-  const baseBoardItem = isBaseDipBoard
-    ? {
-        qty: 1,
-        name: t('print.bomBaseBoard'),
-        spec: t('print.bomBaseSpec'),
-        source: t('print.bomBaseNote')
-      }
-    : {
-        qty: 1,
-        name: board.name,
-        spec: t('print.bomEspBaseSpec', {
-          voltage: board.electrical.logicVoltage,
-          flashMb: Math.round((board.electrical.flashBytes || 0) / 1048576),
-          psramMb: Math.round((board.electrical.psramBytes || 0) / 1048576)
-        }),
-        source: t('print.bomEspBaseNote')
-      };
-
-  const items: Array<{ qty: number; name: string; spec: string; source: string; isWire?: boolean }> = [baseBoardItem];
-
-  // Group active external modules by compId
-  const byComp = new Map();
-  for (const inst of state.active) {
-    byComp.set(inst.compId, (byComp.get(inst.compId) || 0) + 1);
-  }
-
-  let needsLevelShifter = false;
-  for (const [compId, qty] of byComp.entries()) {
-    const def = getCompDef(compId);
-    if (!def) continue;
-    if (moduleRequires5vLogicWarning(board, def)) needsLevelShifter = true;
-    let src = t('print.bomAssortment');
-    if (def.onboardWirelessSlot) src = t('print.bomOnboardSlot');
-    else if (def.protoArea) src = isBaseDipBoard ? t('print.bomProtoArea') : t('print.bomBreadboardMount');
-    items.push({
-      qty,
-      name: getDisplayLabel(def),
-      spec: `${def.name} (${def.voltage})`,
-      source: src
-    });
-  }
-
-  // Automatic accessory detection
-  if (needsLevelShifter) {
-    items.push({
-      qty: 1,
-      name: t('print.bomLevelShifter'),
-      spec: t('print.bomLevelShifterSpec'),
-      source: t('print.bomLevelShifterNote')
-    });
-  }
-  if (needsMotorSupply(state.active, getCompDef)) {
-    items.push({ qty: 1, name: t('print.bomBattery'), spec: t('print.bomBatterySpec'), source: t('print.bomBatteryNote') });
-  }
-  if (byComp.has('ad8232')) {
-    items.push({ qty: 1, name: t('print.bomElectrodes'), spec: t('print.bomElectrodesSpec'), source: t('print.bomElectrodesNote') });
-  }
-  const rfCnt = (byComp.get('rf433-tx') || 0) + (byComp.get('rf433-rx') || 0);
-  if (rfCnt > 0) {
-    items.push({ qty: rfCnt, name: t('print.bomAntenna'), spec: t('print.bomAntennaSpec'), source: t('print.bomAntennaNote') });
-  }
-  if (byComp.has('pn532')) {
-    items.push({ qty: 1, name: t('print.bomNfcTags'), spec: t('print.bomNfcTagsSpec'), source: t('print.bomNfcTagsNote') });
-  }
-  if (byComp.has('ir-rx')) {
-    items.push({ qty: 1, name: t('print.bomIrRemote'), spec: t('print.bomIrRemoteSpec'), source: t('print.bomIrRemoteNote') });
-  }
-
-  // Exact Jumper Wire Calculation (board- & carrier-aware: M-F, M-M, F-F, Grove)
-  let mfCount = 0;
-  let mmCount = 0;
-  let ffCount = 0;
-  let groveCount = 0;
-  const colorCounts = new Map();
-  const addColor = (hex: string | undefined): void => {
-    const bucket = classifyWireColor(hex);
-    if (!colorCounts.has(bucket.key)) colorCounts.set(bucket.key, { ...bucket, count: 0 });
-    colorCounts.get(bucket.key).count++;
-  };
-
-  // 0. Centered Breadboard Carrier (e.g. ESP32-S3 mounted on Breadboard)
-  if (carrierActive) {
-    items.push({
-      qty: 1,
-      name: t('print.bomCarrierBreadboard'),
-      spec: t('print.bomCarrierBreadboardSpec'),
-      source: t('print.bomCarrierBreadboardNote')
-    });
-    for (const cf of feeders) {
-      mmCount++;
-      addColor(cf.color);
-    }
-  }
-
-  // 1. K-Comp V2 onboard breadboard feeders & column bridges are always Male-Male jumpers
-  for (const rail of rails) {
-    mmCount++;
-    addColor(rail.color);
-    for (const _br of rail.bridges) {
-      mmCount++;
-      addColor(rail.color);
-    }
-  }
-
-  // 2. Module wires
-  for (const inst of state.active) {
-    const def = getCompDef(inst.compId);
-    if (!def || def.onboardWirelessSlot || (!def.pins.length && def.requiresDriver)) continue;
-
-    if (def.id === 'cardkb') {
-      groveCount++;
-      continue;
-    }
-
-    const moduleHasFemaleSocket = !!def.protoArea || def.id === 'sg90-180' || def.id === 'sg90-360';
-    for (const p of listJumperPins(def)) {
-      if (isStandaloneMaleHeader) {
-        // Standalone ESP32-S3 male pin headers: female-socket modules need M-F, male-pin breakouts need F-F
-        if (moduleHasFemaleSocket) mfCount++;
-        else ffCount++;
-      } else {
-        // Female headers (K-Comp V2) or Breadboard tie-points: female-socket modules need M-M, male breakouts need M-F
-        if (moduleHasFemaleSocket) mmCount++;
-        else mfCount++;
-      }
-      addColor(p.color);
-    }
-  }
-
-  if (mfCount > 0) {
-    items.push({
-      qty: mfCount,
-      name: t('print.bomJumperMf'),
-      spec: t('print.bomJumperMfSpec'),
-      source: t('print.bomJumperMfNote'),
-      isWire: true
-    });
-  }
-  if (mmCount > 0) {
-    items.push({
-      qty: mmCount,
-      name: t('print.bomJumperMm'),
-      spec: t('print.bomJumperMmSpec'),
-      source: t('print.bomJumperMmNote'),
-      isWire: true
-    });
-  }
-  if (ffCount > 0) {
-    items.push({
-      qty: ffCount,
-      name: t('print.bomJumperFf'),
-      spec: t('print.bomJumperFfSpec'),
-      source: t('print.bomJumperFfNote'),
-      isWire: true
-    });
-  }
-  if (groveCount > 0) {
-    items.push({
-      qty: groveCount,
-      name: t('print.bomGrove'),
-      spec: t('print.bomGroveSpec'),
-      source: t('print.bomGroveNote'),
-      isWire: true
-    });
-  }
-
-  const totalJumpers = mfCount + mmCount + ffCount;
-  return {
-    items: [...items, ...buildSupplyBomLines(state.circuit, supplies)],
-    mfCount,
-    mmCount,
-    ffCount,
-    groveCount,
-    totalJumpers,
-    colors: Array.from(colorCounts.values()).sort((a, b) => b.count - a.count)
-  };
-}
+import type { BoardProfile } from '../../types';
+import { listBomLines } from './labsheet-bom';
+import { buildJumperBarHtml, countJumpers, jumperTotalText } from './labsheet-jumpers';
+import { listSupplyWires, listWiredPins, pinDestination } from './labsheet-wires';
 
 /** The mode of a part that has several, like the OLED of the K-Comp V2. On other boards the logic level. */
 function describeVariant(board: BoardProfile): { label: string; value: string } {
@@ -240,11 +45,12 @@ export function openPrintStopSheet() {
 
   // The picture first: drawing the canvas works out the rails and feeders that the BOM counts
   const picture = takeCleanPicture();
-  const bom = buildBomData(derived);
-  const { rails, feeders, carrierHoles } = getCanvasDrawing();
+  const drawing = getCanvasDrawing();
+  const { rails, feeders, carrierHoles } = drawing;
+  const jumpers = countJumpers(state, board, drawing);
 
   // BOM Table Rows
-  const bomRowsHtml = bom.items.map((it) => html`
+  const bomRowsHtml = listBomLines(state, derived, jumpers).map((it) => html`
     <tr class="${it.isWire ? 'print-row-wire' : ''}">
       <td><span class="print-chk"></span></td>
       <td style="text-align:center;font-family:var(--mono);font-weight:800;">${it.qty}×</td>
@@ -252,32 +58,6 @@ export function openPrintStopSheet() {
       <td>${it.spec}</td>
       <td>${it.source}</td>
     </tr>`);
-
-  const splitParts: string[] = [];
-  if (bom.mfCount > 0) splitParts.push(`${bom.mfCount} M–F`);
-  if (bom.mmCount > 0) splitParts.push(`${bom.mmCount} M–M`);
-  if (bom.ffCount > 0) splitParts.push(`${bom.ffCount} F–F`);
-  const jumperKpiVal = bom.totalJumpers > 0
-    ? `${bom.totalJumpers}× (${splitParts.join(', ')})${bom.groveCount ? ` + ${bom.groveCount} Grove` : ''}`
-    : (bom.groveCount ? `${bom.groveCount}× Grove` : '0×');
-
-  const colorChipsHtml = bom.colors.length
-    ? html`<div class="print-wire-colors">${bom.colors.map((c) => html`
-        <span class="print-color-chip">
-          <span class="pin-dot" style="background:${c.dot}"></span>
-          <strong>${c.count}×</strong> ${t(c.i18n)}
-        </span>`)}</div>`
-    : '';
-
-  const breakdownStr = splitParts.length ? splitParts.join(' • ') : t('print.jumperBreakdown', { mf: bom.mfCount, mm: bom.mmCount });
-  const jumperSummaryHtml = html`
-    <div class="print-jumper-bar">
-      <div class="print-jumper-head">
-        <strong>🔌 ${bom.totalJumpers > 0 ? t('print.jumperSummary', { total: bom.totalJumpers }) : t('print.jumperNone')}</strong>
-        ${bom.totalJumpers > 0 ? html`<span class="print-jumper-split">${breakdownStr}${bom.groveCount ? html`${' '}${t('print.jumperGroveTag', { grove: bom.groveCount })}` : ''}</span>` : (bom.groveCount ? html`<span class="print-jumper-split">${t('print.jumperGroveTag', { grove: bom.groveCount })}</span>` : '')}
-      </div>
-      ${colorChipsHtml}
-    </div>`;
 
   // Section 2: Either K-Comp V2 DIP Switch Block S1 OR Board Configuration & Pin-Mux Summary (ESP32-S3 etc.)
   let section2Html: Html;
@@ -464,7 +244,7 @@ export function openPrintStopSheet() {
     <div class="print-meta-grid">
       <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiProject')}</div><div class="print-kpi-val">${getCleanProjectName(state) || t('print.kpiUntitled')}</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiBoard')}</div><div class="print-kpi-val">${board.name}</div></div>
-      <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiJumpers')}</div><div class="print-kpi-val">${jumperKpiVal}</div></div>
+      <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiJumpers')}</div><div class="print-kpi-val">${jumperTotalText(jumpers)}</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiCurrent')}</div><div class="print-kpi-val">~${current.total} mA / ${current.max} mA</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${t('print.kpiSram')}</div><div class="print-kpi-val">${sramPct}% (${formatRam(sramUsed)} / ${formatRam(board.electrical.sramBytes)})</div></div>
       <div class="print-kpi"><div class="print-kpi-lbl">${variant.label}</div><div class="print-kpi-val">${variant.value}</div></div>
@@ -492,7 +272,7 @@ export function openPrintStopSheet() {
         </thead>
         <tbody>${bomRowsHtml}</tbody>
       </table>
-      ${jumperSummaryHtml}
+      ${buildJumperBarHtml(jumpers)}
     </div>
 
     ${section2Html}

@@ -1,27 +1,21 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Interactive Library API & Functions Browser (Onboard A-Z -> External A-Z, Strict Accordion, Resizable Split)
-import { escapeHtml } from '../core/html';
-import { state } from '../store/state';
-import { copyOrSay } from './clipboard';
-import { $, bindHwHover, showToast } from './dom-utils';
-import { saveLayoutPrefs } from './chrome-prefs';
-import { capturePointer } from './input/pointer-capture';
-import { getCompDef, getDisplayLabel } from '../core/hardware';
-import { buildPatternContext } from '../core/code-blocks';
-import { highlightCppCode, highlightCppSignature } from '../core/codegen';
-import {
-  KCOMP_AVR_V2_PACK, getDriverById, getDriverForComponent,
-  getDriverPackForProfile, getLocalizedDriverEntry, getPortableApi, CATALOG,
-  isDriverPackL10nLoaded, loadDriverPackL10n, resolveDriverPdfLink
-} from '../catalog';
-import { boardOf, getActiveOnboardVariant } from '../boards';
-import { normalizeCodeProfile } from '../core/code-profiles';
-import { t, tOnboard, getLocale } from '../i18n/index';
-import { buildDriverCompatBadgeHtml, buildDriverStateBadgeHtml, buildPlainHeaderHtml } from './api-compat-badge';
+// The list of functions (ƒx API) above the code window: all libraries of the design, or all there are, with a search. What they
+// offer comes from api-entries.ts, the buttons that copy it from api-rows.ts.
+import { boardOf } from '../boards';
+import { isDriverPackL10nLoaded, loadDriverPackL10n } from '../catalog';
+import { html, type Html } from '../core/html';
+import { getLocale, t } from '../i18n/index';
 import { projectStore } from '../store';
 import { appBus } from '../store/bus';
-import type { ApiPhase, BoardProfile, CodeProfileId, ComponentDef, DriverLoopContract, DriverSpec } from '../types';
+import { state } from '../store/state';
+import { buildDriverCompatBadgeHtml } from './api-compat-badge';
+import { libraryPackOf, listApiEntries, searchApiEntries, type ApiEntry } from './api-entries';
+import { bindApiCopyButtons, buildApiHeaderHtml, buildApiRowsHtml, buildLoopBadgeHtml } from './api-rows';
+import { saveLayoutPrefs } from './chrome-prefs';
+import { $, bindHwHover, closestTo } from './dom-utils';
+import { capturePointer } from './input/pointer-capture';
+import { setHtml } from './markup';
 
 let isOpen = false;
 let showsAll = false;
@@ -37,490 +31,127 @@ export function closeApiDrawer(): void {
   $('#apiCodeResizer')?.classList.add('hidden');
 }
 
-interface ApiBrowserEntry {
-  key: string; group: 'onboard' | 'external'; title: string; sub: string; header: string; verified: boolean;
-  macros: string[]; fields: string[]; functions: Array<{ sig: string; call: string; phase?: ApiPhase; desc?: Record<string, string | undefined> }>;
-  loopContract: DriverLoopContract | null; pdfLink: { url: string; filename: string } | null;
-}
-function mapDriverPhaseToUiPhase(phase: string): ApiPhase {
-  if (phase === 'init' || phase === 'callback') return 'setup';
-  if (phase === 'update') return 'service';
-  if (phase === 'read') return 'input';
-  return phase === 'config' ? 'config' : 'output';
-}
+const buildPdfLinkHtml = ({ pdfLink }: ApiEntry): Html | null => pdfLink && html`
+  <a class="api-pdf-link" href="${pdfLink.url}" target="_blank" rel="noopener" title="${t('info.docsOpenTitle', { file: pdfLink.filename })}" aria-label="${pdfLink.filename}">📄</a>`;
 
-function extractStructFields(driver: DriverSpec): string[] {
-  const fields: string[] = [];
-  for (const tp of (driver.api?.types || [])) {
-    if (tp.kind !== 'struct' || !Array.isArray(tp.fields)) continue;
-    for (const raw of tp.fields) {
-      const m = /([a-zA-Z_][a-zA-Z0-9_]*)\s*;?\s*$/.exec(String(raw).trim());
-      if (m) fields.push(m[1]);
-    }
-  }
-  return fields;
+function buildEntryHtml(entry: ApiEntry): Html {
+  const isExpanded = expandedKey === entry.key;
+  return html`
+    <div class="api-comp-card ${isExpanded && 'is-open'}">
+      <div class="api-comp-head" data-api-toggle="${entry.key}">
+        <span class="api-caret" aria-hidden="true">${isExpanded ? '▾' : '▸'}</span>
+        <span class="api-comp-title">${entry.title}</span>
+        ${buildApiHeaderHtml(entry.key, entry.header)}
+        ${buildPdfLinkHtml(entry)}
+        ${buildLoopBadgeHtml(entry.loopContract)}
+        ${buildDriverCompatBadgeHtml(entry.key, entry.verified, boardOf(state))}
+        <span class="api-fn-count">${entry.functions.length}</span>
+      </div>
+      ${isExpanded && html`<div class="api-comp-body">${buildApiRowsHtml(entry)}</div>`}
+    </div>`;
 }
 
-function resolvePackApiEntry(compKey: string, board: BoardProfile, profileId: CodeProfileId, lang: string) {
-  const activePack = getDriverPackForProfile(profileId, board.mcu, board.defaultDriverPackId);
-  const pack = activePack || (profileId === 'generic-scaffold' ? KCOMP_AVR_V2_PACK : null);
-  if (!pack) return null;
-  const ob = board.onboardPeripherals.find((o) => o.id === compKey);
-  const activeVariant = ob ? getActiveOnboardVariant(ob, state.onboardVariants) : null;
-  const preferredId = activeVariant?.driverId || ob?.driverId;
-  const driver = (preferredId ? getDriverById(preferredId, pack.packId) : null)
-    || (activePack ? getDriverForComponent(compKey, profileId, board.mcu, board.defaultDriverPackId) : null)
-    || (pack.drivers.find((d) => d.componentIds.includes(compKey)) ?? null);
-  if (!driver) return null;
-  const drvL10n = getLocalizedDriverEntry(pack.packId, driver.driverId, lang);
+const buildGroupHtml = (title: string, entries: ApiEntry[]): Html | null => (entries.length > 0 ? html`
+  <div class="api-group">
+    <div class="cb-pal-group-lbl">${title}</div>
+    ${entries.map(buildEntryHtml)}
+  </div>` : null);
 
-  const functions = (driver.api?.functions || []).map((fn) => {
-    const fnDoc = drvL10n?.apiDocs?.[fn.name];
-    let descText = fnDoc?.desc || '';
-    if (fnDoc?.returns) {
-      descText = descText ? `${descText} • ${fnDoc.returns}` : fnDoc.returns;
-    }
-    return {
-      sig: fn.sig.replace(/;\s*$/, ''),
-      call: fn.call.endsWith(';') || pack.language === 'python' ? fn.call : `${fn.call};`,
-      phase: mapDriverPhaseToUiPhase(fn.phase),
-      desc: { [lang]: descText, en: descText }
-    };
-  });
-
-  const compat = driver.compatByMcu[board.mcu.id];
-  return {
-    pack,
-    driver,
-    header: driver.entrypoint,
-    verified: compat === 'verified' || (!compat && driver.targets.includes(board.mcu.id)),
-    macros: [...(driver.api?.macros || [])],
-    fields: extractStructFields(driver),
-    functions,
-    loopContract: driver.loopContract,
-    pdfLink: resolveDriverPdfLink(pack, driver, lang)
-  };
-}
-
-function buildLoopCadenceBadgeHtml(loopContract: DriverLoopContract | null | undefined): string {
-  if (!loopContract || !loopContract.required || !loopContract.updateFn || !loopContract.maxPeriodMs) {
-    return '';
-  }
-  const lbl = t('info.loopCadenceBadge', { fn: loopContract.updateFn, ms: loopContract.maxPeriodMs });
-  return `<span class="api-compat-badge is-beta" title="${escapeHtml(lbl)}">⏱ ${escapeHtml(lbl)}</span>`;
-}
-
-function getLocalizedDesc(descObj: Record<string, string | undefined> | null | undefined): string {
-  if (!descObj) return '';
-  const lang = getLocale();
-  return descObj[lang] || descObj.en || '';
-}
-
-function extractSigParamNames(sig: string): string[] {
-  const m = String(sig || '').match(/\(([^)]*)\)/);
-  if (!m) return [];
-  const names: string[] = [];
-  for (const raw of m[1].split(',')) {
-    const clean = raw.replace(/=[\s\S]*$/, '').replace(/\[[\s\S]*\]$/, '').trim();
-    if (!clean || clean === 'void') continue;
-    const toks = clean.split(/[\s*&]+/).filter(Boolean);
-    const last = toks[toks.length - 1];
-    if (last && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(last) && !/^[A-Z][A-Z0-9_]{2,}$/.test(last)) {
-      names.push(last);
-    }
-  }
-  return names;
-}
-
-// Formats API description text so constants, variables/params, pins, functions, types & hex values
-// render in the same monospace font and syntax-highlighting palette as the Code window.
-export function formatApiDescription(text: string, sig: string, entry?: { fields?: string[]; macros?: string[] } | null): string {
-  if (!text) return '';
-  const sigParams = new Set(extractSigParamNames(sig));
-  const structFields = new Set((entry && entry.fields) ? entry.fields : []);
-  const entryMacros = new Set((entry && entry.macros) ? entry.macros : []);
-
-  // Combined ordered tokenizer (native regex literal, zero lookbehind for universal browser support)
-  const tokenRe = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\b[a-zA-Z_][a-zA-Z0-9_]*\([^()]*\))|(\b[a-zA-Z0-9_]+\.h\b)|(\b0x[0-9a-fA-F]+\b)|(\b(?:[A-Z][A-Z0-9]*_[A-Z0-9_]+(?:\.\.\.|…)?|PROGMEM|HIGH|LOW|OFF|ON)(?![a-zA-Z0-9_]))|((?:~D(?:3|5|6|9|10|11)|\bD(?:1[0-3]|[0-9])|\bA[0-5]|\bS1-[1-8]|\bVIN[+\-−]|\bLO[+\-−]|\b(?:GND|VCC|SDA|SCL|SCK|DT|RX|TX))(?![a-zA-Z0-9_]))|(\.[a-zA-Z_][a-zA-Z0-9_]*)|(\b(?:true|false|void|bool|uint8_t|uint16_t|uint32_t|int8_t|int16_t|int32_t|size_t|float_t|float|double|char|byte|long|int|uint|ulong)\b)|(\b(?:BMI160Data|GPSData|GPSCardinal|AS7343Data|GY302Mode|joystickState|GridRenderCallback|GridCursorCallback|[A-Za-z][A-Za-z0-9_]*_t)\b)|(\b[a-zA-Z_][a-zA-Z0-9_]*\b)/g;
-
-  // Common plain English/German words that happen to be short param names: only highlight in param context
-  const ambiguousWords = new Set([
-    'x', 'y', 'w', 'h', 'r', 'c', 'k', 'id', 'pin', 'mode', 'speed', 'state', 'time', 'data',
-    'text', 'value', 'color', 'size', 'start', 'final', 'enable', 'enabled', 'invert', 'dim',
-    'angle', 'ratio', 'slot', 'hours', 'type', 'row', 'col', 'rows', 'cols', 'array', 'buffer',
-    'length', 'notes', 'durations', 'duration', 'intensity', 'samples', 'address', 'buttons',
-    'wheel', 'cycles', 'trim', 'percent', 'bitmap', 'callback', 'valid', 'clear', 'signal'
-  ]);
-
-  let out = '';
-  let lastIdx = 0;
-  let m;
-
-  while ((m = tokenRe.exec(text)) !== null) {
-    const idx = m.index;
-    const raw = m[0];
-    if (idx > lastIdx) out += escapeHtml(text.slice(lastIdx, idx));
-
-    let wrapped = null;
-    if (m[1]) {
-      wrapped = `<code class="api-inline-code tok-str">${escapeHtml(raw)}</code>`;
-    } else if (m[2]) {
-      wrapped = `<code class="api-inline-code">${highlightCppCode(raw)}</code>`;
-    } else if (m[3]) {
-      wrapped = `<code class="api-inline-code tok-hdr">${escapeHtml(raw)}</code>`;
-    } else if (m[4]) {
-      wrapped = `<code class="api-inline-code tok-num">${escapeHtml(raw)}</code>`;
-    } else if (m[5]) {
-      // Avoid styling standalone German/English "ON"/"OFF" unless in parenthetical/macro context
-      if ((raw === 'ON' || raw === 'OFF') && !/[\(\/:\-]\s*$/.test(text.slice(Math.max(0, idx - 6), idx)) && !/^\s*[\)\/]/.test(text.slice(idx + raw.length, idx + raw.length + 4)) && !/S1-\d\s+$/.test(text.slice(Math.max(0, idx - 6), idx))) {
-        wrapped = null;
-      } else {
-        wrapped = `<code class="api-inline-code tok-const">${escapeHtml(raw)}</code>`;
-      }
-    } else if (m[6]) {
-      wrapped = `<code class="api-inline-code tok-pin">${escapeHtml(raw)}</code>`;
-    } else if (m[7]) {
-      const prevCh = idx > 0 ? text[idx - 1] : '';
-      if (!/[a-zA-Z0-9_]/.test(prevCh)) {
-        wrapped = `<code class="api-inline-code tok-var">${escapeHtml(raw)}</code>`;
-      }
-    } else if (m[8]) {
-      wrapped = `<code class="api-inline-code tok-kw">${escapeHtml(raw)}</code>`;
-    } else if (m[9]) {
-      wrapped = `<code class="api-inline-code tok-type">${escapeHtml(raw)}</code>`;
-    } else if (m[10]) {
-      const before = text.slice(Math.max(0, idx - 14), idx);
-      const after = text.slice(idx + raw.length, idx + raw.length + 10);
-
-      if (entryMacros.has(raw)) {
-        wrapped = `<code class="api-inline-code tok-const">${escapeHtml(raw)}</code>`;
-      } else if (/^(?:x|y)[0-2]$/.test(raw) || /^[a-z]+[A-Z][a-zA-Z0-9]*$/.test(raw) || /^[a-z][a-z0-9]*_[a-z0-9_]+$/.test(raw)) {
-        // Unambiguous camelCase (cellW, offsetX, rxPin, seaLevel, gainReg) or snake_case (time_ms, is_valid, pm2_5, sensor_type) or coords x0/y1
-        wrapped = `<code class="api-inline-code tok-var">${escapeHtml(raw)}</code>`;
-      } else if (sigParams.has(raw) || structFields.has(raw)) {
-        if (!ambiguousWords.has(raw)) {
-          // Unambiguous parameter/field names like addr1, addr2, baud, freq, func, rx, tx, mA, bpm, deg, lat1, lon1
-          wrapped = `<code class="api-inline-code tok-var">${escapeHtml(raw)}</code>`;
-        } else {
-          // Highlight common-word param names when in clear parameter-doc or struct-list position:
-          // e.g. "• speed:", "• x, y:", "at speed (", "for time_ms", "in samples", "(valid, latitude, ...)", "um x, y"
-          const isSingleChar = raw.length === 1;
-          const bulletDef = /(?:•|,|\/|\()\s*$/.test(before) && /^\s*(?::|,|\/|\)|is\b|ist\b|është\b)/.test(after);
-          const pairList = /\b(?:um|von|for|with|mit|over|über|mbi|into|in|aus|from|under|unter|bei|at|te|als|set|sets)\s+$/.test(before) && !isSingleChar;
-          const afterCommaInParens = /\([^)]*$/.test(before) && /^[,\)]/.test(after.trim()) && !isSingleChar;
-          if (bulletDef || pairList || afterCommaInParens) {
-            wrapped = `<code class="api-inline-code tok-var">${escapeHtml(raw)}</code>`;
-          }
-        }
-      }
-    }
-
-    out += wrapped || escapeHtml(raw);
-    lastIdx = tokenRe.lastIndex;
-  }
-
-  if (lastIdx < text.length) out += escapeHtml(text.slice(lastIdx));
-  return out;
-}
-
-/** The functions of what the design uses, or of everything there is. */
-function resolveApiEntries(showAll: boolean): ApiBrowserEntry[] {
-  const { activeOnboardIds } = buildPatternContext(state, projectStore.getDerived());
-
-  const loc = getLocale();
-  const byTitleAlpha = (a: ApiBrowserEntry, b: ApiBrowserEntry): number => a.title.localeCompare(b.title, loc, { sensitivity: 'base', numeric: true });
-
-  // 1. Onboard Peripherals FIRST (sorted A-Z by localized title)
-  const board = boardOf(state);
-  const profileId = normalizeCodeProfile(state.codeProfile, board);
-  const obEntries: ApiBrowserEntry[] = [];
-  const obSource = board.onboardPeripherals || [];
-  for (const ob of obSource) {
-    if (!showAll && !activeOnboardIds.has(ob.id)) continue;
-    const packHit = resolvePackApiEntry(ob.id, board, profileId, loc);
-    const api = packHit ? null : getPortableApi(ob.id);
-    if (!packHit && !api) continue;
-    const activeVariant = getActiveOnboardVariant(ob, state.onboardVariants);
-    const hdr = packHit
-      ? packHit.header
-      : ((activeVariant?.isLowMemory && api?.headerPaged) ? api.headerPaged : (api?.header || ''));
-    obEntries.push({
-      key: ob.id,
-      group: 'onboard',
-      title: tOnboard(board, ob, 'name'),
-      sub: ob.pinInfo || '',
-      header: hdr,
-      verified: packHit ? packHit.verified : api?.verified !== false,
-      macros: packHit ? packHit.macros : (api?.macros || []),
-      fields: packHit ? packHit.fields : (api?.fields || []),
-      functions: packHit ? packHit.functions : (api?.functions || []),
-      loopContract: packHit?.loopContract || null,
-      pdfLink: packHit?.pdfLink || null
-    });
-
-    if (ob.id === 'onboard_oled' && (showAll || activeOnboardIds.has(ob.id) || state.codeBlocks.some((b) => b.type === 'kcomp_oled_grid'))) {
-      const gridPack = resolvePackApiEntry('oled_grid', board, profileId, loc);
-      const gridApi = gridPack ? null : getPortableApi('oled_grid');
-      if (gridPack || gridApi) {
-        obEntries.push({
-          key: 'oled_grid',
-          group: 'onboard',
-          title: t('cb.kcomp_oled_grid.name'),
-          sub: 'OLED 0.96"',
-          header: gridPack ? gridPack.header : (gridApi?.header || ''),
-          verified: gridPack ? gridPack.verified : true,
-          macros: gridPack ? gridPack.macros : (gridApi?.macros || []),
-          fields: gridPack ? gridPack.fields : (gridApi?.fields || []),
-          functions: gridPack ? gridPack.functions : (gridApi?.functions || []),
-          loopContract: gridPack?.loopContract || null,
-          pdfLink: gridPack?.pdfLink || null
-        });
-      }
-    }
-  }
-  obEntries.sort(byTitleAlpha);
-
-  // 2. External Modules SECOND (sorted A-Z by localized title)
-  const extEntries: ApiBrowserEntry[] = [];
-  const seenComp = new Set<string>();
-  const extList: ComponentDef[] = showAll
-    ? CATALOG.components
-    : state.active.map((i) => getCompDef(i.compId)).filter((d): d is ComponentDef => Boolean(d));
-
-  for (const def of extList) {
-    if (seenComp.has(def.id)) continue;
-    seenComp.add(def.id);
-    const packHit = resolvePackApiEntry(def.id, board, profileId, loc);
-    const api = packHit ? null : getPortableApi(def.id);
-    if (!packHit && !api) continue;
-    extEntries.push({
-      key: def.id,
-      group: 'external',
-      title: getDisplayLabel(def),
-      sub: def.name,
-      header: packHit ? packHit.header : (api?.header || ''),
-      verified: packHit ? packHit.verified : api?.verified !== false,
-      macros: packHit ? packHit.macros : (api?.macros || []),
-      fields: packHit ? packHit.fields : (api?.fields || []),
-      functions: packHit ? packHit.functions : (api?.functions || []),
-      loopContract: packHit?.loopContract || null,
-      pdfLink: packHit?.pdfLink || null
-    });
-  }
-  extEntries.sort(byTitleAlpha);
-
-  return [...obEntries, ...extEntries];
-}
-
-async function copyTextWithFeedback(text: string, btnEl: HTMLElement | null, toastLabel: string): Promise<void> {
-  if (!await copyOrSay(text)) return;
-  if (btnEl) {
-    btnEl.classList.add('is-copied');
-    const tag = btnEl.querySelector('.api-copy-tag');
-    if (tag) tag.textContent = '✓';
-    setTimeout(() => {
-      btnEl.classList.remove('is-copied');
-      if (tag) tag.textContent = '📋';
-    }, 1150);
-  }
-  showToast(t('api.toastCopied', { item: toastLabel }));
-}
-
-export function renderApiBrowserUI() {
-  const btn = $('#btnToggleApiDrawer');
-  const badge = $('#apiCountBadge');
-  const drawer = $('#apiRefDrawer');
-  const resizer = $('#apiCodeResizer');
-  if (!drawer) return;
-
-  if (badge) {
-    const activeApiCount = resolveApiEntries(false).length;
-    badge.textContent = String(activeApiCount);
-    badge.classList.toggle('hidden', activeApiCount === 0);
-  }
-  if (btn) {
-    btn.classList.toggle('is-open', isOpen);
-    btn.setAttribute('aria-expanded', String(isOpen));
-  }
-  drawer.classList.toggle('hidden', !isOpen);
-  if (resizer) resizer.classList.toggle('hidden', !isOpen);
-  if (!isOpen) return;
-
-  const activeBoard = boardOf(state);
-  const activeProfile = normalizeCodeProfile(state.codeProfile, activeBoard);
-  const activePack = getDriverPackForProfile(activeProfile, activeBoard.mcu, activeBoard.defaultDriverPackId)
-    || (activeProfile === 'generic-scaffold' ? KCOMP_AVR_V2_PACK : null);
-  const activeLoc = getLocale();
-  const needsPackL10n = Boolean(activePack && !isDriverPackL10nLoaded(activePack.packId, activeLoc));
-
-  if (activePack && needsPackL10n) {
-    drawer.innerHTML = `<div class="api-empty" style="padding:14px;">${escapeHtml(t('common.loading'))}</div>`;
-    void loadDriverPackL10n(activePack.packId, activeLoc).then(() => {
-      if (isOpen) renderApiBrowserUI();
-    });
-    return;
-  }
-
-  const q = search.trim().toLowerCase();
-  const entries = resolveApiEntries(showsAll);
-
-  const filtered: ApiBrowserEntry[] = entries.map((e): ApiBrowserEntry | null => {
-    if (!q) return e;
-    const headMatch = `${e.title} ${e.sub} ${e.header}`.toLowerCase().includes(q);
-    const matchedFns = headMatch
-      ? e.functions
-      : e.functions.filter((f) => `${f.sig} ${f.call} ${getLocalizedDesc(f.desc)}`.toLowerCase().includes(q));
-    const matchedMacros = headMatch
-      ? e.macros
-      : e.macros.filter((m) => m.toLowerCase().includes(q));
-    const matchedFields = headMatch
-      ? e.fields
-      : e.fields.filter((fl) => fl.toLowerCase().includes(q));
-    if (!matchedFns.length && !matchedMacros.length && !matchedFields.length) return null;
-    return { ...e, functions: matchedFns, macros: matchedMacros, fields: matchedFields };
-  }).filter((e): e is ApiBrowserEntry => e !== null);
-
-  if (!filtered.some((e) => e.key === expandedKey)) expandedKey = null;
-
-  const renderGroup = (grpKey: string, items: ApiBrowserEntry[]): string => {
-    if (!items.length) return '';
-    const cards = items.map((e) => {
-      const isExpanded = expandedKey === e.key;
-      const isStdHeader = e.header.endsWith('.h');
-      const includeStmt = isStdHeader ? `#include <${e.header}>` : '';
-
-      const fnsHtml = e.functions.map((f, idx) => `
-        <button type="button"
-                class="api-fn-row"
-                data-api-copy-key="${escapeHtml(e.key)}"
-                data-api-fn-idx="${idx}"
-                title="${escapeHtml(t('api.clickCopyHint'))}">
-          <div class="api-fn-top">
-            <span class="api-phase api-phase-${escapeHtml(f.phase || 'output')}">${escapeHtml(t(`api.phase.${f.phase || 'output'}`))}</span>
-            <code class="api-fn-sig">${highlightCppSignature(f.sig)}</code>
-            <span class="api-copy-tag" aria-hidden="true">📋</span>
-          </div>
-          <div class="api-fn-desc">${formatApiDescription(getLocalizedDesc(f.desc), f.sig, e)}</div>
-        </button>`).join('');
-
-      const fieldsHtml = (e.fields && e.fields.length) ? `
-        <div class="api-macros-row">
-          <span class="api-macros-lbl tok-kw">struct:</span>
-          ${e.fields.map((fl) => `<button type="button" class="api-macro-chip api-field-chip" data-api-macro=".${escapeHtml(fl)}" title="${escapeHtml(t('api.clickCopyMacro'))}"><span class="tok-var">.${escapeHtml(fl)}</span></button>`).join('')}
-        </div>` : '';
-      const macrosHtml = e.macros.length ? `
-        <div class="api-macros-row">
-          <span class="api-macros-lbl tok-prep">#define:</span>
-          ${e.macros.map((m) => `<button type="button" class="api-macro-chip" data-api-macro="${escapeHtml(m)}" title="${escapeHtml(t('api.clickCopyMacro'))}">${highlightCppSignature(m)}</button>`).join('')}
-        </div>` : '';
-
-      return `
-        <div class="api-comp-card ${isExpanded ? 'is-open' : ''}">
-          <div class="api-comp-head" data-api-toggle="${escapeHtml(e.key)}">
-            <span class="api-caret" aria-hidden="true">${isExpanded ? '▾' : '▸'}</span>
-            <span class="api-comp-title">${escapeHtml(e.title)}</span>
-            ${includeStmt
-              ? `<button type="button" class="api-hdr-chip" data-api-inc="${escapeHtml(includeStmt)}" title="${escapeHtml(t('api.clickCopyInclude'))}"><span class="tok-hdr">&lt;${escapeHtml(e.header)}&gt;</span></button>`
-              : buildPlainHeaderHtml(e.key, e.header)}
-            ${e.pdfLink
-              ? `<a class="api-pdf-link" href="${escapeHtml(e.pdfLink.url)}" target="_blank" rel="noopener" title="${escapeHtml(t('info.docsOpenTitle', { file: e.pdfLink.filename }))}" aria-label="${escapeHtml(e.pdfLink.filename)}">📄</a>`
-              : ''}
-            ${buildLoopCadenceBadgeHtml(e.loopContract)}
-            ${buildDriverCompatBadgeHtml(e.key, e.verified, activeBoard)}
-            <span class="api-fn-count">${e.functions.length}</span>
-          </div>
-          ${isExpanded ? `<div class="api-comp-body">${fnsHtml}${fieldsHtml}${macrosHtml}</div>` : ''}
-        </div>`;
-    }).join('');
-
-    return `
-      <div class="api-group">
-        <div class="cb-pal-group-lbl">${escapeHtml(t(grpKey))}</div>
-        ${cards}
-      </div>`;
-  };
-
-  const obItems = filtered.filter((e) => e.group === 'onboard');
-  const extItems = filtered.filter((e) => e.group === 'external');
-
-  // Onboard alphabetical FIRST, then External alphabetical SECOND
-  const bodyHtml = filtered.length
-    ? `${renderGroup('api.groupOnboard', obItems)}${renderGroup('api.groupExternal', extItems)}`
-    : `<div class="api-empty">${escapeHtml(t('api.noMatches'))}</div>`;
-
-  drawer.innerHTML = `
+function buildDrawerHtml(entries: ApiEntry[]): Html {
+  const ofGroup = (group: ApiEntry['group']): ApiEntry[] => entries.filter((entry) => entry.group === group);
+  return html`
     <div class="api-drawer-bar">
-      <input id="apiSearchInput" class="api-search-input" type="search" value="${escapeHtml(search)}" placeholder="${escapeHtml(t('api.searchPlaceholder'))}" autocomplete="off" />
-      <button type="button" id="btnApiScope" class="btn btn-ghost btn-sm api-scope-btn ${showsAll ? 'is-all' : ''}" title="${escapeHtml(t('api.scopeTitle'))}">
-        ${escapeHtml(showsAll ? t('api.scopeAll') : t('api.scopeActive'))}
+      <input id="apiSearchInput" class="api-search-input" type="search" value="${search}" placeholder="${t('api.searchPlaceholder')}" autocomplete="off" />
+      <button type="button" id="btnApiScope" class="btn btn-ghost btn-sm api-scope-btn ${showsAll && 'is-all'}" title="${t('api.scopeTitle')}">
+        ${t(showsAll ? 'api.scopeAll' : 'api.scopeActive')}
       </button>
     </div>
-    <div class="api-drawer-hint">${escapeHtml(t('api.drawerHint'))}</div>
-    <div class="api-list">${bodyHtml}</div>`;
+    <div class="api-drawer-hint">${t('api.drawerHint')}</div>
+    <div class="api-list">
+      ${buildGroupHtml(t('api.groupOnboard'), ofGroup('onboard'))}
+      ${buildGroupHtml(t('api.groupExternal'), ofGroup('external'))}
+      ${entries.length === 0 && html`<div class="api-empty">${t('api.noMatches')}</div>`}
+    </div>`;
+}
 
-  const inp = drawer.querySelector<HTMLInputElement>('#apiSearchInput');
-  inp?.addEventListener('input', () => {
-    search = inp.value;
-    const pos = inp.selectionStart;
-    renderApiBrowserUI();
-    const nextInp = $<HTMLInputElement>('#apiSearchInput');
-    nextInp?.focus();
-    nextInp?.setSelectionRange(pos, pos);
-  });
+/** Lights up the part on the canvas. */
+function flashPart(key: string): void {
+  const onboardId = key === 'oled_grid' ? 'onboard_oled' : key;
+  if (onboardId.startsWith('onboard_')) {
+    appBus.emit('target:flash', { onboardId });
+    return;
+  }
+  const inst = state.active.find((i) => i.compId === key);
+  if (inst) appBus.emit('target:flash', { instanceId: inst.instanceId, panIfOffscreen: true });
+}
 
+function toggleEntry(key: string): void {
+  expandedKey = expandedKey === key ? null : key;
+  renderApiBrowserUI();
+  if (expandedKey) flashPart(expandedKey);
+}
+
+function searchFor(field: HTMLInputElement): void {
+  const caret = field.selectionStart;
+  search = field.value;
+  renderApiBrowserUI();
+  const drawnAnew = $<HTMLInputElement>('#apiSearchInput');
+  drawnAnew?.focus();
+  drawnAnew?.setSelectionRange(caret, caret);
+}
+
+function bindDrawer(drawer: HTMLElement): void {
+  const field = drawer.querySelector<HTMLInputElement>('#apiSearchInput');
+  field?.addEventListener('input', () => searchFor(field));
   drawer.querySelector('#btnApiScope')?.addEventListener('click', () => {
     showsAll = !showsAll;
     renderApiBrowserUI();
   });
-
-  // Strict single-open accordion + bidirectional hardware spotlight on hover/open
   drawer.querySelectorAll<HTMLElement>('[data-api-toggle]').forEach((head) => {
-    const key = head.dataset.apiToggle || '';
+    const key = head.dataset.apiToggle ?? '';
     bindHwHover(head, key);
-    head.addEventListener('click', (ev: any) => {
-      if (ev.target.closest('[data-api-inc]') || ev.target.closest('.api-pdf-link')) return;
-      const willOpen = expandedKey !== key;
-      expandedKey = willOpen ? key : null;
-      renderApiBrowserUI();
-      if (willOpen) {
-        const obKey = key === 'oled_grid' ? 'onboard_oled' : key;
-        if (obKey.startsWith('onboard_')) {
-          appBus.emit('target:flash', { onboardId: obKey });
-        } else {
-          const inst = state.active.find((i) => i.compId === key);
-          if (inst) appBus.emit('target:flash', { instanceId: inst.instanceId, panIfOffscreen: true });
-        }
-      }
-    });
+    // The header file and the PDF in the head do something of their own
+    head.addEventListener('click', (e) => { if (!closestTo(e, 'button, a')) toggleEntry(key); });
   });
-
-  drawer.querySelectorAll<HTMLElement>('[data-api-inc]').forEach((btnInc) => {
-    btnInc.addEventListener('click', (ev: any) => {
-      ev.stopPropagation();
-      const inc = btnInc.dataset.apiInc || '';
-      void copyTextWithFeedback(inc, btnInc, inc);
-    });
-  });
-
-  const entryMap = new Map(filtered.map((e) => [e.key, e]));
-  drawer.querySelectorAll<HTMLElement>('[data-api-copy-key]').forEach((row) => {
-    row.addEventListener('click', () => {
-      const ent = entryMap.get(row.dataset.apiCopyKey || '');
-      const fn = ent && ent.functions[parseInt(row.dataset.apiFnIdx || '', 10)];
-      if (!fn) return;
-      const shortName = fn.sig.split('(')[0].trim().split(/\s+/).pop() + '()';
-      void copyTextWithFeedback(fn.call, row, shortName);
-    });
-  });
-
-  drawer.querySelectorAll<HTMLElement>('[data-api-macro]').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      const mac = chip.dataset.apiMacro || '';
-      void copyTextWithFeedback(mac, chip, mac);
-    });
-  });
+  bindApiCopyButtons(drawer);
 }
 
+/** The button of the list, and how many libraries the design has. */
+function syncToggle(): void {
+  const btn = $('#btnToggleApiDrawer');
+  btn?.classList.toggle('is-open', isOpen);
+  btn?.setAttribute('aria-expanded', String(isOpen));
+  const badge = $('#apiCountBadge');
+  if (!badge) return;
+  const count = listApiEntries(state, projectStore.getDerived(), false).length;
+  badge.textContent = String(count);
+  badge.classList.toggle('hidden', count === 0);
+}
+
+export function renderApiBrowserUI(): void {
+  const drawer = $('#apiRefDrawer');
+  if (!drawer) return;
+  syncToggle();
+  drawer.classList.toggle('hidden', !isOpen);
+  $('#apiCodeResizer')?.classList.toggle('hidden', !isOpen);
+  if (!isOpen) return;
+
+  const pack = libraryPackOf(state);
+  if (pack && !isDriverPackL10nLoaded(pack.packId, getLocale())) {
+    setHtml(drawer, html`<div class="api-empty" style="padding:14px;">${t('common.loading')}</div>`);
+    void loadDriverPackL10n(pack.packId, getLocale()).then(() => { if (isOpen) renderApiBrowserUI(); });
+    return;
+  }
+  const entries = searchApiEntries(listApiEntries(state, projectStore.getDerived(), showsAll), search);
+  if (!entries.some((entry) => entry.key === expandedKey)) expandedKey = null;
+  setHtml(drawer, buildDrawerHtml(entries));
+  bindDrawer(drawer);
+}
+
+const MIN_DRAWER_PX = 110;
+const MIN_CODE_PX = 100;
+
+/** The bar between the list and the code window. */
 function bindApiResizer(): void {
   const resizer = $('#apiCodeResizer');
   const drawer = $('#apiRefDrawer');
@@ -530,7 +161,7 @@ function bindApiResizer(): void {
   /** Where the pointer and the drawer were when the drag began. */
   let resizing: { startY: number; startH: number } | null = null;
 
-  resizer.addEventListener('pointerdown', (e: any) => {
+  resizer.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     resizing = { startY: e.clientY, startH: drawer.getBoundingClientRect().height };
     resizer.classList.add('dragging');
@@ -538,18 +169,14 @@ function bindApiResizer(): void {
     capturePointer(resizer, e.pointerId);
   });
 
-  window.addEventListener('pointermove', (e: any) => {
+  window.addEventListener('pointermove', (e) => {
     if (!resizing) return;
-    const tabRect = tabCode.getBoundingClientRect();
-    const drawerRect = drawer.getBoundingClientRect();
-    const minH = 110;
-    const minCodeH = 100;
-    const maxH = Math.max(minH, Math.round(tabRect.bottom - drawerRect.top - minCodeH - 22));
-    const newH = Math.max(minH, Math.min(maxH, Math.round(resizing.startH + (e.clientY - resizing.startY))));
-    document.documentElement.style.setProperty('--api-drawer-h', `${newH}px`);
+    const room = tabCode.getBoundingClientRect().bottom - drawer.getBoundingClientRect().top - MIN_CODE_PX - 22;
+    const wanted = Math.min(Math.round(room), Math.round(resizing.startH + e.clientY - resizing.startY));
+    document.documentElement.style.setProperty('--api-drawer-h', `${Math.max(MIN_DRAWER_PX, wanted)}px`);
   });
 
-  const endResize = () => {
+  const endResize = (): void => {
     if (!resizing) return;
     resizing = null;
     resizer.classList.remove('dragging');
@@ -560,153 +187,11 @@ function bindApiResizer(): void {
   window.addEventListener('pointercancel', endResize);
 }
 
-export function bindApiBrowserEvents() {
+export function bindApiBrowserEvents(): void {
   bindApiResizer();
-  const btn = $('#btnToggleApiDrawer');
-  if (!btn) return;
-  btn.addEventListener('click', () => {
+  $('#btnToggleApiDrawer')?.addEventListener('click', () => {
     isOpen = !isOpen;
     $('#codeBlocksActive')?.classList.toggle('is-collapsed-empty', isOpen && state.codeBlocks.length === 0);
     renderApiBrowserUI();
-  });
-}
-
-// Reusable expandable library reference card (functions, struct fields, #define macros & #include)
-// Used inside the Component Info popup with identical formatting & click-to-copy behavior as ƒx API
-export function buildComponentApiCardHtml(compKey: string): string {
-  const board = boardOf(state);
-  const profileId = normalizeCodeProfile(state.codeProfile, board);
-  const lang = getLocale();
-  const packHit = resolvePackApiEntry(compKey, board, profileId, lang);
-  const api = packHit ? null : getPortableApi(compKey);
-  if (!packHit && !api) {
-    const activePack = getDriverPackForProfile(profileId, board.mcu, board.defaultDriverPackId);
-    if (activePack) {
-      return `<div class="info-api-hint">${escapeHtml(t('info.driverPackFallback', { pack: activePack.packId }))}</div>`;
-    }
-    return '';
-  }
-
-  const entry = {
-    key: compKey,
-    header: packHit ? packHit.header : (api?.header || ''),
-    verified: packHit ? packHit.verified : api?.verified !== false,
-    macros: packHit ? packHit.macros : (api?.macros || []),
-    fields: packHit ? packHit.fields : (api?.fields || []),
-    functions: packHit ? packHit.functions : (api?.functions || []),
-    loopContract: packHit?.loopContract || null
-  };
-  const isStdHeader = entry.header.endsWith('.h');
-  const includeStmt = isStdHeader ? `#include <${entry.header}>` : '';
-
-  const fnsHtml = entry.functions.map((f, idx) => `<button type="button" class="api-fn-row" data-info-api-fn="${idx}" title="${escapeHtml(t('api.clickCopyHint'))}">
-      <div class="api-fn-top">
-        <span class="api-phase api-phase-${escapeHtml(f.phase || 'output')}">${escapeHtml(t(`api.phase.${f.phase || 'output'}`))}</span>
-        <code class="api-fn-sig">${highlightCppSignature(f.sig)}</code>
-        <span class="api-copy-tag" aria-hidden="true">📋</span>
-      </div>
-      <div class="api-fn-desc">${formatApiDescription(getLocalizedDesc(f.desc), f.sig, entry)}</div>
-    </button>`).join('');
-
-  const fieldsHtml = entry.fields.length ? `
-    <div class="api-macros-row">
-      <span class="api-macros-lbl tok-kw">struct:</span>
-      ${entry.fields.map((fl) => `<button type="button" class="api-macro-chip api-field-chip" data-info-api-macro=".${escapeHtml(fl)}" title="${escapeHtml(t('api.clickCopyMacro'))}"><span class="tok-var">.${escapeHtml(fl)}</span></button>`).join('')}
-    </div>` : '';
-
-  const macrosHtml = entry.macros.length ? `
-    <div class="api-macros-row">
-      <span class="api-macros-lbl tok-prep">#define:</span>
-      ${entry.macros.map((m) => `<button type="button" class="api-macro-chip" data-info-api-macro="${escapeHtml(m)}" title="${escapeHtml(t('api.clickCopyMacro'))}">${highlightCppSignature(m)}</button>`).join('')}
-    </div>` : '';
-
-  const extraCnt = entry.fields.length + entry.macros.length;
-  const countLabel = extraCnt > 0
-    ? `${entry.functions.length} ƒx · ${extraCnt} #`
-    : `${entry.functions.length} ƒx`;
-
-  return `
-    <div class="api-comp-card info-api-card" data-info-api-card="${escapeHtml(compKey)}">
-      <div class="api-comp-head info-api-head" role="button" tabindex="0" aria-expanded="false" data-info-api-toggle="1">
-        <span class="api-caret" aria-hidden="true">▸</span>
-        <span class="api-comp-title">${escapeHtml(t('info.apiExpandLabel'))}</span>
-        ${includeStmt
-          ? `<button type="button" class="api-hdr-chip" data-info-api-inc="${escapeHtml(includeStmt)}" title="${escapeHtml(t('api.clickCopyInclude'))}"><span class="tok-hdr">&lt;${escapeHtml(entry.header)}&gt;</span></button>`
-          : buildPlainHeaderHtml(entry.key, entry.header)}
-        ${buildLoopCadenceBadgeHtml(entry.loopContract)}
-        ${buildDriverStateBadgeHtml(entry.key, entry.verified)}
-        <span class="api-fn-count">${escapeHtml(countLabel)}</span>
-      </div>
-      <div class="api-comp-body info-api-body hidden">
-        <div class="info-api-hint">${escapeHtml(t('api.drawerHint'))}</div>
-        ${fnsHtml}${fieldsHtml}${macrosHtml}
-      </div>
-    </div>`;
-}
-
-export function bindComponentApiCardEvents(containerEl: HTMLElement | null, compKey: string): void {
-  if (!containerEl) return;
-  const board = boardOf(state);
-  const profileId = normalizeCodeProfile(state.codeProfile, board);
-  const lang = getLocale();
-  const packHit = resolvePackApiEntry(compKey, board, profileId, lang);
-  const api = packHit ? null : getPortableApi(compKey);
-  if (!packHit && !api) return;
-
-  const card = containerEl.querySelector(`[data-info-api-card="${compKey}"]`);
-  if (!card) return;
-  const head = card.querySelector('[data-info-api-toggle]');
-  const body = card.querySelector('.info-api-body');
-  const caret = card.querySelector('.api-caret');
-
-  const toggleCard = () => {
-    if (!body) return;
-    const willOpen = body.classList.contains('hidden');
-    body.classList.toggle('hidden', !willOpen);
-    card.classList.toggle('is-open', willOpen);
-    if (head) head.setAttribute('aria-expanded', String(willOpen));
-    if (caret) caret.textContent = willOpen ? '▾' : '▸';
-    if (willOpen) {
-      setTimeout(() => { card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 30);
-    }
-  };
-
-  if (head && body) {
-    head.addEventListener('click', (ev: any) => {
-      if (ev.target.closest('[data-info-api-inc]')) return;
-      toggleCard();
-    });
-    head.addEventListener('keydown', (ev: any) => {
-      if (ev.target.closest('[data-info-api-inc]')) return;
-      if (ev.key === 'Enter' || ev.key === ' ') {
-        ev.preventDefault();
-        toggleCard();
-      }
-    });
-  }
-
-  card.querySelectorAll<HTMLElement>('[data-info-api-inc]').forEach((btnInc) => {
-    btnInc.addEventListener('click', (ev: any) => {
-      ev.stopPropagation();
-      const inc = btnInc.dataset.infoApiInc || '';
-      void copyTextWithFeedback(inc, btnInc, inc);
-    });
-  });
-
-  const fns = (packHit ? packHit.functions : api?.functions) || [];
-  card.querySelectorAll<HTMLElement>('[data-info-api-fn]').forEach((row) => {
-    row.addEventListener('click', () => {
-      const fn = fns[parseInt(row.dataset.infoApiFn || '', 10)];
-      if (!fn) return;
-      const shortName = fn.sig.split('(')[0].trim().split(/\s+/).pop() + '()';
-      void copyTextWithFeedback(fn.call, row, shortName);
-    });
-  });
-
-  card.querySelectorAll<HTMLElement>('[data-info-api-macro]').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      const mac = chip.dataset.infoApiMacro || '';
-      void copyTextWithFeedback(mac, chip, mac);
-    });
   });
 }

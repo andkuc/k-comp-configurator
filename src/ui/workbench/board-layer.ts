@@ -16,13 +16,13 @@ import { canvasSelection } from '../../store/canvas-selection';
 import { canvasDrags } from './canvas-drag';
 import { findCard } from './canvas-drawing';
 import { isClickIgnored } from './click-guard';
-import { getBoardPicture, getOnboardFlashRect } from './shared';
+import { createSvgEl, getBoardPicture, getOnboardFlashRect } from './shared';
 import { panToComponent, refreshTouchHitSizes } from './layout';
 import { setTouchTarget } from '../input/touch-model';
 import { bindCanvasInfo } from './info-tip';
 import { bindBoardPinInfo } from './pin-info';
 import { onboardBlockedText } from '../onboard-text';
-import type { DerivedWorkspace, FlashTargetOptions } from '../../types';
+import type { BoardProfile, DerivedWorkspace, FlashTargetOptions } from '../../types';
 import { toggleDipSwitch, toggleOnboardComponent } from '../../store/project';
 
 export function mountBoardSvg(svgText: string): void {
@@ -34,7 +34,7 @@ export function mountBoardSvg(svgText: string): void {
   mount.innerHTML = '';
   mount.setAttribute('transform', `translate(${geom.tx}, ${geom.ty}) scale(${geom.scale})`);
 
-  const styleEl = svgRoot.querySelector<any>('style');
+  const styleEl = svgRoot.querySelector('style');
   if (styleEl) mount.appendChild(document.importNode(styleEl, true));
 
   const carrierBaseG = document.createElementNS(SVG_NS, 'g');
@@ -45,7 +45,8 @@ export function mountBoardSvg(svgText: string): void {
   mount.appendChild(carrierActiveG);
   buildCarrierBreadboardLayer(state, carrierBaseG);
 
-  const boardGroup = svgRoot.querySelector<any>('#kcomp-board-root');
+  const boardGroup = svgRoot.querySelector('#kcomp-board-root');
+  if (!boardGroup) throw new Error(`The picture of ${board.id} has no #kcomp-board-root`);
   const imported = document.importNode(boardGroup, true);
   mount.appendChild(imported);
 
@@ -55,7 +56,7 @@ export function mountBoardSvg(svgText: string): void {
 
   imported.querySelectorAll('[data-dip]').forEach((el: Element) => {
     const toggle = (): void => toggleDipSwitch(parseInt(el.getAttribute('data-dip') || '0', 10));
-    el.addEventListener('click', (e: any) => {
+    el.addEventListener('click', (e) => {
       e.stopPropagation();
       toggle();
     });
@@ -82,7 +83,7 @@ export function mountBoardSvg(svgText: string): void {
     r.setAttribute('height', String(z.h));
     r.setAttribute('rx', String(z.rx));
     r.setAttribute('style', `--ob-accent:${z.accent}`);
-    r.addEventListener('click', (e: any) => {
+    r.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!isClickIgnored() && !canvasDrags.active) toggleOnboardComponent(z.id);
     });
@@ -289,99 +290,75 @@ export function flashTarget(opts: FlashTargetOptions = {}): void {
   }
 }
 
-export function updateBoardSvgState({ board, dipStates, onboardStates, pinOccupancy, pendingPins }: DerivedWorkspace): void {
+/** A pin that takes no wire: the board needs it itself, or one of its parts has it. */
+const TAKEN_PIN = {
+  blocked: { ring: '#ef4444', cross: '#fecaca', fill: 'rgba(127, 29, 29, 0.72)' },
+  onboard: { ring: '#f59e0b', cross: '#fde68a', fill: 'rgba(120, 53, 15, 0.68)' }
+} as const;
+
+type At = Readonly<{ x: number; y: number }>;
+const pinRing = ({ x, y }: At, attrs: Record<string, string>): SVGElement => createSvgEl('circle', { cx: x, cy: y, ...attrs });
+
+function takenPinMarks(pt: At, by: keyof typeof TAKEN_PIN): SVGElement[] {
+  const { ring, cross, fill } = TAKEN_PIN[by];
+  const [left, right] = [(pt.x - 1.9).toFixed(1), (pt.x + 1.9).toFixed(1)];
+  const [top, bottom] = [(pt.y - 1.9).toFixed(1), (pt.y + 1.9).toFixed(1)];
+  return [
+    pinRing(pt, { r: '4.1', fill, stroke: ring, 'stroke-width': '1.2', 'pointer-events': 'none' }),
+    createSvgEl('path', {
+      d: `M ${left} ${top} L ${right} ${bottom} M ${right} ${top} L ${left} ${bottom}`,
+      stroke: cross, 'stroke-width': '1.25', 'stroke-linecap': 'round', 'pointer-events': 'none'
+    })
+  ];
+}
+
+const wantedPinMark = (pt: At): SVGElement =>
+  pinRing(pt, { r: '6.8', fill: 'none', stroke: '#fbbf24', 'stroke-dasharray': '2.5,2', class: 'pin-needs-free' });
+
+const freePinMark = (pt: At): SVGElement => pinRing(pt, {
+  r: '3.8', fill: 'rgba(34, 197, 94, 0.14)', stroke: '#22c55e', 'stroke-width': '1.3', opacity: '0.88', 'pointer-events': 'none'
+});
+
+/** Which pins are free, and what has the others. A pin with the wire of a module gets its dot from `modulePinDots()`. */
+function pinStatusMarks({ board, pinOccupancy, pendingPins }: DerivedWorkspace): SVGElement[] {
+  const wantedPins = new Set(pendingPins.flatMap((pp) => pp.eligibleOnboard.map((c) => c.id)));
+  return Object.entries(board.pins).flatMap(([bpId, pt]) => {
+    if (!pt.signalPin) return [];
+    const { claim, onboard, isFree } = pinOccupancy[bpId];
+    if (claim) return [];
+    if (pt.blocked) return takenPinMarks(pt, 'blocked');
+    if (onboard) return [...takenPinMarks(pt, 'onboard'), ...(wantedPins.has(bpId) ? [wantedPinMark(pt)] : [])];
+    return isFree ? [freePinMark(pt)] : [];
+  });
+}
+
+/** The ends of the module wires. Those of the selected module stand out. */
+function modulePinDots(board: BoardProfile): SVGElement[] {
+  const selectedId = canvasSelection.moduleId();
+  return state.active.flatMap((inst) => {
+    const def = getCompDef(inst.compId);
+    if (!def || def.onboardWirelessSlot) return [];
+    const isFocused = !selectedId || selectedId === inst.instanceId;
+    return def.pins.flatMap((p) => {
+      const pt = board.pins[inst.pinMap[p.id] ?? ''];
+      return pt ? [pinRing(pt, {
+        r: isFocused ? '3.4' : '2.4', fill: p.color || '#38bdf8', stroke: '#ffffff', 'stroke-width': isFocused ? '1.1' : '0.6',
+        opacity: isFocused ? '0.95' : '0.35', 'pointer-events': 'none'
+      })] : [];
+    });
+  });
+}
+
+export function updateBoardSvgState(derived: DerivedWorkspace): void {
   const boardEl = getBoardPicture();
   if (!boardEl) return;
 
-  for (const d of dipStates) {
-    const slider = boardEl.querySelector<any>(`#dip-s1-${d.id}`);
-    if (!slider) continue;
-    slider.setAttribute('y', d.on ? '0.5' : '7.5');
-    slider.setAttribute('fill', d.on ? '#ffffff' : (d.forcedOff ? '#fde047' : '#fca5a5'));
+  for (const d of derived.dipStates) {
+    const slider = boardEl.querySelector(`#dip-s1-${d.id}`);
+    slider?.setAttribute('y', d.on ? '0.5' : '7.5');
+    slider?.setAttribute('fill', d.on ? '#ffffff' : (d.forcedOff ? '#fde047' : '#fca5a5'));
   }
+  for (const [id, { isOn }] of Object.entries(derived.onboardStates)) boardEl.querySelector(`#ob-hl-${id}`)?.classList.toggle('active', isOn);
 
-  for (const [id, { isOn }] of Object.entries(onboardStates)) boardEl.querySelector(`#ob-hl-${id}`)?.classList.toggle('active', isOn);
-
-  const hl = boardEl.querySelector<any>('#kcomp-pin-highlights');
-  if (!hl) return;
-  hl.innerHTML = '';
-
-  const wantedPins = new Set(pendingPins.flatMap((pp) => pp.eligibleOnboard.map((c) => c.id)));
-
-  const drawPinCross = (pt: { x: number; y: number }, ringCol: string, crossCol: string, fillCol: string): void => {
-    const r = document.createElementNS(SVG_NS, 'circle');
-    r.setAttribute('cx', String(pt.x));
-    r.setAttribute('cy', String(pt.y));
-    r.setAttribute('r', '4.1');
-    r.setAttribute('fill', fillCol);
-    r.setAttribute('stroke', ringCol);
-    r.setAttribute('stroke-width', '1.2');
-    r.setAttribute('pointer-events', 'none');
-    hl.appendChild(r);
-
-    const xPath = document.createElementNS(SVG_NS, 'path');
-    xPath.setAttribute('d', `M ${(pt.x - 1.9).toFixed(1)} ${(pt.y - 1.9).toFixed(1)} L ${(pt.x + 1.9).toFixed(1)} ${(pt.y + 1.9).toFixed(1)} M ${(pt.x + 1.9).toFixed(1)} ${(pt.y - 1.9).toFixed(1)} L ${(pt.x - 1.9).toFixed(1)} ${(pt.y + 1.9).toFixed(1)}`);
-    xPath.setAttribute('stroke', crossCol);
-    xPath.setAttribute('stroke-width', '1.25');
-    xPath.setAttribute('stroke-linecap', 'round');
-    xPath.setAttribute('pointer-events', 'none');
-    hl.appendChild(xPath);
-  };
-
-  for (const [bpId, pt] of Object.entries(board.pins)) {
-    if (!pt.signalPin) continue;
-    const { claim, onboard, isFree } = pinOccupancy[bpId];
-    if (claim) continue; // External connected wire dot drawn below
-
-    if (pt.blocked) {
-      drawPinCross(pt, '#ef4444', '#fecaca', 'rgba(127, 29, 29, 0.72)');
-    } else if (onboard) {
-      drawPinCross(pt, '#f59e0b', '#fde68a', 'rgba(120, 53, 15, 0.68)');
-      if (wantedPins.has(bpId)) {
-        const pulse = document.createElementNS(SVG_NS, 'circle');
-        pulse.setAttribute('cx', String(pt.x));
-        pulse.setAttribute('cy', String(pt.y));
-        pulse.setAttribute('r', '6.8');
-        pulse.setAttribute('fill', 'none');
-        pulse.setAttribute('stroke', '#fbbf24');
-        pulse.setAttribute('stroke-dasharray', '2.5,2');
-        pulse.setAttribute('class', 'pin-needs-free');
-        hl.appendChild(pulse);
-      }
-    } else if (isFree) {
-      const freeRing = document.createElementNS(SVG_NS, 'circle');
-      freeRing.setAttribute('cx', String(pt.x));
-      freeRing.setAttribute('cy', String(pt.y));
-      freeRing.setAttribute('r', '3.8');
-      freeRing.setAttribute('fill', 'rgba(34, 197, 94, 0.14)');
-      freeRing.setAttribute('stroke', '#22c55e');
-      freeRing.setAttribute('stroke-width', '1.3');
-      freeRing.setAttribute('opacity', '0.88');
-      freeRing.setAttribute('pointer-events', 'none');
-      hl.appendChild(freeRing);
-    }
-  }
-
-  const selectedId = canvasSelection.moduleId();
-  for (const inst of state.active) {
-    const def = getCompDef(inst.compId);
-    if (!def || def.onboardWirelessSlot) continue;
-    const isFocused = !selectedId || selectedId === inst.instanceId;
-    for (const p of def.pins) {
-      const bpId = inst.pinMap[p.id];
-      if (!bpId) continue;
-      const pt = board.pins[bpId];
-      if (!pt) continue;
-      const c = document.createElementNS(SVG_NS, 'circle');
-      c.setAttribute('cx', String(pt.x));
-      c.setAttribute('cy', String(pt.y));
-      c.setAttribute('r', isFocused ? '3.4' : '2.4');
-      c.setAttribute('fill', p.color || '#38bdf8');
-      c.setAttribute('stroke', '#ffffff');
-      c.setAttribute('stroke-width', isFocused ? '1.1' : '0.6');
-      c.setAttribute('opacity', isFocused ? '0.95' : '0.35');
-      c.setAttribute('pointer-events', 'none');
-      hl.appendChild(c);
-    }
-  }
+  boardEl.querySelector('#kcomp-pin-highlights')?.replaceChildren(...pinStatusMarks(derived), ...modulePinDots(derived.board));
 }

@@ -364,9 +364,6 @@ describe('Driver-Pack Header Integrity & Offline SSOT Gate (#44)', () => {
       if (m) {
         expect(validPackHeaders.has(m[1]), `Unknown portableApi header "${m[1]}" for ${key}`).toBe(true);
       }
-      if (entry.headerPaged) {
-        expect(validPackHeaders.has(entry.headerPaged), `Unknown headerPaged "${entry.headerPaged}" for ${key}`).toBe(true);
-      }
     }
 
     for (const pack of packs) {
