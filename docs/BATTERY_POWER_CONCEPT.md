@@ -354,7 +354,7 @@ src/ui/circuit/supply-actions.ts       what the buttons of the card do, one undo
 catalog/modules/<id>/module.json       "supply" at a pin and "motor" at a module: limits and currents from the data sheet
 src/core/power/module-loads.ts         module pins on nets of the circuit → loads of a source; motors behind a driver
 src/core/power/own-supply.ts           which source suits a module, and where it joins; module pins follow the circuit
-src/core/power/own-supply-nets.ts      voltage and current of the net, for the Shield
+src/core/power/lead-nets.ts            what the nets of a lead carry, for the Shield: the current, and to servos and motors the voltage
 src/core/circuit/module-supply-ops.ts  adds and wires the battery, common GND, connector on the Shield
 src/core/hardware/supply-nets.ts       connects a module pin to a net and back, one place for all ways to do it
 src/ui/inspector/module-supply.ts      the line in the module card

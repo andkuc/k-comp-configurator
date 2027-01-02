@@ -75,12 +75,10 @@ export function computeUsbCurrent(design: Design, supplyLoads: ReadonlyArray<Sup
   return { total: sum, lines };
 }
 
-/** The board pins that modules hang on. */
-export const listModulePinIds = ({ active }: Pick<Design, 'active'>): string[] => active.flatMap((inst) => Object.values(inst.pinMap ?? {}).filter((id) => id !== null));
-
 /** Batteries and adapters of the circuit, judged with the estimated current of the board (`boardMa`) and of the modules on them. */
 export function computeSupplies(design: Design, boardMa: number, loads: ReadonlyArray<SupplyLoad>): SupplyStatus[] {
-  return computeSupplyStatuses(boardOf(design), design.circuit, boardMa, listModulePinIds(design), loads);
+  const modulePinIds = design.active.flatMap((inst) => Object.values(inst.pinMap ?? {}).filter((id) => id !== null));
+  return computeSupplyStatuses(boardOf(design), design.circuit, boardMa, modulePinIds, loads);
 }
 
 /** Current and its limit: those of the source that feeds the board (`ref`), otherwise those of USB. A second supply never counts. */

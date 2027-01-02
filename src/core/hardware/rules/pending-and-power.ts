@@ -53,7 +53,7 @@ export const usbPowerBudgetRule: HardwareConstraintRule = {
     const largest = cur.lines.filter((l) => l.target).sort((a, b) => b.amount - a.amount)[0];
     return [{
       critical: true,
-      text: t('warn.usbPower', { total: cur.total, max: maxMa, name: largest?.label ?? '', ma: largest?.amount ?? 0 }),
+      text: t('warn.usbPower', { total: cur.total, max: maxMa }),
       quickActions: ownSupplyAction(ctx.design.active),
       target: largest ? { ...largest.target, panIfOffscreen: true } : null
     }];
