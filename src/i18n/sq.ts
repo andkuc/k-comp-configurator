@@ -41,8 +41,6 @@ const locale: LocaleDefinition = {
     'menu.exportSvg': 'Eksporto vizatimin e montimit (SVG)',
     'menu.svgLib': 'Biblioteka SVG',
 
-    'cors.lead': 'Modaliteti lokal i skedarëve u bllokua nga shfletuesi:',
-    'cors.body': 'Hape përmes HTTP (<code>python3 -m http.server 8000</code>) ose në GitHub Pages që skedarët SVG & JSON të ngarkohen.',
 
     'catalog.searchPlaceholder': 'Kërko sensorë & aktuatorë…',
     'catalog.groupAria': 'Mënyra e grupimit të komponentëve',
@@ -2136,6 +2134,19 @@ const locale: LocaleDefinition = {
     'placement.rotate': 'Rrotullo 90°',
     'placement.placedMobile': '{name} u vendos – cilësimet janë te pamja „Lidhjet“',
     'placement.openSettings': 'Cilësimet',
+    'error.title': 'Diçka shkoi keq',
+    'error.body': 'Ky është gabim i aplikacionit dhe jo i yti. Nëse tani diçka duket gabim, ringarko faqen.',
+    'error.partTitle': 'Një pjesë e aplikacionit nuk u ngarkua',
+    'error.partBody': 'Kontrollo lidhjen dhe provo përsëri. Nëse kjo nuk ndihmon, ringarko faqen.',
+    'error.startTitle': 'Aplikacioni nuk u nis siç duhet',
+    'error.startBody': 'Kontrollo lidhjen dhe ringarko faqen.',
+    'error.draftSafe': 'Drafti yt është i ruajtur në këtë shfletues.',
+    'error.saveFirst': 'Ruaje më parë projektin si skedar që të mos humbasë asgjë.',
+    'error.saveFailed': 'Projekti nuk u ruajt dot.',
+    'error.withoutDraft': 'Nis pa draftin',
+    'error.copyDetails': 'Kopjo detajet',
+    'error.details': 'Detajet (nuk dërgohet asgjë)',
+    'error.report': 'detajet e gabimit',
   },
   categories: {
     'All': 'Të gjitha',

@@ -210,7 +210,7 @@ describe('#92 short mode (phone in landscape, ≤ 500 px high and < 1024 px wide
   it('places every child of <body> that takes part in the layout', () => {
     const FLOATING = /(?:^|\s)(?:modal|toast-region)(?:\s|$)/;
     const inFlow = Array.from(document.body.children).filter((el) => !['SCRIPT', 'STYLE', 'TEMPLATE'].includes(el.tagName) && !FLOATING.test(el.className));
-    expect(inFlow.length).toBeGreaterThanOrEqual(6);
+    expect(inFlow.length).toBeGreaterThanOrEqual(5);
     for (const el of inFlow) {
       const own = [...el.classList].filter((c) => c !== 'hidden').map((c) => `.${c}`).join('');
       expect(at(`html body ${el.tagName.toLowerCase()}${own}`, 'grid-area', [844, 390]), own).not.toBeNull();

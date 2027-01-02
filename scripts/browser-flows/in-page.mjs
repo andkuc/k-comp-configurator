@@ -30,6 +30,12 @@ export function readMessage() {
   return message.classList.contains('hidden') ? null : message.textContent;
 }
 
+export function readErrorBox() {
+  const box = document.getElementById('errorBox');
+  if (box.classList.contains('hidden')) return null;
+  return { title: box.querySelector('strong').textContent, text: box.querySelector('p').textContent, report: box.querySelector('pre').textContent };
+}
+
 export function readTooltip() {
   const tooltip = document.getElementById('boardTooltip');
   return tooltip.classList.contains('hidden') ? null : tooltip.querySelector('strong')?.textContent ?? null;

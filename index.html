@@ -74,10 +74,6 @@
     </div>
   </header>
 
-  <div id="corsBanner" class="cors-banner hidden">
-    <strong data-i18n="cors.lead">Local file mode blocked by browser:</strong> <span data-i18n-html="cors.body">Serve over HTTP (<code>python3 -m http.server 8000</code>) or host on GitHub Pages so external SVGs &amp; JSON can load.</span>
-  </div>
-
   <div id="workspaceBanner" class="mobile-banner hidden" role="status"></div>
 
   <!-- Device, Shield, Program: one of the two main regions is hidden. No live region: a monitor or a canvas changes all the time. -->
@@ -332,6 +328,7 @@
 
   <!-- The live region is always there; one that appears together with its text is often not read out -->
   <div class="toast-region" role="status"><div id="statusToast" class="status-toast hidden"></div></div>
+  <div class="toast-region" role="alert"><section id="errorBox" class="error-box hidden" aria-labelledby="errorBoxTitle"></section></div>
 
   <!-- PROGRAMMING TECHNIQUE KURZINFO & OVERVIEW MODAL -->
   <div id="blockInfoModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="blockModalTitle">

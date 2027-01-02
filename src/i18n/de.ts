@@ -41,8 +41,6 @@ const locale: LocaleDefinition = {
     'menu.exportSvg': 'Aufbauplan exportieren (SVG)',
     'menu.svgLib': 'SVG-Bibliothek',
 
-    'cors.lead': 'Lokaler Dateimodus vom Browser blockiert:',
-    'cors.body': 'Über HTTP starten (<code>python3 -m http.server 8000</code>) oder über GitHub Pages öffnen, damit SVGs & JSON geladen werden können.',
 
     'catalog.searchPlaceholder': 'Sensoren & Aktoren suchen…',
     'catalog.groupAria': 'Gruppierung der Bauteile',
@@ -2136,6 +2134,19 @@ const locale: LocaleDefinition = {
     'placement.rotate': 'Um 90° drehen',
     'placement.placedMobile': '{name} platziert – Einstellungen in der Ansicht „Kabel“',
     'placement.openSettings': 'Einstellungen',
+    'error.title': 'Da ist etwas schiefgelaufen',
+    'error.body': 'Das ist ein Fehler der App und liegt nicht an dir. Sieht jetzt etwas falsch aus, lade die Seite neu.',
+    'error.partTitle': 'Ein Teil der App hat nicht geladen',
+    'error.partBody': 'Prüfe die Verbindung und versuche es noch einmal. Hilft das nicht, lade die Seite neu.',
+    'error.startTitle': 'Die App ist nicht richtig gestartet',
+    'error.startBody': 'Prüfe die Verbindung und lade die Seite neu.',
+    'error.draftSafe': 'Dein Entwurf ist in diesem Browser gesichert.',
+    'error.saveFirst': 'Speichere vorher dein Projekt als Datei, damit nichts verloren geht.',
+    'error.saveFailed': 'Das Projekt ließ sich nicht speichern.',
+    'error.withoutDraft': 'Ohne Entwurf starten',
+    'error.copyDetails': 'Details kopieren',
+    'error.details': 'Details (es wird nichts gesendet)',
+    'error.report': 'Details zum Fehler',
   },
   categories: {
     'All': 'Alle',

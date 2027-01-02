@@ -364,10 +364,8 @@ export class DeviceSessionController {
     this.notify();
   }
 
+  /** What cannot be sent stands in the monitor: mostly somebody has pulled the cable (#213). */
   async sendText(rawText: string): Promise<void> {
-    if (!this.isConnected()) {
-      throw new Error('Not connected to a serial device.');
-    }
     const suffix = this.lineEnding === 'crlf' ? '\r\n' : (this.lineEnding === 'lf' ? '\n' : '');
     const payload = rawText + suffix;
 
@@ -377,10 +375,12 @@ export class DeviceSessionController {
     }
 
     this.appendEntry('tx', rawText);
-    if (this.mode === 'web-serial' && this.activeWebSerial) {
-      await this.activeWebSerial.writeText(payload);
-    } else if (this.mode === 'simulator' && this.activeSimulator) {
-      await this.activeSimulator.writeText(payload);
+    try {
+      const device = this.mode === 'web-serial' ? this.activeWebSerial : this.activeSimulator;
+      if (!device) throw new Error('no device is connected.');
+      await device.writeText(payload);
+    } catch (err: unknown) {
+      this.appendEntry('err', `[SYS] Not sent: ${err instanceof Error ? err.message : String(err)}`);
     }
     this.notify();
   }
@@ -397,30 +397,19 @@ export class DeviceSessionController {
 
   async resetBoard(mcu: McuArchitecture): Promise<void> {
     if (!this.isConnected()) return;
-    if (this.mode === 'web-serial' && this.activeWebSerial) {
-      const info = this.deviceInfo;
-      if (info && isMcp2221UsbPort(info)) {
-        try {
-          const hidRes = await triggerPairedMcp2221Reset();
-          if (hidRes.triggered) {
-            this.appendEntry('sys', '[SYS] MCP2221 WebHID GP3 reset pulse sent (100 ms LOW -> HIGH -> GPIO_IN).');
-            this.notify();
-            return;
-          }
-          this.appendEntry('sys', `[SYS] ${hidRes.note || 'MCP2221 WebHID reset unavailable.'}`);
-          this.notify();
-          return;
-        } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : String(err);
-          this.appendEntry('err', `[SYS] MCP2221 WebHID reset failed: ${msg}`);
-          this.notify();
-          return;
-        }
+    try {
+      if (this.mode === 'simulator') {
+        await this.activeSimulator?.resetBoard();
+      } else if (this.deviceInfo && isMcp2221UsbPort(this.deviceInfo)) {
+        const { triggered, note } = await triggerPairedMcp2221Reset();
+        const sent = 'MCP2221 WebHID GP3 reset pulse sent (100 ms LOW -> HIGH -> GPIO_IN).';
+        this.appendEntry('sys', `[SYS] ${triggered ? sent : note || 'MCP2221 WebHID reset unavailable.'}`);
+      } else {
+        this.appendEntry('sys', `[SYS] Reset pulse sent (${mcu}).`);
+        await this.activeWebSerial?.resetBoard(mcu);
       }
-      this.appendEntry('sys', `[SYS] Reset pulse sent (${mcu}).`);
-      await this.activeWebSerial.resetBoard(mcu);
-    } else if (this.mode === 'simulator' && this.activeSimulator) {
-      await this.activeSimulator.resetBoard();
+    } catch (err: unknown) {
+      this.appendEntry('err', `[SYS] Reset failed: ${err instanceof Error ? err.message : String(err)}`);
     }
     this.notify();
   }

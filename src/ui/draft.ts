@@ -63,6 +63,15 @@ export function switchAutoSave(next: boolean): void {
   if (!isLossTold) showToast(t(next ? 'toast.autoSaveEnabled' : 'toast.autoSaveDisabled'));
 }
 
+/** Whether the browser has the project as it is now. What was due in a moment is written at once. */
+export function isDraftSafe(): boolean {
+  if (timer !== null) writeDraft();
+  return isOfThisProject && !isLossTold;
+}
+
+/** Whether there is a draft at all, of this project or of the last visit. */
+export const hasDraft = (): boolean => readStored(DRAFT_KEY) !== null;
+
 export function writeDraftSoon(): void {
   cancelWrite();
   timer = setTimeout(writeDraft, WRITE_AFTER_MS);

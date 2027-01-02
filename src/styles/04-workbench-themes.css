@@ -978,10 +978,9 @@ html[data-theme="light"] body {
 html[data-theme="light"] .stage-area {
   background: #f8fafc;
 }
-html[data-theme="light"] .cors-banner {
+html[data-theme="light"] .error-box {
   background: #fef2f2;
   color: #991b1b;
-  border-bottom-color: #ef4444;
 }
 
 /* Left Sidebar: Group Mode Toggle, Search, Catalog Cards & Maxed Button */

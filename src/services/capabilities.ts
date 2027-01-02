@@ -95,3 +95,6 @@ export function getPlatformHint(env: CapabilityEnv = liveEnv()): PlatformHint {
   if (/Macintosh/.test(agent) && Number(read(nav, 'maxTouchPoints')) > 1) return 'ios';
   return 'other';
 }
+
+/** What the browser calls itself, as a line for the report of an error (#213). Nothing is decided by it. */
+export const getBrowserName = (env: CapabilityEnv = liveEnv()): string => String(read(env.navigator, 'userAgent') || 'unknown');

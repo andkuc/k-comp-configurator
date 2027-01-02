@@ -40,8 +40,6 @@ const locale: LocaleDefinition = {
     'menu.exportSvg': 'Export Diagram (SVG)',
     'menu.svgLib': 'SVG Library',
 
-    'cors.lead': 'Local file mode blocked by browser:',
-    'cors.body': 'Serve over HTTP (<code>python3 -m http.server 8000</code>) or host on GitHub Pages so external SVGs & JSON can load.',
 
     'catalog.searchPlaceholder': 'Search sensors & actuators…',
     'catalog.groupAria': 'Component grouping mode',
@@ -2135,6 +2133,19 @@ const locale: LocaleDefinition = {
     'placement.rotate': 'Rotate 90°',
     'placement.placedMobile': '{name} placed — settings are in the Wiring view',
     'placement.openSettings': 'Settings',
+    'error.title': 'Something went wrong',
+    'error.body': 'This is a fault of the app, not yours. If something looks wrong now, reload the page.',
+    'error.partTitle': 'A part of the app did not load',
+    'error.partBody': 'Check the connection and try again. If that does not help, reload the page.',
+    'error.startTitle': 'The app did not start properly',
+    'error.startBody': 'Check the connection and reload the page.',
+    'error.draftSafe': 'Your draft is stored in this browser.',
+    'error.saveFirst': 'Save your project as a file first so that nothing is lost.',
+    'error.saveFailed': 'The project could not be saved.',
+    'error.withoutDraft': 'Start without the draft',
+    'error.copyDetails': 'Copy details',
+    'error.details': 'Details (nothing is sent)',
+    'error.report': 'details of the error',
   },
   categories: {
     'All': 'All',

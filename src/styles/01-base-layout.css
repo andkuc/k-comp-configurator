@@ -136,11 +136,6 @@ body.resizing-inspector, body.resizing-sidebar { cursor: col-resize; user-select
 .btn-danger-ghost { background: transparent; color: #fca5a5; border-color: #7f1d1d; }
 .btn-danger-ghost:hover { background: #7f1d1d; color: #fff; }
 
-.cors-banner {
-  background: #450a0a; color: #fecaca; border-bottom: 1px solid #ef4444;
-  padding: 8px 16px; font-size: var(--fs-md); text-align: center;
-}
-
 /* WORKSPACE WITH RESIZABLE RIGHT SIDEBAR */
 .workspace {
   flex: 1;
@@ -398,8 +393,24 @@ textarea::placeholder { color: var(--muted); }
   position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%); max-width: min(92vw, 440px); text-align: center; white-space: pre-line;
   background: #431407; border: 1px solid #f59e0b; color: #fde68a;
   padding: 5px 12px; border-radius: 7px; font-size: var(--fs-sm); font-weight: 600;
-  z-index: 30; box-shadow: 0 8px 24px rgba(0,0,0,0.5); pointer-events: none;
+  z-index: 1310; box-shadow: 0 8px 24px rgba(0,0,0,0.5); pointer-events: none;
 }
+
+/* Something unexpected went wrong (#213). Like a message above every dialog, because the fault may be in there, and in the corner
+   without buttons: whoever is asked to try again needs the one they have clicked. */
+.error-box {
+  position: fixed; right: calc(12px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); z-index: 1300;
+  width: min(380px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+  max-height: calc(100dvh - 80px - var(--safe-top) - var(--safe-bottom)); overflow-y: auto;
+  background: #450a0a; border: 1px solid #ef4444; border-radius: 10px; color: #fecaca;
+  padding: 10px 12px; font-size: var(--fs-md); line-height: 1.45; box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+}
+.error-box-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.error-box p { margin: 6px 0 10px; }
+.error-box-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.error-box details { margin-top: 10px; font-size: var(--fs-sm); }
+.error-box summary { cursor: pointer; }
+.error-box pre { margin: 6px 0 0; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 
 /* COMPACT ONBOARD COMPONENTS BAR (auto-wraps cleanly into 2 balanced rows when center stage narrows) */
 .onboard-bar {
@@ -793,6 +804,14 @@ textarea::placeholder { color: var(--muted); }
   .btn,
   .cat-btn {
     min-height: var(--tap-min);
+  }
+  #btnErrorClose {
+    justify-content: center;
+    min-width: var(--tap-comfort);
+    min-height: var(--tap-comfort);
+  }
+  .error-box summary {
+    padding: 4px 0;
   }
   .ob-pill-info {
     min-width: var(--tap-min);

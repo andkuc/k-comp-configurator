@@ -159,6 +159,7 @@ describe('#93 platform hint: wording only', () => {
     const using = (re: RegExp): string[] => files.filter((f) => re.test(readFileSync(join('src', f), 'utf8'))).sort();
     expect(using(/userAgent|navigator\.(?:platform|vendor)\b/)).toEqual(['services/capabilities.ts']);
     expect(using(/getPlatformHint/)).toEqual(['services/capabilities.ts', 'workspaces/views/device/capability-copy.ts']);
+    expect(using(/getBrowserName/), 'a line in a report, nothing else').toEqual(['services/capabilities.ts', 'ui/error-box.ts']);
   });
 });
 

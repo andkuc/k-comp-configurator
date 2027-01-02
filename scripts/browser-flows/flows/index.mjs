@@ -9,5 +9,6 @@ import placeAndDrag from './place-and-drag.mjs';
 import policy from './policy.mjs';
 import shield from './shield.mjs';
 import undoRedo from './undo-redo.mjs';
+import unexpectedError from './unexpected-error.mjs';
 
-export const FLOWS = Object.freeze([placeAndDrag, undoRedo, autoSave, boardSwitch, oneSelection, shield, foreignProject, policy]);
+export const FLOWS = Object.freeze([placeAndDrag, undoRedo, autoSave, boardSwitch, oneSelection, shield, foreignProject, policy, unexpectedError]);

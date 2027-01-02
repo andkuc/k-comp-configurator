@@ -463,6 +463,12 @@
     border: 1.5px solid var(--surface);
   }
 
+  /* Nav and messages are at the bottom here */
+  .error-box {
+    top: calc(var(--topbar-h) + 8px + var(--safe-top));
+    bottom: auto;
+  }
+
   /* Toast sits cleanly right above bottom nav. `left: 50%` alone would squeeze a long message into half the screen. */
   .status-toast {
     width: max-content;
@@ -567,10 +573,6 @@
   .topbar {
     grid-area: 1 / 1 / 2 / -1;
     min-height: 0;
-  }
-
-  .cors-banner {
-    grid-area: 2 / 2;
   }
 
   .mobile-banner {

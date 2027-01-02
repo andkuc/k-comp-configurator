@@ -3,8 +3,6 @@
 // K-Comp Configurator — TypeScript + Vite Entrypoint & Application Bootstrap
 import './styles/style.css';
 import { detectInitialBoardId, detectInitialCarrier, getBoardById } from './boards';
-import { html } from './core/html';
-import { setHtml } from './ui/markup';
 import { $, syncProjectNameUI, showToast, syncWorkbenchToggles } from './ui/dom-utils';
 import {
   initTheme, applyThemeToDom, applyUiScaleToDom, loadLayoutPrefs, applyPinLegendState, initAutoSave
@@ -30,6 +28,7 @@ import { openShareLink } from './ui/share-link';
 import { showBoardOfProject } from './ui/board-switcher';
 import { updateHistoryButtons } from './ui/history';
 import { announceStartupProject, bindShareLabels, populatePresets } from './ui/project-actions';
+import { tellFailedStart, watchForErrors } from './ui/error-box';
 import { applyFeatureSettingsToDom, syncBoardHeaderUI, syncCompilerProviderFromSettings } from './ui/topbar-chrome';
 import { openLabSheetLazy, openProjectCharterLazy, refreshOpenBlockInfoSafe, refreshPrintSheet } from './ui/lazy-modals';
 import { notifyHardwareCircuitLocaleChange } from './ui/circuit-bridge';
@@ -42,6 +41,7 @@ import { initI18nAsync, t, applyI18nToDom, onLocaleChange } from './i18n/index';
 import { activateWorkspace, initWorkspaceShell, renderWorkspaceSwitcher } from './workspaces';
 import { followProject, recomputeAndRender, wireApp } from './app-wiring';
 
+watchForErrors();
 wireApp();
 
 function refreshLanguageUI(): void {
@@ -151,18 +151,9 @@ async function init(): Promise<void> {
       const targetMod = urlParams.get('doc-editor') || undefined;
       void import('./ui/doc-editor').then((m) => m.mountDocEditor(targetMod));
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('K-Comp Configurator init failed:', err);
-    const banner = $('#corsBanner');
-    if (banner) {
-      const isFileOrFetch =
-        window.location.protocol === 'file:' ||
-        (err && (err.message === 'HTTP load failed' || (err.name === 'TypeError' && /fetch/i.test(err.message))));
-      if (!isFileOrFetch) {
-        setHtml(banner, html`<strong>Startup error:</strong> <code>${String(err && err.message ? err.message : err)}</code> (see browser DevTools Console for details).`);
-      }
-      banner.classList.remove('hidden');
-    }
+    tellFailedStart(err);
   }
 }
 

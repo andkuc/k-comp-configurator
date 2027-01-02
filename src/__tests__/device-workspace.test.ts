@@ -186,6 +186,23 @@ describe('SimulatorTransport & DeviceSessionController (v0.4.0)', () => {
     expect(session.isConnected()).toBe(false);
   });
 
+  it.each([
+    ['pulled out', async (port: WebSerialPortLike) => {
+      Object.defineProperty(port, 'writable', { configurable: true, value: null });
+      port.setSignals = async () => { throw new Error('The device has been lost.'); };
+    }, ['[SYS] Not sent: Serial port is not open for writing.', '[SYS] Reset failed: The device has been lost.']],
+    ['disconnected', async (_port: WebSerialPortLike, session: DeviceSessionController) => session.disconnect(), ['[SYS] Not sent: no device is connected.']]
+  ])('a device that was %s: the monitor says what did not arrive, and nothing is thrown (#213)', async (_how, gone, errors) => {
+    const mock = createMockSerialApi([]);
+    const session = new DeviceSessionController(200, 100);
+    await session.connectWebSerial(115200, { serialApi: mock.api });
+    await gone(await mock.api.requestPort(), session);
+    await session.sendText('SCAN');
+    await session.resetBoard('esp32s3');
+    expect(session.getEntries().filter((entry) => entry.dir === 'err').map((entry) => entry.text)).toEqual(errors);
+    await session.disconnect();
+  });
+
   it('produces ECG telemetry when AD8232 is active in SimulatorTransport', () => {
     const sim = new SimulatorTransport(() => ({
       boardName: 'ESP32-S3',

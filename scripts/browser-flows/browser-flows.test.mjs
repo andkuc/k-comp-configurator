@@ -159,8 +159,8 @@ test('browser-flows: a drag holds the button until the drop, a double click coun
 
 test('browser-flows: IDs, storage keys and waiting times are those of the app (drift guard)', () => {
   const ours = ['configurator.mjs', 'in-page.mjs', ...FLOWS.map((f) => `flows/${f.id}.mjs`)].map((f) => read(`scripts/browser-flows/${f}`)).join('\n');
-  // The page of the app and the two it writes, which the flow `policy` opens
-  const pages = ['index.html', 'src/core/shield/export/paper-template.ts', 'src/core/shield/export/ibom.ts'].map(read).join('\n');
+  // The page of the app with its box for errors, and the two pages it writes, which the flow `policy` opens
+  const pages = ['index.html', 'src/ui/error-box.ts', 'src/core/shield/export/paper-template.ts', 'src/core/shield/export/ibom.ts'].map(read).join('\n');
   const ids = new Set([...ours.matchAll(/(?:['"`\s]#|getElementById\(')([A-Za-z][\w-]*)/g)].map((m) => m[1]));
   assert.ok(ids.size >= 15, 'expected the IDs the flows use');
   for (const id of ids) assert.ok(pages.includes(`id="${id}"`), `no page has #${id}`);

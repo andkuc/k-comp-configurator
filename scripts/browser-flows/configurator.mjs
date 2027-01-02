@@ -6,7 +6,7 @@ import { CdpPage, callText, waitFor } from '../browser/page.mjs';
 import { spotOn } from '../browser/spot.mjs';
 import { watchIdle } from './idle.mjs';
 import {
-  centersOf, countWork, findEmptySpot, findLongestWirePiece, readBoardPage, readCardIds, readList, readMessage, readShieldCanvas, readTooltip, toDrawing, writeWhereMissing
+  centersOf, countWork, findEmptySpot, findLongestWirePiece, readBoardPage, readCardIds, readErrorBox, readList, readMessage, readShieldCanvas, readTooltip, toDrawing, writeWhereMissing
 } from './in-page.mjs';
 import { User } from './user.mjs';
 
@@ -119,6 +119,13 @@ export class Configurator {
     await this.untilStarted();
   }
 
+  /** These files of the app cannot be loaded from now on, as without a connection. An empty list brings them back. */
+  async loseFiles(patterns) {
+    await this.page.send('Network.enable');
+    await this.page.send('Network.setCacheDisabled', { cacheDisabled: patterns.length > 0 });
+    await this.page.send('Network.setBlockedURLs', { urls: patterns });
+  }
+
   /** Takes a file from the disk, as the dialog of the browser would. */
   async openFile(path) {
     const { root } = await this.page.send('DOM.getDocument');
@@ -164,6 +171,9 @@ export class Configurator {
 
   /** The message at the edge of the page, `null` without one. */
   message() { return this.page.call(readMessage); }
+
+  /** What the box for unexpected errors says, `null` without one. */
+  errorBox() { return this.page.call(readErrorBox); }
 
   /** The name in the tooltip that is open on the canvas, `null` without one. */
   tooltip() { return this.page.call(readTooltip); }

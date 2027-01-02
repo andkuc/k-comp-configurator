@@ -26,9 +26,9 @@ describe('#90 CSS partials', () => {
         '|\\.topbar\\.is-narrow(?: \\.(?:brand|brand-badge|topbar-controls|mobile-[\\w-]+))?' +
         '|(?:\\.topbar-actions )?\\.mobile-[\\w-]+(?: input)?|\\.mnav-[\\w-]+(?:\\[aria-(?:current|disabled)\\])?' +
         '|body\\.is-keyboard-open \\.mobile-nav|\\.sheet(?:-[\\w-]+)?(?:\\[aria-current\\])?' +
-        '|\\.cors-banner|\\.workspace(?:-stage)?|\\.sidebar(?:-resizer)?|\\.stage-area|\\.inspector(?:-resizer|-tabs)?' +
+        '|\\.workspace(?:-stage)?|\\.sidebar(?:-resizer)?|\\.stage-area|\\.inspector(?:-resizer|-tabs)?' +
         '|body\\[data-mobile-view="\\w+"\\] (?:\\.sidebar|\\.stage-area|\\.inspector|#tabPins|#tabCode)' +
-        '|\\.status-toast|\\.modal(?:-card)?)$'
+        '|\\.status-toast|\\.error-box|\\.modal(?:-card)?)$'
     );
     const foreign = cascade().filter((r) => r.file === '03-mobile.css').flatMap(selectors).filter((s) => !SHELL.test(s));
     expect(foreign, 'component rules belong next to their base rules').toEqual([]);
@@ -59,6 +59,18 @@ describe('#90 CSS partials', () => {
     for (const [owner, prefix] of Object.entries(OWNERS)) {
       const files = new Set(cascade().filter((r) => prefix.test(r.selector)).map((r) => r.file));
       expect([...files], String(prefix)).toEqual([owner]);
+    }
+  });
+
+  it('#213 shows a message and the error box above every layer that covers the page', () => {
+    const level = (r: CssRule): number => Number(declarations(r)['z-index'] ?? 0);
+    const layers = cascade().filter((r) => declarations(r).position === 'fixed' && declarations(r).inset === '0');
+    expect(layers.flatMap(selectors)).toEqual(expect.arrayContaining(['.modal', '.dev-flash-modal-backdrop']));
+    for (const width of [360, 1440]) {
+      const message = Number(valueAt(element('html body div.toast-region div.status-toast'), 'z-index', width));
+      const box = Number(valueAt(element('html body div.toast-region section.error-box'), 'z-index', width));
+      expect(box).toBeGreaterThan(Math.max(...layers.map(level)));
+      expect(message, 'the box has buttons that answer with a message').toBeGreaterThan(box);
     }
   });
 
