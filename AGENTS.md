@@ -58,6 +58,9 @@
    - Schemas stay clean and canonical (`kcomp-project/1`, `kcomp-ir/1`, `kcomp-driver-pack/3`). A format shared with a companion repo changes there, too, in a step of its own (§3.1).
    - What can no longer be read gets a clear message, never a crash (§5.6).
    - Every `kcomp_*.h` header emitted by the configurator must exist verbatim (exact lowercase) in a registered `DriverPack` under `src/catalog/packs/` (verified by `src/__tests__/integrity.test.ts`).
+7. **Modules Are Checked, Parts of a Circuit Are Placed and Wired** (decision of the maintainer, 2027-01-01, `#276`)**:**
+   - The app checks the modules (pins, voltage, conflicts, current at USB), a battery or an adapter with a plain lead, and on the Shield the board itself. Whether the other parts of a circuit work together it does not judge, and it says so at the part. What exactly is checked: `docs/ARCHITECTURE.md` §3.D 6. *(`src/__tests__/parts-not-checked.test.ts`.)*
+   - A new check for circuits needs a circuit from a lesson. One that only a random test or a review came up with is no reason for it. *(Review.)*
 
 ---
 
