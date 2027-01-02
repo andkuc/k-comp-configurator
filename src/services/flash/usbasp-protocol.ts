@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Headless WebUSB USBasp Wire Protocol (Control Transfers, Auto-Slow-SCK, AVR ICSP, Brick-Guard)
 import type { BoardFuseSpec } from '../../types';
+import { letGo } from '../let-go';
 import type { WebUsbDeviceLike } from './web-usb-types';
 
 export const USBASP_VID = 0x16c0;
@@ -139,25 +140,13 @@ export class UsbaspProtocol {
   }
 
   async close(): Promise<void> {
-    try {
-      await this.disconnect();
-    } catch {
-      // Best-effort disconnect on teardown
-    }
+    await letGo(() => this.disconnect());
     if (this.claimed && typeof this.device.releaseInterface === 'function') {
-      try {
-        await this.device.releaseInterface(0);
-      } catch {
-        // Ignore release errors on unplug
-      }
+      await letGo(() => this.device.releaseInterface?.(0));
       this.claimed = false;
     }
     if (this.device.opened) {
-      try {
-        await this.device.close();
-      } catch {
-        // Ignore close errors on unplug
-      }
+      await letGo(() => this.device.close());
     }
   }
 
@@ -249,7 +238,7 @@ export class UsbaspProtocol {
       const { opt, label } = candidates[i];
       if (i > 0) {
         opts.onRetry?.(label);
-        await this.disconnect().catch(() => {});
+        await letGo(() => this.disconnect());
         await sleep(this.stepDelayMs);
       }
       await this.setIspSck(opt);

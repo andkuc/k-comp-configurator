@@ -3,6 +3,7 @@
 // Settings › Project: Auto-Save, reset panel layout and clear all local K-Comp data on this device (#68)
 import { html, type Html } from '../../../core/html';
 import { t } from '../../../i18n/index';
+import { removeAllStored } from '../../../platform/browser';
 import { appBus } from '../../../store/bus';
 import { isAutoSaveEnabled, resetLayoutPrefs } from '../../chrome-prefs';
 import { clearDraft } from '../../draft';
@@ -18,23 +19,7 @@ export function setReloadHandlerForTests(fn: () => void): void {
 }
 
 /** Removes every `kcomp_*` entry from localStorage and sessionStorage; returns the removed keys. */
-export function clearKcompBrowserData(): string[] {
-  const removed: string[] = [];
-  for (const store of [localStorage, sessionStorage]) {
-    try {
-      const keys: string[] = [];
-      for (let i = 0; i < store.length; i++) {
-        const k = store.key(i);
-        if (k && k.startsWith(LOCAL_DATA_PREFIX)) keys.push(k);
-      }
-      for (const k of keys) {
-        store.removeItem(k);
-        removed.push(k);
-      }
-    } catch (_) {}
-  }
-  return removed;
-}
+export const clearKcompBrowserData = (): string[] => removeAllStored(LOCAL_DATA_PREFIX);
 
 function renderActionRowHtml(labelKey: string, descKey: string, control: Html): Html {
   return html`

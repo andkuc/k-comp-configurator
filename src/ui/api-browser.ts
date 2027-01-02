@@ -5,6 +5,7 @@ import { escapeHtml } from '../core/html';
 import { state } from '../store/state';
 import { $, bindHwHover, showToast } from './dom-utils';
 import { saveLayoutPrefs } from './chrome-prefs';
+import { capturePointer } from './input/pointer-capture';
 import { getCompDef, getDisplayLabel } from '../core/hardware';
 import { buildPatternContext } from '../core/code-blocks';
 import { highlightCppCode, highlightCppSignature } from '../core/codegen';
@@ -469,10 +470,8 @@ export function renderApiBrowserUI() {
       const pos = ev.target.selectionStart;
       renderApiBrowserUI();
       const nextInp = $('#apiSearchInput');
-      if (nextInp) {
-        nextInp.focus();
-        try { nextInp.setSelectionRange(pos, pos); } catch (_) {}
-      }
+      nextInp?.focus();
+      nextInp?.setSelectionRange(pos, pos);
     });
   }
 
@@ -543,7 +542,7 @@ function bindApiResizer(): void {
     resizing = { startY: e.clientY, startH: drawer.getBoundingClientRect().height };
     resizer.classList.add('dragging');
     document.body.classList.add('resizing-api');
-    try { if (resizer.setPointerCapture) resizer.setPointerCapture(e.pointerId); } catch (_) {}
+    capturePointer(resizer, e.pointerId);
   });
 
   window.addEventListener('pointermove', (e: any) => {

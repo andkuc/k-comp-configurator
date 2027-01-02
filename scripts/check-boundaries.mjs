@@ -10,6 +10,7 @@ import { evaluateRatchets, extractRelativeImports, isEngineOutOfReach, judgeWait
 import { countBranches } from './complexity-rules.mjs';
 import { countMarkup, measureMarkup } from './markup-rules.mjs';
 import { PAGE, TEMPLATES, evaluatePolicy } from './policy-rules.mjs';
+import { judgeSilence } from './silent-rules.mjs';
 
 const USAGE = `Usage: npm run check:arch -- [options]
 
@@ -43,6 +44,7 @@ const LEGACY_DOM_IN_CORE_FILES = new Set([]);
 // Strict dependency boundaries: lower domain/data layers must NEVER import UI or Workspaces,
 // and NO core/UI/workspace layer may ever import optional extensions (clean-eject guarantee).
 const FORBIDDEN_LAYER_DEPS = {
+  platform: new Set(['types', 'boards', 'catalog', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']), // for every layer, so it knows none
   types: new Set(['boards', 'catalog', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']),
   boards: new Set(['catalog', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']),
   catalog: new Set(['boards', 'core', 'store', 'services', 'i18n', 'workspaces', 'ui', 'extensions']),
@@ -209,6 +211,7 @@ for (const file of files) {
     graph.set(rel, targets);
     runtimeFiles.push({ rel, path: file });
     ratchetRecords.push({ rel, layer, code: stripComments(code), targets });
+    errors.push(...judgeSilence(rel, code)); // [SILENT] (scripts/silent-rules.mjs)
     if (layer !== 'i18n') Object.assign(measured.complexity, countBranches(rel, code));
   } else {
     errors.push(...judgeWaiting(rel, stripComments(code)));

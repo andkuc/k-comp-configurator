@@ -16,7 +16,11 @@ export interface ProjectShareLink {
 const addressWithoutHash = (): string => window.location.href.split('#')[0];
 
 function showInAddressBar(url: string): void {
-  try { window.history.replaceState(null, '', url); } catch (_) {}
+  try {
+    window.history.replaceState(null, '', url);
+  } catch {
+    // Browsers refuse a very long address, or many changes at once. The link itself is still copied or shared.
+  }
 }
 
 /** Builds the link of the current project and puts it into the address bar. */

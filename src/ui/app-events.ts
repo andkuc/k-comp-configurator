@@ -6,7 +6,7 @@ import { boardOf, getActiveOnboardVariant, getNextOnboardVariantId } from '../bo
 import { getSketchDownloadFilename } from '../core/code-profiles';
 import { state } from '../store/state';
 import { getProjectSlug } from '../core/project-name';
-import { closeLanguageMenu, t } from '../i18n/index';
+import { t } from '../i18n/index';
 import { appBus } from '../store';
 import {
   loadPreset, openProject, resetToNewDesign, setCarrierEnabled, setCodeProfile, setOnboardVariant, setPowerRailMode, setProjectName, setViewSetting,
@@ -20,6 +20,7 @@ import { $, showToast } from './dom-utils';
 import { clearDraft, writeDraft } from './draft';
 import { redoStep, undoStep } from './history';
 import { groupCatalogBy, searchCatalog } from './inspector';
+import { closeLanguageMenu } from './language-switcher';
 import { closeDialog } from './layout/dialog';
 import { hasTouchPointer, isMobileShell } from './layout/viewport';
 import { closeInfoDialog } from './modals';

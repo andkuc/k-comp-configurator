@@ -4,6 +4,7 @@
 // (src/ui/wake-lock-binding.ts) says whether the page is visible and passes on `visibilitychange`.
 import { hasCapability } from './capabilities';
 import type { DeviceSessionSnapshot } from './device-session';
+import { letGo } from './let-go';
 
 export interface WakeLockSentinelLike {
   release(): Promise<void>;
@@ -44,7 +45,7 @@ export function createWakeLock(host: WakeLockHost): WakeLockController {
   function release(): void {
     const lock = held;
     held = null;
-    void lock?.release().catch(() => {});
+    void letGo(() => lock?.release());
   }
 
   /** A refusal (battery saver, hidden page) is no error: the next change of `wanted` or visibility tries again. */

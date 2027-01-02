@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Global Keyboard Shortcuts (Escape Dismiss, Undo/Redo, Save, Delete & Quick-Rotate)
-import { closeLanguageMenu } from '../i18n/index';
 import { uiSessionStore } from '../store/ui-session';
 import { $ } from './dom-utils';
 import { redoStep, undoStep } from './history';
 import { hideTooltip } from './inspector';
+import { closeLanguageMenu } from './language-switcher';
 import { closeDialog, isLayerOpen, keepFocus } from './layout/dialog';
 import { closeBlockInfoModalSafe } from './lazy-modals';
 import { saveProjectFile } from './project-actions';

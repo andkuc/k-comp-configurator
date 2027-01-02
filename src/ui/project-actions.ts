@@ -7,6 +7,7 @@ import { hasCapability } from '../services';
 import { projectStore } from '../store';
 import { appBus, type ToastOptions } from '../store/bus';
 import { buildProjectExportDocument, getProjectExportFilename, resetToNewDesign } from '../store/project';
+import { copyText } from './clipboard';
 import { $ } from './dom-utils';
 import { hasFinePointer, onViewportChange } from './layout/viewport';
 import { announceOutcomes, type OpenOutcome } from './open-outcome';
@@ -85,17 +86,6 @@ async function openShareSheet(url: string): Promise<'shared' | 'cancelled' | 'fa
   }
 }
 
-async function copyToClipboard(text: string): Promise<boolean> {
-  if (!hasCapability('clipboardWrite')) return false;
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch (err) {
-    console.warn('Clipboard unavailable, showing the link instead', err);
-    return false;
-  }
-}
-
 /** Shares the project link: share sheet (touch only), else clipboard, else a prompt to copy it by hand. */
 export async function shareProjectLink(): Promise<void> {
   try {
@@ -103,7 +93,7 @@ export async function shareProjectLink(): Promise<void> {
     const sheet = usesShareSheet() ? await openShareSheet(url) : 'failed';
     if (sheet !== 'failed') {
       if (sheet === 'shared' && strippedShieldRouting) toast(t('shield.shareSheetStrippedRouting'));
-    } else if (await copyToClipboard(url)) {
+    } else if (await copyText(url)) {
       toast(strippedShieldRouting ? t('shield.shareStrippedRouting') : t('toast.shareCopied'));
     } else {
       window.prompt(t('toast.sharePrompt'), url);

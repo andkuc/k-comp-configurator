@@ -4,6 +4,7 @@
 // tap pins the cursor. `.dev-plotter-canvas` declares `touch-action: pan-y`, so a vertical swipe still scrolls the page
 // (the browser then sends `pointercancel`) and a horizontal one ends up here.
 import { createGestureMachine, pointerKind } from '../../../../ui/input/gestures';
+import { releasePointer } from '../../../../ui/input/pointer-capture';
 import { PLOT_CANVAS_PAD, type PlotterRuntimeState } from './plotter-math';
 
 /** A mouse press that ends closer than this to its start (px) is a click: it clears the measurement. */
@@ -128,7 +129,7 @@ export function bindPlotterPointerEvents(
   const finishMouseDrag = (ev: PointerEvent): void => {
     if (!state.draggingMeasure) return;
     state.draggingMeasure = false;
-    try { canvas.releasePointerCapture?.(ev.pointerId); } catch (_) {}
+    releasePointer(canvas, ev.pointerId);
     if (Math.abs(localXOf(ev) - state.dragStartX) < CLICK_SLOP_PX) state.activeMeasure = null;
     onRedraw();
   };

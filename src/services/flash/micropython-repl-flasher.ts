@@ -3,6 +3,7 @@
 // Zero-Dependency Serverless MicroPython Raw-REPL Upload & Execution Strategy (Web Serial)
 import type { BoardProfile } from '../../types';
 import type { WebSerialPortLike } from '../web-serial-types';
+import { letGo } from '../let-go';
 import { isEspNativeUsbPort } from './esptool-flasher';
 import {
   createAbortError,
@@ -144,7 +145,7 @@ class ReplStreamChannel {
         settled = true;
         cleanup();
         this.inFlightRead = null;
-        void reader.cancel().catch(() => {});
+        void letGo(() => reader.cancel());
         reject(createAbortError());
       };
       const timer = setTimeout(() => {
@@ -189,8 +190,8 @@ class ReplStreamChannel {
     if (!this.reader) return;
     const r = this.reader;
     this.reader = null;
-    try { await r.cancel(); } catch (_) {}
-    try { r.releaseLock(); } catch (_) {}
+    await letGo(() => r.cancel());
+    void letGo(() => r.releaseLock());
   }
 }
 
@@ -245,7 +246,9 @@ export class MicroPythonReplFlasher implements FlashStrategy {
           await sleepAbortable(100, signal);
           await port.setSignals({ dataTerminalReady: false, requestToSend: false });
           await sleepAbortable(900, signal);
-        } catch (_) {}
+        } catch {
+          // Not every bridge has these lines. Whether the board answers now shows below, and so does a cancelled upload.
+        }
       }
       channel.clearBuffer();
       // Interrupt any running user loop (double Ctrl-C)
@@ -315,7 +318,9 @@ export class MicroPythonReplFlasher implements FlashStrategy {
     if (typeof port.setSignals === 'function') {
       try {
         await port.setSignals({ dataTerminalReady: false, requestToSend: false });
-      } catch (_) {}
+      } catch {
+        // Not every bridge has these lines, and the upload works without them
+      }
     }
     await sleepAbortable(this.settleDelayMs, signal);
 
@@ -413,7 +418,7 @@ export class MicroPythonReplFlasher implements FlashStrategy {
       };
     } finally {
       await channel.release();
-      try { await port.close(); } catch (_) {}
+      await letGo(() => port.close());
     }
   }
 }

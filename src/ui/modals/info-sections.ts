@@ -16,6 +16,7 @@ import type {
   SignalFlowDirection
 } from '../../types';
 import { bindComponentApiCardEvents, buildComponentApiCardHtml } from '../api-browser';
+import { copyText } from '../clipboard';
 import { showToast } from '../dom-utils';
 
 export interface SignalFlowSpec {
@@ -77,6 +78,9 @@ function buildSignalFlowChainHtml(flow: SignalFlowSpec | null): Html | null {
     </div>`;
 }
 
+/** A part of a guide that a driver pack brings along, finished as markup. */
+const renderPackFragment = ({ bodyHtml }: LocalizedDocSection): Html => html`<div class="info-doc-fragment">${rawHtml(bodyHtml)}</div>`;
+
 function renderElectricalBlockHtml(
   sections: ReadonlyArray<LocalizedDocSection> | undefined,
   fallbackText: string
@@ -87,7 +91,7 @@ function renderElectricalBlockHtml(
       return html`
       <div class="info-elec-subsection">
         <h3>${heading}</h3>
-        <div class="info-doc-fragment">${rawHtml(sec.bodyHtml)}</div>
+        ${renderPackFragment(sec)}
       </div>`;
     });
     return html`<div class="info-section info-elec-box">${blocks}</div>`;
@@ -179,7 +183,7 @@ function renderUnifiedLibrarySectionHtml(
   const extraRefsHtml = (input.driverL10n?.sections || []).map((sec) => html`
     <div class="info-driver-ref-block">
       <h4>${sec.title}</h4>
-      <div class="info-doc-fragment">${rawHtml(sec.bodyHtml)}</div>
+      ${renderPackFragment(sec)}
     </div>`);
 
   const exampleTitle = input.driverL10n?.exampleTitle || `📝 ${t('info.exampleShow')}`;
@@ -244,14 +248,12 @@ export function bindUnifiedInfoSectionEvents(
 ): void {
   bodyEl.querySelector('#btnInfoCopyLib')?.addEventListener('click', async (e: Event) => {
     const btn = e.currentTarget as HTMLElement | null;
-    try {
-      await navigator.clipboard.writeText(libText);
-      if (btn) {
-        btn.textContent = t('info.copiedInclude');
-        setTimeout(() => { btn.textContent = t('info.copyInclude'); }, 1200);
-      }
-      showToast(t('api.toastCopied', { item: libText.split('\n')[0] }));
-    } catch (_) {}
+    if (!await copyText(libText)) return;
+    if (btn) {
+      btn.textContent = t('info.copiedInclude');
+      setTimeout(() => { btn.textContent = t('info.copyInclude'); }, 1200);
+    }
+    showToast(t('api.toastCopied', { item: libText.split('\n')[0] }));
   });
 
   const exBtn = bodyEl.querySelector('#btnInfoCopyExample');
@@ -260,14 +262,12 @@ export function bindUnifiedInfoSectionEvents(
       e.preventDefault();
       e.stopPropagation();
       const btn = e.currentTarget as HTMLElement | null;
-      try {
-        await navigator.clipboard.writeText(examplePlainCode);
-        if (btn) {
-          btn.textContent = t('info.copiedExample');
-          setTimeout(() => { btn.textContent = t('info.copyExample'); }, 1200);
-        }
-        showToast(t('api.toastCopied', { item: t('info.exampleShow') }));
-      } catch (_) {}
+      if (!await copyText(examplePlainCode)) return;
+      if (btn) {
+        btn.textContent = t('info.copiedExample');
+        setTimeout(() => { btn.textContent = t('info.copyExample'); }, 1200);
+      }
+      showToast(t('api.toastCopied', { item: t('info.exampleShow') }));
     });
   }
 

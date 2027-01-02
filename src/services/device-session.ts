@@ -22,6 +22,7 @@ import {
   type FlashRunOptions,
   type FlashStrategy
 } from './flash';
+import { letGo } from './let-go';
 import { getNavigatorSerial, type WebSerialNavigatorApi } from './web-serial-types';
 import { WebSerialTransport, type WebSerialTransportOptions } from './web-serial-transport';
 import { SimulatorTransport, type SimulatorContextSnapshot } from './simulator-transport';
@@ -208,9 +209,7 @@ export class DeviceSessionController {
   }
 
   private detachTransportListeners(): void {
-    for (const unsub of this.transportUnsubs) {
-      try { unsub(); } catch (_) {}
-    }
+    for (const unsub of this.transportUnsubs) unsub();
     this.transportUnsubs = [];
   }
 
@@ -352,12 +351,8 @@ export class DeviceSessionController {
     this.activeWebSerial = null;
     this.activeSimulator = null;
 
-    if (web) {
-      try { await web.disconnect(); } catch (_) {}
-    }
-    if (sim) {
-      try { await sim.disconnect(); } catch (_) {}
-    }
+    if (web) await letGo(() => web.disconnect());
+    if (sim) await letGo(() => sim.disconnect());
 
     this.detachTransportListeners();
     this.mode = 'none';

@@ -5,6 +5,7 @@ import {
   normalizeCompilerServerUrl,
   type CompilerServerProfile
 } from '../services/compiler-provider';
+import { readStoredObject, readUrlParam, writeStored } from '../platform/browser';
 import { appBus } from './bus';
 import {
   DEFAULT_FONT_SCALE,
@@ -112,15 +113,10 @@ function sanitizePersistedServers(raw: unknown): CompilerServerProfile[] {
 }
 
 function detectUrlPreset(): NamedSkillPreset | null {
-  try {
-    if (typeof window === 'undefined') return null;
-    const params = new URLSearchParams(window.location.search);
-    const raw = (params.get('level') || params.get('preset') || '').toLowerCase().trim();
-    if (raw === 'pro') return 'professional';
-    if (raw === 'inter' || raw === 'advanced') return 'intermediate';
-    if (isNamedPreset(raw)) return raw;
-  } catch (_) {}
-  return null;
+  const raw = readUrlParam('level', 'preset');
+  if (raw === 'pro') return 'professional';
+  if (raw === 'inter' || raw === 'advanced') return 'intermediate';
+  return isNamedPreset(raw) ? raw : null;
 }
 
 /**
@@ -158,37 +154,20 @@ function loadPersistedSettings(): UserSettingsState {
   let uiFontScale = DEFAULT_FONT_SCALE;
   let codeFontScale = DEFAULT_FONT_SCALE;
 
-  try {
-    if (typeof localStorage !== 'undefined') {
-      const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as {
-          basePreset?: string;
-          features?: Partial<Record<FeatureKey, unknown>>;
-          uiFontScale?: unknown;
-          codeFontScale?: unknown;
-          compilerServers?: unknown;
-          activeCompilerServerId?: unknown;
-        };
-        uiFontScale = normalizeFontScale(parsed.uiFontScale);
-        codeFontScale = normalizeFontScale(parsed.codeFontScale);
-        servers = sanitizePersistedServers(parsed.compilerServers);
-        if (typeof parsed.activeCompilerServerId === 'string') {
-          const exists = servers.some((s) => s.id === parsed.activeCompilerServerId);
-          activeServerId = exists ? parsed.activeCompilerServerId : null;
-        }
-        if (isNamedPreset(parsed.basePreset)) basePreset = parsed.basePreset;
-        features = cloneFeatures(SKILL_PRESETS[basePreset]);
-        if (parsed.features && typeof parsed.features === 'object') {
-          for (const k of FEATURE_KEYS) {
-            if (typeof parsed.features[k] === 'boolean') {
-              features[k] = parsed.features[k] as boolean;
-            }
-          }
-        }
-      }
+  const stored = readStoredObject(SETTINGS_STORAGE_KEY);
+  if (stored) {
+    uiFontScale = normalizeFontScale(stored.uiFontScale);
+    codeFontScale = normalizeFontScale(stored.codeFontScale);
+    servers = sanitizePersistedServers(stored.compilerServers);
+    activeServerId = servers.find((s) => s.id === stored.activeCompilerServerId)?.id ?? null;
+    if (isNamedPreset(stored.basePreset)) basePreset = stored.basePreset;
+    const own = (stored.features ?? {}) as Partial<Record<FeatureKey, unknown>>;
+    features = cloneFeatures(SKILL_PRESETS[basePreset]);
+    for (const k of FEATURE_KEYS) {
+      const value = own[k];
+      if (typeof value === 'boolean') features[k] = value;
     }
-  } catch (_) {}
+  }
 
   if (fromUrl) {
     basePreset = fromUrl;
@@ -207,11 +186,7 @@ function loadPersistedSettings(): UserSettingsState {
 }
 
 function persistSettings(next: Readonly<UserSettingsState>): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
-    }
-  } catch (_) {}
+  writeStored(SETTINGS_STORAGE_KEY, JSON.stringify(next));
 }
 
 let currentState: UserSettingsState = {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Native Browser Web Serial DeviceTransport with Exclusive Port State Machine & Safe DTR/RTS Reset
 import type { McuArchitecture } from '../types';
+import { letGo } from './let-go';
 import {
   SerialPortStateMachine,
   isWebSerialAvailable,
@@ -143,9 +144,7 @@ export class WebSerialTransport implements DeviceTransport {
           }
           break;
         } finally {
-          if (reader) {
-            try { reader.releaseLock(); } catch (_) {}
-          }
+          void letGo(() => reader?.releaseLock());
           if (this.reader === reader) {
             this.reader = null;
           }
@@ -161,7 +160,9 @@ export class WebSerialTransport implements DeviceTransport {
     if (typeof port.setSignals !== 'function') return;
     try {
       await port.setSignals({ dataTerminalReady: false, requestToSend: false });
-    } catch (_) {}
+    } catch {
+      // Not every bridge has these lines, and reading works without them
+    }
   }
 
   async connect(baudRate: number): Promise<DeviceInfo> {
@@ -217,9 +218,7 @@ export class WebSerialTransport implements DeviceTransport {
 
   private async handleUnexpectedDisconnect(): Promise<void> {
     this.readActive = false;
-    if (this.reader) {
-      try { await this.reader.cancel(); } catch (_) {}
-    }
+    if (this.reader) await letGo(() => this.reader?.cancel());
     this.port = null;
     this.deviceInfo = null;
     if (this.stateMachine.canTransition('disconnected')) {
@@ -235,11 +234,9 @@ export class WebSerialTransport implements DeviceTransport {
       this.stateMachine.transition('releasing');
     }
 
-    if (this.reader) {
-      try { await this.reader.cancel(); } catch (_) {}
-    }
+    if (this.reader) await letGo(() => this.reader?.cancel());
     if (this.readLoopPromise) {
-      try { await this.readLoopPromise; } catch (_) {}
+      await letGo(() => this.readLoopPromise);
       this.readLoopPromise = null;
     }
 
@@ -248,7 +245,7 @@ export class WebSerialTransport implements DeviceTransport {
         port.removeEventListener?.('disconnect', this.disconnectHandler);
         this.disconnectHandler = null;
       }
-      try { await port.close(); } catch (_) {}
+      await letGo(() => port.close());
     }
 
     this.port = null;
@@ -307,15 +304,13 @@ export class WebSerialTransport implements DeviceTransport {
     this.stateMachine.transition('releasing', 'Suspending monitor for flash');
     this.readActive = false;
 
-    if (this.reader) {
-      try { await this.reader.cancel(); } catch (_) {}
-    }
+    if (this.reader) await letGo(() => this.reader?.cancel());
     if (this.readLoopPromise) {
-      try { await this.readLoopPromise; } catch (_) {}
+      await letGo(() => this.readLoopPromise);
       this.readLoopPromise = null;
     }
 
-    try { await port.close(); } catch (_) {}
+    await letGo(() => port.close());
     await sleepMs(80);
     this.stateMachine.transition('flashing', 'Flashing firmware');
     return { port, baudRate };

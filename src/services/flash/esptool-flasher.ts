@@ -3,6 +3,7 @@
 // Lazy-Loaded esptool-js FlashStrategy Wrapper for ESP32-S3 (UART-Bridge & Native USB-Serial/JTAG)
 import type { BoardProfile } from '../../types';
 import type { WebSerialPortLike } from '../web-serial-types';
+import { letGo } from '../let-go';
 import { md5Hex, uint8ArrayToBinaryString } from './esp-binary';
 import {
   throwIfAborted,
@@ -297,9 +298,7 @@ export class EsptoolFlasher implements FlashStrategy {
         chipSignature: chipLabel || profile.chipFamily
       };
     } finally {
-      try {
-        await transport.disconnect();
-      } catch (_) {}
+      await letGo(() => transport.disconnect());
     }
   }
 }

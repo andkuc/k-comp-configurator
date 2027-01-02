@@ -8,6 +8,7 @@
 import en from './en';
 import { getBoardL10n, loadBoardL10n } from '../boards';
 import { getModuleGuide, loadModuleGuides } from '../catalog';
+import { readStored, readUrlParam, writeStored } from '../platform/browser';
 import type { BoardOnboardInfoSpec, BoardOnboardPeripheral, BoardProfile, DipSwitchSpec, LocaleDefinition, PresetDef } from '../types';
 
 const STORAGE_KEY = 'kcomp_lang';
@@ -33,7 +34,6 @@ const registry = new Map<string, LocaleDefinition>();
 const pendingLoads = new Map<string, Promise<LocaleDefinition>>();
 const listeners = new Set<LocaleChangeListener>();
 let currentCode = FALLBACK_LOCALE;
-let outsideClickBound = false;
 
 export function registerLocale(localeDef: LocaleDefinition | null | undefined): void {
   if (!localeDef || !localeDef.code) return;
@@ -101,18 +101,8 @@ export function getLocaleDef(code: string = currentCode): LocaleDefinition {
 }
 
 export function detectInitialLocale(): string {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const fromUrl = (params.get('lang') || '').toLowerCase();
-    if (fromUrl && isSupportedLocale(fromUrl)) return fromUrl;
-  } catch (_) {}
-
-  try {
-    const stored = (localStorage.getItem(STORAGE_KEY) || '').toLowerCase();
-    if (stored && isSupportedLocale(stored)) return stored;
-  } catch (_) {}
-
-  return FALLBACK_LOCALE;
+  const wanted = [readUrlParam('lang'), (readStored(STORAGE_KEY) ?? '').toLowerCase()];
+  return wanted.find((code) => code && isSupportedLocale(code)) ?? FALLBACK_LOCALE;
 }
 
 export function initI18n(): string {
@@ -154,7 +144,7 @@ export function setLocale(code: string, notify = true): boolean {
     return true;
   }
   currentCode = norm;
-  try { localStorage.setItem(STORAGE_KEY, norm); } catch (_) {}
+  writeStored(STORAGE_KEY, norm);
   syncDocumentLang();
   applyI18nToDom();
   if (notify) {
@@ -170,7 +160,7 @@ export async function setLocaleAsync(code: string, notify = true): Promise<boole
   if (!registry.has(norm)) return false;
   if (norm === currentCode) return false;
   currentCode = norm;
-  try { localStorage.setItem(STORAGE_KEY, norm); } catch (_) {}
+  writeStored(STORAGE_KEY, norm);
   syncDocumentLang();
   applyI18nToDom();
   if (notify) {
@@ -352,84 +342,4 @@ export function applyI18nToDom(root: Document | Element | undefined = globalThis
     const key = el.dataset.i18nAria;
     if (key) el.setAttribute('aria-label', t(key));
   });
-}
-
-export function closeLanguageMenu(): void {
-  const pop = document.querySelector<HTMLElement>('#langMenuPopover');
-  const btn = document.querySelector<HTMLElement>('#btnLangMenu');
-  if (pop) pop.classList.remove('open');
-  if (btn) btn.setAttribute('aria-expanded', 'false');
-}
-
-// Top-right Language Dropdown Menu (matches Project popover on desktop; flattens cleanly on mobile)
-export function renderLanguageSwitcher(
-  container: HTMLElement | null,
-  onSelected: ((loc: LocaleDefinition) => void) | null = null
-): void {
-  if (!container) return;
-  const locales = getAvailableLocales();
-  const activeDef = getLocaleDef();
-
-  container.innerHTML = '';
-  container.className = 'lang-menu-wrap';
-  container.removeAttribute('role');
-  container.removeAttribute('aria-label');
-  container.removeAttribute('title');
-
-  const trigger = document.createElement('button');
-  trigger.id = 'btnLangMenu';
-  trigger.type = 'button';
-  trigger.className = 'btn btn-ghost lang-menu-trigger';
-  trigger.setAttribute('aria-haspopup', 'menu');
-  trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('title', `${t('topbar.langTitle')} (${activeDef.nativeName})`);
-  trigger.setAttribute('aria-label', `${t('topbar.langTitle')}: ${activeDef.nativeName}`);
-  trigger.innerHTML = `<span class="lang-globe" aria-hidden="true">🌐</span><span class="lang-code">${activeDef.label}</span><span class="caret" aria-hidden="true">▾</span>`;
-
-  const popover = document.createElement('div');
-  popover.id = 'langMenuPopover';
-  popover.className = 'project-menu-popover lang-menu-popover';
-  popover.setAttribute('role', 'menu');
-  popover.setAttribute('aria-label', t('topbar.langTitle'));
-
-  locales.forEach((loc) => {
-    const isActive = loc.code === currentCode;
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'pm-item lang-item' + (isActive ? ' active' : '');
-    item.dataset.lang = loc.code;
-    item.setAttribute('role', 'menuitemradio');
-    item.setAttribute('aria-checked', String(isActive));
-    item.innerHTML = `<span class="lang-tag">${loc.label}</span><span class="lang-native">${loc.nativeName}</span><span class="lang-check" aria-hidden="true">${isActive ? '✓' : ''}</span>`;
-    item.addEventListener('click', async (e: MouseEvent) => {
-      e.stopPropagation();
-      closeLanguageMenu();
-      if (await setLocaleAsync(loc.code) && onSelected) onSelected(getLocaleDef(loc.code));
-    });
-    popover.appendChild(item);
-  });
-
-  trigger.addEventListener('click', (e: MouseEvent) => {
-    e.stopPropagation();
-    const projPop = document.querySelector<HTMLElement>('#projectMenuPopover');
-    const projBtn = document.querySelector<HTMLElement>('#btnProjectMenu');
-    if (projPop) projPop.classList.remove('open');
-    if (projBtn) projBtn.setAttribute('aria-expanded', 'false');
-
-    const isOpen = popover.classList.toggle('open');
-    trigger.setAttribute('aria-expanded', String(isOpen));
-  });
-
-  container.appendChild(trigger);
-  container.appendChild(popover);
-
-  if (!outsideClickBound) {
-    outsideClickBound = true;
-    document.addEventListener('click', (e: MouseEvent) => {
-      const wrap = document.querySelector<HTMLElement>('#langSwitchSlot');
-      if (wrap && e.target instanceof Node && !wrap.contains(e.target)) {
-        closeLanguageMenu();
-      }
-    });
-  }
 }

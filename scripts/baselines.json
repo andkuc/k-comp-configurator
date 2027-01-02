@@ -1,8 +1,8 @@
 {
   "lines": {
     "src/services/compiler-http.ts": 586,
-    "src/services/device-session.ts": 644,
-    "src/ui/api-browser.ts": 721
+    "src/services/device-session.ts": 639,
+    "src/ui/api-browser.ts": 720
   },
   "complexity": {
     "src/boards/board-validator.ts#validateBoardJson": 87,
@@ -45,8 +45,8 @@
     "src/extensions/ai-assistant/http-client.ts#streamAiChatCompletion": 34,
     "src/services/compiler-http.ts#HttpCompilerProvider.compile": 32,
     "src/services/device-session.ts#DeviceSessionController.flashArtifact": 32,
-    "src/services/flash/esptool-flasher.ts#EsptoolFlasher.flash": 31,
-    "src/services/flash/stk500v1-flasher.ts#Stk500v1Flasher.flash": 47,
+    "src/services/flash/esptool-flasher.ts#EsptoolFlasher.flash": 30,
+    "src/services/flash/stk500v1-flasher.ts#Stk500v1Flasher.flash": 44,
     "src/services/selftest-runner.ts#evaluateSelfTestReport": 30,
     "src/services/simulator-transport.ts#SimulatorTransport.buildNextTelemetryLine": 28,
     "src/services/simulator-transport.ts#SimulatorTransport.writeText": 27,
@@ -96,7 +96,7 @@
     "src/workspaces/views/shield/viewer3d/pcb-texture.ts#renderShieldSideCanvas": 36
   },
   "markup.writes": {
-    "src/i18n/index.ts": 3,
+    "src/i18n/index.ts": 1,
     "src/ui/api-browser.ts": 2,
     "src/ui/inspector/catalog-panel.ts": 2,
     "src/ui/modals/about.ts": 1,
@@ -109,7 +109,6 @@
   },
   "markup.values": {
     "src/catalog/module-markdown.ts": 12,
-    "src/i18n/index.ts": 4,
     "src/ui/api-browser.ts": 88,
     "src/ui/api-compat-badge.ts": 5,
     "src/ui/inspector/catalog-panel.ts": 49,
@@ -124,8 +123,5 @@
     "src/workspaces/views/device-view.ts": 1,
     "src/workspaces/views/device/device-flash-info-modal.ts": 30,
     "src/workspaces/views/device/device-shell-template.ts": 118
-  },
-  "markup.raw": {
-    "src/ui/modals/info-sections.ts": 1
   }
 }

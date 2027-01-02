@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // 3-Stage MCU Auto-Reset Cascade: MCP2221 WebHID (GP3 via S1-1, 1:1 EasyMCP2221 sequence) -> CDC DTR/RTS -> Manual RESET
 import type { BoardResetStrategyId } from '../../types';
+import { letGo } from '../let-go';
 import {
   getNavigatorHid,
   type WebHidDeviceLike,
@@ -187,7 +188,7 @@ export async function runMcp2221Gp3ResetPulse(
     await sleepAbortable(timing.bootloaderSettleMs, signal);
   } finally {
     if (!wasOpen && dev.opened) {
-      try { await dev.close(); } catch (_) {}
+      await letGo(() => dev.close());
     }
   }
 }

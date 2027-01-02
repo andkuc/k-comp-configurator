@@ -35,9 +35,10 @@ import { openLabSheetLazy, openProjectCharterLazy, refreshOpenBlockInfoSafe, ref
 import { notifyHardwareCircuitLocaleChange } from './ui/circuit-bridge';
 import { bindUIEvents } from './ui/app-events';
 import { bindTitleTips } from './ui/input/title-tips';
+import { renderLanguageSwitcher } from './ui/language-switcher';
 import { registerWebGlProbe } from './ui/webgl-probe';
 import { bindDeviceWakeLock } from './ui/wake-lock-binding';
-import { initI18nAsync, t, applyI18nToDom, renderLanguageSwitcher, onLocaleChange } from './i18n/index';
+import { initI18nAsync, t, applyI18nToDom, onLocaleChange } from './i18n/index';
 import { activateWorkspace, initWorkspaceShell, renderWorkspaceSwitcher } from './workspaces';
 import { followProject, recomputeAndRender, wireApp } from './app-wiring';
 

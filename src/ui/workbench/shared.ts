@@ -3,6 +3,7 @@
 // Shared Workbench SVG Helpers & Pointer Utilities
 import { SVG_NS } from '../../core/constants';
 import { $ } from '../dom-utils';
+import { capturePointer, releasePointer } from '../input/pointer-capture';
 import type { BoardProfile, ViewBoxRect } from '../../types';
 import { getViewBox } from './view-box';
 
@@ -50,18 +51,5 @@ export function clientToSvg(clientX: number, clientY: number): { x: number; y: n
   return clientToSvgWithVb(clientX, clientY, getViewBox());
 }
 
-export function capturePointerSafe(pointerId: number): void {
-  const svg = $('#masterSvg') as SVGSVGElement | null;
-  try {
-    if (svg && svg.setPointerCapture) svg.setPointerCapture(pointerId);
-  } catch (_) {}
-}
-
-export function releasePointerSafe(pointerId: number | undefined): void {
-  const svg = $('#masterSvg') as SVGSVGElement | null;
-  try {
-    if (svg && pointerId !== undefined && svg.hasPointerCapture && svg.hasPointerCapture(pointerId)) {
-      svg.releasePointerCapture(pointerId);
-    }
-  } catch (_) {}
-}
+export const capturePointerSafe = (pointerId: number): void => capturePointer($('#masterSvg'), pointerId);
+export const releasePointerSafe = (pointerId: number | undefined): void => releasePointer($('#masterSvg'), pointerId);

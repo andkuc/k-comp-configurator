@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Isolated Storage & Profile Store for the Optional AI Assistant (sessionStorage-default Tokens, Zero Core Pollution)
+import { readStored, readStoredObject, removeStored, writeStored } from '../../platform/browser';
 import type {
   AiContextSelection,
   AiExtensionState,
@@ -114,35 +115,16 @@ function cloneSelection(src: Readonly<AiContextSelection>): AiContextSelection {
 }
 
 function readStoredToken(remember: boolean): string {
-  try {
-    if (typeof sessionStorage !== 'undefined') {
-      const s = sessionStorage.getItem(AI_TOKEN_STORAGE_KEY);
-      if (s && s.trim()) return s.trim();
-    }
-    if (remember && typeof localStorage !== 'undefined') {
-      const l = localStorage.getItem(AI_TOKEN_STORAGE_KEY);
-      if (l && l.trim()) return l.trim();
-    }
-  } catch {
-    // Storage unavailable in restricted context
-  }
-  return '';
+  const ofTab = (readStored(AI_TOKEN_STORAGE_KEY, 'session') ?? '').trim();
+  return ofTab || !remember ? ofTab : (readStored(AI_TOKEN_STORAGE_KEY) ?? '').trim();
 }
 
 function writeStoredToken(token: string, remember: boolean): void {
   const clean = token.trim();
-  try {
-    if (typeof sessionStorage !== 'undefined') {
-      if (clean) sessionStorage.setItem(AI_TOKEN_STORAGE_KEY, clean);
-      else sessionStorage.removeItem(AI_TOKEN_STORAGE_KEY);
-    }
-    if (typeof localStorage !== 'undefined') {
-      if (clean && remember) localStorage.setItem(AI_TOKEN_STORAGE_KEY, clean);
-      else localStorage.removeItem(AI_TOKEN_STORAGE_KEY);
-    }
-  } catch {
-    // Ignore storage errors
-  }
+  if (clean) writeStored(AI_TOKEN_STORAGE_KEY, clean, 'session');
+  else removeStored(AI_TOKEN_STORAGE_KEY, 'session');
+  if (clean && remember) writeStored(AI_TOKEN_STORAGE_KEY, clean);
+  else removeStored(AI_TOKEN_STORAGE_KEY);
 }
 
 let stateEnabled = false;
@@ -167,19 +149,14 @@ function snapshot(): AiExtensionState {
 }
 
 function persistConfig(): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    const payload: PersistedAiConfig = {
-      enabled: stateEnabled,
-      profiles: stateProfiles,
-      activeProfileId: stateActiveProfileId,
-      rememberToken: stateRememberToken,
-      contextSelection: stateContextSelection
-    };
-    localStorage.setItem(AI_STORAGE_KEY, JSON.stringify(payload));
-  } catch {
-    // Ignore storage quota errors
-  }
+  const payload: PersistedAiConfig = {
+    enabled: stateEnabled,
+    profiles: stateProfiles,
+    activeProfileId: stateActiveProfileId,
+    rememberToken: stateRememberToken,
+    contextSelection: stateContextSelection
+  };
+  writeStored(AI_STORAGE_KEY, JSON.stringify(payload));
 }
 
 function notify(): void {
@@ -197,31 +174,17 @@ export const aiStore = {
     stateRememberToken = false;
     stateContextSelection = cloneSelection(DEFAULT_CONTEXT_SELECTION);
 
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const raw = localStorage.getItem(AI_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as PersistedAiConfig;
-          stateProfiles = sanitizeProfiles(parsed.profiles);
-          stateEnabled = parsed.enabled === true;
-          stateRememberToken = parsed.rememberToken === true;
-          if (typeof parsed.activeProfileId === 'string') {
-            stateActiveProfileId = stateProfiles.some((p) => p.id === parsed.activeProfileId)
-              ? parsed.activeProfileId
-              : null;
-          }
-          if (parsed.contextSelection && typeof parsed.contextSelection === 'object') {
-            const keys: Array<keyof AiContextSelection> = ['hardware', 'apis', 'code', 'compiler', 'serial', 'customCode'];
-            for (const k of keys) {
-              if (typeof parsed.contextSelection[k] === 'boolean') {
-                stateContextSelection[k] = parsed.contextSelection[k] as boolean;
-              }
-            }
-          }
-        }
+    const stored = readStoredObject(AI_STORAGE_KEY);
+    if (stored) {
+      stateProfiles = sanitizeProfiles(stored.profiles);
+      stateEnabled = stored.enabled === true;
+      stateRememberToken = stored.rememberToken === true;
+      stateActiveProfileId = stateProfiles.find((p) => p.id === stored.activeProfileId)?.id ?? null;
+      const chosen = (stored.contextSelection ?? {}) as Partial<Record<keyof AiContextSelection, unknown>>;
+      for (const k of Object.keys(DEFAULT_CONTEXT_SELECTION) as Array<keyof AiContextSelection>) {
+        const value = chosen[k];
+        if (typeof value === 'boolean') stateContextSelection[k] = value;
       }
-    } catch {
-      // Corrupt localStorage ignored cleanly
     }
 
     stateToken = readStoredToken(stateRememberToken);

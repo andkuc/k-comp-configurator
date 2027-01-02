@@ -97,7 +97,9 @@ export function prepareCardFlipTexts(cardG: Element, box: PlacedComponentBox): v
         tx = bb.x + bb.width / 2;
         ty = bb.y + bb.height / 2;
       }
-    } catch (_) {}
+    } catch {
+      // Some browsers measure only what is on the page already; x and y of the text below do then
+    }
 
     if (tx === null || ty === null || !Number.isFinite(tx) || !Number.isFinite(ty)) {
       const x = parseFloat(el.getAttribute('x') || '0');

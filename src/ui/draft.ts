@@ -3,6 +3,7 @@
 // The draft of Auto-Save in the browser storage: written a moment after every change of the project, read at the start
 import { readProject } from '../core/format/project-format';
 import { t } from '../i18n/index';
+import { readStored, removeStored, writeStored } from '../platform/browser';
 import { appBus } from '../store/bus';
 import { isEmptyProject, openProject, serializeProjectDocument } from '../store/project';
 import { isAutoSaveEnabled } from './chrome-prefs';
@@ -26,19 +27,16 @@ function cancelWrite(): void {
 export function clearDraft(): void {
   cancelWrite();
   isOfThisProject = false;
-  try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+  removeStored(DRAFT_KEY);
 }
 
 export function writeDraft(): void {
   cancelWrite();
   if (!isAutoSaveEnabled()) return;
-  try {
-    const doc = serializeProjectDocument();
-    if (!isEmptyProject(doc)) {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(doc));
-      isOfThisProject = true;
-    } else if (isOfThisProject) clearDraft();
-  } catch (_) {}
+  const doc = serializeProjectDocument();
+  if (!isEmptyProject(doc)) {
+    if (writeStored(DRAFT_KEY, JSON.stringify(doc))) isOfThisProject = true;
+  } else if (isOfThisProject) clearDraft();
 }
 
 export function writeDraftSoon(): void {
@@ -46,14 +44,9 @@ export function writeDraftSoon(): void {
   timer = setTimeout(writeDraft, WRITE_AFTER_MS);
 }
 
-/** Without access to the storage nothing was saved there either. */
-function readDraft(): string | null {
-  try { return localStorage.getItem(DRAFT_KEY); } catch (_) { return null; }
-}
-
 /** Opens the draft of the last visit, if there is one worth it. */
 export async function openDraft(): Promise<OpenOutcome> {
-  const raw = isAutoSaveEnabled() ? readDraft() : null;
+  const raw = isAutoSaveEnabled() ? readStored(DRAFT_KEY) : null;
   if (!raw) return NOT_OPENED;
   try {
     const doc = readProject(JSON.parse(raw));

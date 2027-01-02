@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Declarative Multi-Board Package Registry (Auto-Discovered via Vite Glob, Zero Hardcoded Board Lists)
 import type { BoardCarrierSpec, BoardOnboardModeVariant, BoardOnboardPeripheral, BoardProfile, BoardSetup, PresetDef } from '../types';
+import { readUrlParam } from '../platform/browser';
 
 export { validateBoardJson, type BoardValidationResult } from './board-validator';
 export { getBoardL10n, isBoardL10nLoaded, loadBoardL10n, registerBoardL10n } from './board-l10n';
@@ -222,26 +223,15 @@ export function getBoardGeometry(design: BoardSetup) {
 
 export function detectInitialCarrier(board: BoardProfile): boolean {
   if (!board.carrier) return false;
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const c = (params.get('carrier') || '').toLowerCase().trim();
-    if (c === 'standalone' || c === 'none' || c === '0' || c === 'off') return false;
-    if (c === 'breadboard' || c === '1' || c === 'on') return true;
-  } catch (_) {}
+  const c = readUrlParam('carrier');
+  if (c === 'standalone' || c === 'none' || c === '0' || c === 'off') return false;
+  if (c === 'breadboard' || c === '1' || c === 'on') return true;
   return Boolean(board.carrier.defaultEnabled);
 }
 
 export function detectInitialBoardId(): string {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const p = (params.get('board') || '').toLowerCase().trim();
-    if (p) {
-      if (BOARDS[p]) return p;
-      const byAlias = discoveredBoards.find((b) =>
-        (b.aliases || []).some((a) => a.toLowerCase() === p)
-      );
-      if (byAlias) return byAlias.id;
-    }
-  } catch (_) {}
-  return DEFAULT_BOARD_ID;
+  const p = readUrlParam('board');
+  if (BOARDS[p]) return p;
+  const byAlias = discoveredBoards.find((b) => (b.aliases || []).some((a) => a.toLowerCase() === p));
+  return byAlias?.id ?? DEFAULT_BOARD_ID;
 }

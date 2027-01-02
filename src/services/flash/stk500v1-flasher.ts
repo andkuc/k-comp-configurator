@@ -3,6 +3,7 @@
 // Zero-Dependency STK500v1 / Optiboot Browser Flasher for K-Comp V2 (ATmega328P)
 import type { BoardProfile } from '../../types';
 import type { WebSerialPortLike } from '../web-serial-types';
+import { letGo } from '../let-go';
 import { sliceSegmentsIntoPages } from './intel-hex';
 import { executeResetCascade } from './reset-strategies';
 import {
@@ -210,9 +211,9 @@ class BufferedSerialReader {
   async dispose(): Promise<void> {
     this.active = false;
     this.wakeWaiter();
-    try { await this.reader.cancel(); } catch (_) {}
-    try { await this.pumpPromise; } catch (_) {}
-    try { this.reader.releaseLock(); } catch (_) {}
+    await letGo(() => this.reader.cancel());
+    await letGo(() => this.pumpPromise);
+    void letGo(() => this.reader.releaseLock());
   }
 }
 
@@ -306,7 +307,7 @@ export class Stk500v1Flasher implements FlashStrategy {
 
       await port.open({ baudRate: baud });
       if (!port.readable || !port.writable) {
-        try { await port.close(); } catch (_) {}
+        await letGo(() => port.close());
         throw new Error('Serial port opened without readable/writable streams.');
       }
 
@@ -522,9 +523,9 @@ export class Stk500v1Flasher implements FlashStrategy {
           chipSignature
         };
       } finally {
-        try { writer.releaseLock(); } catch (_) {}
+        void letGo(() => writer.releaseLock());
         await reader.dispose();
-        try { await port.close(); } catch (_) {}
+        await letGo(() => port.close());
       }
     }
 

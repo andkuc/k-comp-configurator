@@ -45,10 +45,10 @@ export const HEADLESS_PLUS_LAYERS = new Set(['types', 'boards', 'catalog', 'stor
  * but never gain new ones; any unlisted headless file must stay at zero.
  */
 export const HEADLESS_PLUS_BASELINE = {
-  'src/boards/index.ts': ['window'],
   // Browser JS embedded in the generated standalone iBOM HTML, not executed by the app.
   'src/core/shield/export/ibom.ts': ['localStorage', 'window'],
-  'src/store/settings.ts': ['localStorage', 'window']
+  // Reads the search of the address when nobody hands one in
+  'src/store/settings.ts': ['window']
 };
 
 const BROWSER_TOKEN_PATTERNS = [

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Viewport Transforms, Copper/Pad Hit-Testing & Local Grid Persistence Helpers for ShieldSessionStore
+import { readStoredObject, writeStored } from '../../../platform/browser';
 import type {
   BoardProfile,
   CopperLayerId,
@@ -39,21 +40,12 @@ function viewXUm(vp: ShieldViewport, xUm: number): number {
 }
 
 export function loadPersistedGridConfig(): ShieldGridConfig {
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SHIELD_GRID_STORAGE_KEY) : null;
-    if (!raw) return { ...DEFAULT_SHIELD_GRID_CONFIG };
-    return normalizeGridConfig(JSON.parse(raw) as Partial<ShieldGridConfig>);
-  } catch {
-    return { ...DEFAULT_SHIELD_GRID_CONFIG };
-  }
+  const stored = readStoredObject(SHIELD_GRID_STORAGE_KEY);
+  return stored ? normalizeGridConfig(stored as Partial<ShieldGridConfig>) : { ...DEFAULT_SHIELD_GRID_CONFIG };
 }
 
 export function savePersistedGridConfig(cfg: ShieldGridConfig): void {
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(SHIELD_GRID_STORAGE_KEY, JSON.stringify(cfg));
-  } catch {
-    // Ignore private-mode or quota errors
-  }
+  writeStored(SHIELD_GRID_STORAGE_KEY, JSON.stringify(cfg));
 }
 
 export function computeFitViewport(

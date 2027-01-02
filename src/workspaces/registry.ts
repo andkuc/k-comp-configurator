@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Top-Level Workspace Registry: Self-Contained Descriptors & Loader Overrides (Hardware | Program | Device | Shield PCB)
+import { readUrlParam } from '../platform/browser';
 import { deviceSession } from '../services';
 import { SECTION_ICONS } from './section-icons';
 import type { WorkspaceDescriptor, WorkspaceId, WorkspaceLoader } from './types';
@@ -105,10 +106,6 @@ export function isValidWorkspaceId(id: string | null | undefined): id is Workspa
 }
 
 export function detectInitialWorkspaceId(): WorkspaceId {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const raw = (params.get('workspace') || params.get('ws') || '').toLowerCase().trim();
-    if (isValidWorkspaceId(raw)) return raw;
-  } catch (_) {}
-  return DEFAULT_WORKSPACE_ID;
+  const raw = readUrlParam('workspace', 'ws');
+  return isValidWorkspaceId(raw) ? raw : DEFAULT_WORKSPACE_ID;
 }

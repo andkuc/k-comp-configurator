@@ -135,7 +135,7 @@ export const FEATURE_KEYS: ReadonlyArray<FeatureKey> = [
   'previewWorkspaces'
 ];
 
-export function isNamedPreset(val: string | null | undefined): val is NamedSkillPreset {
+export function isNamedPreset(val: unknown): val is NamedSkillPreset {
   return val === 'beginner' || val === 'intermediate' || val === 'professional';
 }
 

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Theme DOM Application, Panel Layout Preferences & Auto-Save Preference
+import { readStored, readStoredObject, readUrlParam, removeStored, writeStored } from '../platform/browser';
 import { isLightTheme, uiSessionStore, type UiSessionSnapshot } from '../store/ui-session';
 import {
   detectMatchingUiScalePreset,
@@ -17,33 +18,18 @@ const AUTOSAVE_PREF_KEY = 'kcomp_autosave_enabled';
 
 /** Start theme: `?theme=` (`light` / `white` / `dark`), else the stored choice, else dark. */
 function detectInitialTheme(): 'dark' | 'light' {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const p = (params.get('theme') || '').toLowerCase();
-    if (p === 'light' || p === 'white') return 'light';
-    if (p === 'dark') return 'dark';
-  } catch (_) {}
-  try {
-    const stored = (localStorage.getItem(THEME_STORAGE_KEY) || '').toLowerCase();
-    if (stored === 'light' || stored === 'dark') return stored;
-  } catch (_) {}
-  return 'dark';
+  const p = readUrlParam('theme');
+  if (p === 'light' || p === 'white') return 'light';
+  if (p === 'dark') return 'dark';
+  return (readStored(THEME_STORAGE_KEY) ?? '').toLowerCase() === 'light' ? 'light' : 'dark';
 }
 
 /** Start value of Auto-Save: `?autosave=` (`1` / `true` / `on`, `0` / `false` / `off`), else the stored choice, else off. */
 function detectInitialAutoSaveEnabled(): boolean {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const p = (params.get('autosave') || '').toLowerCase();
-    if (p === '1' || p === 'true' || p === 'on') return true;
-    if (p === '0' || p === 'false' || p === 'off') return false;
-  } catch (_) {}
-  try {
-    const stored = localStorage.getItem(AUTOSAVE_PREF_KEY);
-    if (stored === '1') return true;
-    if (stored === '0') return false;
-  } catch (_) {}
-  return false;
+  const p = readUrlParam('autosave');
+  if (p === '1' || p === 'true' || p === 'on') return true;
+  if (p === '0' || p === 'false' || p === 'off') return false;
+  return readStored(AUTOSAVE_PREF_KEY) === '1';
 }
 
 export function applyUiScaleToDom(
@@ -84,7 +70,7 @@ export function initTheme(): void {
 
 export function toggleTheme(): 'dark' | 'light' {
   const next = isLightTheme() ? 'dark' : 'light';
-  try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (_) {}
+  writeStored(THEME_STORAGE_KEY, next);
   applyThemeToDom(next);
   return next;
 }
@@ -129,19 +115,17 @@ export function togglePinLegend(): void {
 }
 
 export function saveLayoutPrefs(): void {
-  try {
-    const { sidebarCollapsed, inspectorCollapsed, pinLegendCollapsed } = uiSessionStore.get();
-    const cs = getComputedStyle(document.documentElement);
-    const payload = {
-      sw: parseInt(cs.getPropertyValue('--sidebar-w'), 10) || 244,
-      iw: parseInt(cs.getPropertyValue('--inspector-w'), 10) || 340,
-      ah: parseInt(cs.getPropertyValue('--api-drawer-h'), 10) || 260,
-      sc: sidebarCollapsed,
-      ic: inspectorCollapsed,
-      pl: pinLegendCollapsed
-    };
-    localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(payload));
-  } catch (_) {}
+  const { sidebarCollapsed, inspectorCollapsed, pinLegendCollapsed } = uiSessionStore.get();
+  const cs = getComputedStyle(document.documentElement);
+  const payload = {
+    sw: parseInt(cs.getPropertyValue('--sidebar-w'), 10) || 244,
+    iw: parseInt(cs.getPropertyValue('--inspector-w'), 10) || 340,
+    ah: parseInt(cs.getPropertyValue('--api-drawer-h'), 10) || 260,
+    sc: sidebarCollapsed,
+    ic: inspectorCollapsed,
+    pl: pinLegendCollapsed
+  };
+  writeStored(LAYOUT_STORAGE_KEY, JSON.stringify(payload));
 }
 
 type CollapsedParts = Pick<UiSessionSnapshot, 'sidebarCollapsed' | 'inspectorCollapsed' | 'pinLegendCollapsed'>;
@@ -161,24 +145,22 @@ const PANEL_SIZES = [
 
 export function loadLayoutPrefs(): void {
   const parts: Partial<CollapsedParts> = {};
-  try {
-    const stored = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY) ?? 'null') as Record<string, unknown> | null;
-    if (stored) {
-      for (const { key, cssVar, min, max } of PANEL_SIZES) {
-        const size = stored[key];
-        if (typeof size === 'number' && size >= min && size <= max) document.documentElement.style.setProperty(cssVar, `${size}px`);
-      }
-      parts.sidebarCollapsed = Boolean(stored.sc);
-      parts.inspectorCollapsed = Boolean(stored.ic);
-      if (typeof stored.pl === 'boolean') parts.pinLegendCollapsed = stored.pl;
+  const stored = readStoredObject(LAYOUT_STORAGE_KEY);
+  if (stored) {
+    for (const { key, cssVar, min, max } of PANEL_SIZES) {
+      const size = stored[key];
+      if (typeof size === 'number' && size >= min && size <= max) document.documentElement.style.setProperty(cssVar, `${size}px`);
     }
-  } catch (_) {}
+    parts.sidebarCollapsed = Boolean(stored.sc);
+    parts.inspectorCollapsed = Boolean(stored.ic);
+    if (typeof stored.pl === 'boolean') parts.pinLegendCollapsed = stored.pl;
+  }
   showLayout(parts);
 }
 
 /** Forgets stored panel widths/collapse states and restores the default layout (Settings › Project, #68). */
 export function resetLayoutPrefs(): void {
-  try { localStorage.removeItem(LAYOUT_STORAGE_KEY); } catch (_) {}
+  removeStored(LAYOUT_STORAGE_KEY);
   for (const { cssVar } of PANEL_SIZES) document.documentElement.style.removeProperty(cssVar);
   showLayout({});
 }
@@ -194,5 +176,5 @@ export function initAutoSave(): void {
 
 export function setAutoSaveEnabled(enabled: boolean): void {
   autoSaveEnabled = enabled;
-  try { localStorage.setItem(AUTOSAVE_PREF_KEY, enabled ? '1' : '0'); } catch (_) {}
+  writeStored(AUTOSAVE_PREF_KEY, enabled ? '1' : '0');
 }
