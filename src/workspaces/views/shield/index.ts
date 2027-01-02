@@ -187,7 +187,6 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
       bindShieldOptionsBarEvents(optSlot, store, optionsHandlers, context.t);
     }
     if (railSlot) {
-      const railLeft = railSlot.firstElementChild?.scrollLeft ?? 0;
       const railHtml = renderShieldToolRailHtml({
         activeTool: store.toolMode,
         phase: store.phase,
@@ -197,7 +196,6 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
         t: context.t
       });
       if (redraw.draw(railSlot, railHtml)) bindShieldRailEvents(railSlot, chromeHost);
-      if (railLeft) railSlot.firstElementChild!.scrollLeft = railLeft;
     }
     if (hudSlot && redraw.draw(hudSlot, renderCanvasHudHtml(store, context.t))) {
       bindShieldHudEvents(hudSlot, chromeHost);

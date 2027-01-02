@@ -85,7 +85,7 @@ export function renderShieldPaletteHtml(store: ShieldSessionStore, t: WorkspaceC
         <button type="button" class="btn btn-xs shield-panel-close" data-toggle-bom title="${t('shield.toggleBomPanel')}" aria-label="Close">✕</button>
       </div>
     </div>
-    <div class="shield-part-list">
+    <div class="shield-part-list" data-scroll="parts">
       ${bomItems}
       <div class="shield-mech-section">
         <div class="shield-mech-title">${t('shield.mechTitle')}</div>

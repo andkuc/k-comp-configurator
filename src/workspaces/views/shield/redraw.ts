@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Drawing the panels again while somebody works in them (#135, #136, #147). Nearly every edit writes the HTML of the options
 // bar, the inspector and the popover anew, and the control in use goes with it: a key press loses its focus, a mouse press its
-// click.
+// click, a list its scroll position.
 import type { Html } from '../../../core/html';
 import { refocus } from '../../../ui/layout/dialog';
 import { setHtml } from '../../../ui/markup';
 
 export interface ShieldRedraw {
   /**
-   * Writes the content of a region; the control used with the keyboard keeps the focus. `false`: it stays as it is, with its
+   * Writes the content of a region; the control used with the keyboard keeps the focus, and a list with a name in
+   * `data-scroll` the place it was scrolled to. `false`: it stays as it is, with its
    * listeners, the focus and what is half typed; under a pressed mouse button it is drawn after the click. Also `false` if what
    * was half typed has just been taken over, and the region drawn with it.
    */
@@ -29,6 +30,16 @@ export interface ShieldRedraw {
 const TYPED = 'input[type="text"]:not([data-shield-cli-input]), input[type="number"]';
 /** Buttons, lists and checkboxes only if they are used with the keyboard; after a mouse click the next key is meant for the board. */
 const KEEPS_FOCUS = `${TYPED}, :focus-visible`;
+
+const listsIn = (region: HTMLElement): HTMLElement[] => [...region.querySelectorAll<HTMLElement>('[data-scroll]')];
+
+/** Writes the content; the lists in it stay where somebody scrolled them, as long as they are still there (#278). */
+function write(region: HTMLElement, content: Html | null): void {
+  const moved = listsIn(region).filter((list) => list.scrollTop || list.scrollLeft);
+  const places = new Map(moved.map(({ dataset, scrollTop, scrollLeft }) => [dataset.scroll, { scrollTop, scrollLeft }]));
+  setHtml(region, content);
+  for (const list of listsIn(region)) Object.assign(list, places.get(list.dataset.scroll));
+}
 
 /** `refresh` draws everything again, for what had to wait. */
 export function createShieldRedraw(refresh: () => void): ShieldRedraw {
@@ -97,7 +108,7 @@ export function createShieldRedraw(refresh: () => void): ShieldRedraw {
       const isNewer = drawn.has(region);
       if (!isNewer) {
         drawn.set(region, markup);
-        setHtml(region, content);
+        write(region, content);
       }
       if (used) refocus(used, 'end', region); // not anywhere: ↻ and ⇅ are in the options bar and in the inspector
       return !isNewer;

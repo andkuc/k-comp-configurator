@@ -4,8 +4,8 @@
 // next control after Tab or a click. #136 The same redraw must not take a button away before it is released, nor its focus after a
 // key. #137 The arrow keys in the grid fields, #139 in the fields of a graphic. #138 Enter and Space press the button that Tab went
 // to. #144, #145 An emptied field shows its stored value again, #146 so does one with a value that is not taken. #140 The
-// same as #136 for the bar above the canvas and the arrows beside it. #147 The arrows go on from what was typed. The real module in
-// jsdom, with the events in the order Chrome sends them.
+// same as #136 for the bar above the canvas and the arrows beside it. #147 The arrows go on from what was typed. #278 A list stays
+// where it was scrolled to. The real module in jsdom, with the events in the order Chrome sends them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
 import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
@@ -14,6 +14,7 @@ import type { DerivedWorkspace } from '../types';
 import { closeSheet } from '../ui/layout/sheet';
 import type { WorkspaceModule } from '../workspaces/types';
 import { createShieldWorkspaceModule } from '../workspaces/views/shield/index';
+import { element, valueAt } from './helpers/css-cascade';
 import { swapForGndPoints } from './helpers/shield-gnd-points';
 import { pointer } from './helpers/shield-touch-env';
 import { derive, state } from './helpers/project-state';
@@ -1281,6 +1282,44 @@ describe('#147 an arrow after typing goes on from the typed value', () => {
       enter();
       expect([q(sel).value, stored() === value]).toEqual(['50', false]);
     });
+});
+
+describe('#278 a list stays where it was scrolled to', () => {
+  const scroll = (name: string): HTMLElement => q<HTMLElement>(`[data-scroll="${name}"]`);
+  const openLayers = (): void => click('[data-toggle-popover="layers"]');
+
+  it('the layers, after each tick and each button', () => {
+    open();
+    openLayers();
+    for (const sel of ['[data-ov-toggle="pours"]', '[data-layer-vis]', '[data-silk-opt]', '[data-layer-preset="top"]']) {
+      const list = scroll('layers');
+      list.scrollTop = 90;
+      click(sel);
+      expect(scroll('layers') === list, `${sel} draws it anew`).toBe(false);
+      expect(scroll('layers').scrollTop, sel).toBe(90);
+    }
+    openLayers();
+    openLayers();
+    expect(scroll('layers').scrollTop, 'closed and opened again').toBe(0);
+  });
+
+  it('the tools, upright and as a strip, the parts and the outline menu', () => {
+    open();
+    click('[data-toggle-outline-menu]');
+    const lists = ['tools', 'parts', 'outline', 'zones'];
+    const places = lists.map((_, i) => ({ scrollTop: 10 + i, scrollLeft: 20 + i }));
+    lists.forEach((name, i) => Object.assign(scroll(name), places[i]));
+    lateRedraw();
+    expect(lists.map((name) => ({ scrollTop: scroll(name).scrollTop, scrollLeft: scroll(name).scrollLeft }))).toEqual(places);
+  });
+
+  it('the popover ends at the upper edge of the picture, and only what is in it scrolls; a sheet scrolls as a whole', () => {
+    const anchor = 'html body div.shield-picture div.shield-popover-anchor';
+    const body = 'div.shield-popover div.shield-pop-body';
+    expect(valueAt(element(anchor), 'inset', 1024)).toBe('10px auto 10px 8px');
+    expect(valueAt(element(`${anchor} ${body}`), 'overflow-y', 1024)).toBe('auto');
+    expect(valueAt(element(`html body div.sheet-panel div.shield-sheet ${body}`), 'overflow-y', 390)).toBe('visible');
+  });
 });
 
 describe('#139 the arrow keys in the fields of a graphic', () => {

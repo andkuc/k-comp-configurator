@@ -68,7 +68,7 @@ export function renderShieldLayerPopoverHtml(
         <strong>⧉ ${t('shield.layersDialogTitle')} <kbd>Shift+L</kbd></strong>
         <button type="button" class="btn btn-xs" data-close-popover aria-label="Close">✕</button>
       </div>
-      <div class="shield-pop-body">
+      <div class="shield-pop-body" data-scroll="layers">
         <div class="shield-pop-chips">
           <button type="button" class="btn btn-xs" data-layer-preset="all">${t('shield.layerPresetAll')}</button>
           <button type="button" class="btn btn-xs" data-layer-preset="top">Top</button>

@@ -56,7 +56,7 @@ export function renderOutlineInspectorHtml(
       ? html`<p class="shield-muted">${t('shield.outlineNoZones')}</p>`
       : html`<div class="shield-outline-zones-box">
            <div class="shield-pop-subtitle">${t('shield.outlineCutoutZones')} (${zones.length})</div>
-           <div class="shield-outline-zones-list">
+           <div class="shield-outline-zones-list" data-scroll="zones">
              ${zones
                .map(
                  (z) => html`
@@ -131,7 +131,7 @@ export function renderShieldOutlineBarControlsHtml(
         : '';
 
   const dropdownHtml = isOpen
-    ? html`<div class="shield-popover shield-outline-dropdown" role="dialog" aria-label="${t('shield.outlineTitle')}" data-shield-outline-dropdown>
+    ? html`<div class="shield-popover shield-outline-dropdown" data-scroll="outline" role="dialog" aria-label="${t('shield.outlineTitle')}" data-shield-outline-dropdown>
          <div class="shield-pop-head">
            <strong>⬚ ${t('shield.outlineTitle')}</strong>
            <button type="button" class="btn btn-xs" data-close-outline-menu aria-label="Close">✕</button>

@@ -95,7 +95,7 @@ export function renderShieldGridDialogHtml(
         <strong>⊞ ${t('shield.gridDialogTitle')} <kbd>G</kbd></strong>
         <button type="button" class="btn btn-xs" data-close-popover aria-label="Close">✕</button>
       </div>
-      <div class="shield-pop-body">
+      <div class="shield-pop-body" data-scroll="grid">
         ${unitSwitchHtml}
         <div class="shield-pop-field">
           <div class="shield-pop-lbl-row">

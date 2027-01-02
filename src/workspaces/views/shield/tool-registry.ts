@@ -282,7 +282,7 @@ export function renderShieldToolRailHtml(params: {
 
   const bomIcon = html`<svg ${ICO_ATTRS}><rect x="3" y="3.5" width="12" height="11" rx="1.5"/><path d="M6.5 7h5M6.5 10.5h5"/></svg>`;
   return html`
-    <nav class="shield-tool-rail" aria-label="${t('shield.toolsLabel')}">
+    <nav class="shield-tool-rail" data-scroll="tools" aria-label="${t('shield.toolsLabel')}">
       <button type="button" class="shield-rail-btn ${bomOpen ? 'active' : ''}" data-toggle-bom aria-expanded="${String(bomOpen)}" aria-label="${t('shield.toggleBomPanel')}: ${listPartsFromHardware(doc).length}" title="${t('shield.toggleBomPanel')}">
         ${bomIcon}
         <span class="shield-rail-count">${listPartsFromHardware(doc).length}</span>
