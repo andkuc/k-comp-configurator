@@ -10,6 +10,7 @@ import {
   getDriverForComponent,
   getDriverPackForProfile,
   getLocalizedDriverEntry,
+  getModuleGuide,
   isDriverPackL10nLoaded,
   loadDriverPackL10n,
   resolveDriverPdfLink
@@ -17,9 +18,9 @@ import {
 import { normalizeCodeProfile } from '../../core/code-profiles';
 import { html, type Html } from '../../core/html';
 import { state } from '../../store/state';
-import { getLocale, t, tCompInfo, tOnboard, tOnboardInfo } from '../../i18n/index';
+import { getLocale, t, tOnboard, tOnboardInfo } from '../../i18n/index';
 import { projectStore } from '../../store';
-import type { BoardOnboardPeripheral, BoardProfile, DerivedWorkspace } from '../../types';
+import type { BoardOnboardModeVariant, BoardOnboardPeripheral, BoardProfile, DerivedWorkspace, DriverSpec } from '../../types';
 import { $, must } from '../dom-utils';
 import { setHtml } from '../markup';
 import { buildOnboardBoardCropSvg } from '../onboard-crop-svg';
@@ -61,17 +62,18 @@ function buildOnboardPinTableHtml(ob: BoardOnboardPeripheral, { board, pinClaims
     </div>`;
 }
 
-function getFallbackOnboardIdeas(board: BoardProfile, ob: BoardOnboardPeripheral): string[] {
-  const localized = tOnboardInfo(board, ob);
-  if (localized.ideas?.length) return localized.ideas;
-  const equiv = CATALOG.components.find((c) => c.onboardEquivalent === ob.id)
+/** What the part is good for. A part without ideas of its own takes those of the module that does the same. */
+function listOnboardIdeas(board: BoardProfile, ob: BoardOnboardPeripheral): ReadonlyArray<string> {
+  const own = tOnboardInfo(board, ob).ideas;
+  if (own?.length) return own;
+  const twin = CATALOG.components.find((c) => c.onboardEquivalent === ob.id)
     || (ob.selftestRole === 'digital-pullup' ? CATALOG.components.find((c) => c.id === 'push-button') : undefined);
-  if (equiv) {
-    const info = tCompInfo(equiv);
-    if (info.ideas?.length) return info.ideas;
-  }
-  return [];
+  return (twin && getModuleGuide(twin.id, getLocale())?.ideas) ?? [];
 }
+
+/** What a sketch has to include for the part: the library of the driver, or what the board says. */
+const listIncludes = (ob: BoardOnboardPeripheral, mode: BoardOnboardModeVariant | null | undefined, driver: DriverSpec | null): ReadonlyArray<string> =>
+  (driver ? [`#include <${driver.entrypoint}>`] : mode?.code?.includes ?? ob.code?.includes ?? []);
 
 export function openOnboardInfo(obId: string): boolean {
   const board = boardOf(state);
@@ -142,9 +144,7 @@ export function openOnboardInfo(obId: string): boolean {
     || boardInfo.summary
     || t('info.onboardGenericDesc', { name: title, board: board.shortName, pinInfo: pinInfo || '—' });
 
-  const incs: string[] = activeDriver
-    ? [`#include <${activeDriver.entrypoint}>`]
-    : (activeVariant?.code?.includes || ob.code?.includes || []);
+  const incs = listIncludes(ob, activeVariant, activeDriver);
   const libText = incs.length ? incs.join('\n') : t('info.noLibComment');
   const canCopyLib = incs.length > 0;
 
@@ -176,7 +176,7 @@ export function openOnboardInfo(obId: string): boolean {
     canCopyLib
   });
 
-  const ideas = physicsGuide?.ideas?.length ? physicsGuide.ideas : getFallbackOnboardIdeas(board, ob);
+  const ideas = physicsGuide?.ideas?.length ? physicsGuide.ideas : listOnboardIdeas(board, ob);
   const ideasHtml = ideas.length
     ? html`<div class="info-ideas">${ideas.map((item) => html`<span class="info-idea-chip">💡 ${item}</span>`)}</div>`
     : '';

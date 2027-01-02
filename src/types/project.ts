@@ -4,10 +4,14 @@ import type { CodeProfileId } from './codegen';
 import type { CircuitDocument } from './circuit';
 import type { ShieldDocument } from './shield';
 
+/** What can be entered in a field of a code block */
+export type CodeBlockValue = string | number | boolean;
+export type CodeBlockConfig = Record<string, CodeBlockValue>;
+
 export interface CodeBlockInstance {
   blockId: string;
   type: string;
-  config: Record<string, any>;
+  config: CodeBlockConfig;
 }
 
 /** Where the wire of a module pin ends */
@@ -66,7 +70,7 @@ export interface ProjectNode {
   onboard: Record<string, boolean>;
   onboardVariants?: Record<string, string>;
   modules: PlacedModuleRecord[];
-  codeBlocks: Array<{ type: string; config: Record<string, any> }>;
+  codeBlocks: Array<Omit<CodeBlockInstance, 'blockId'>>;
   circuit?: CircuitDocument | null;
   shield?: ShieldDocument | null;
 }

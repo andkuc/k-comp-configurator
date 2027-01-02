@@ -119,8 +119,7 @@ export function createShield3DViewer(container: HTMLElement, onContextLost?: () 
     if (gridHelper) {
       scene.remove(gridHelper);
       gridHelper.geometry.dispose();
-      const mats = Array.isArray(gridHelper.material) ? gridHelper.material : [gridHelper.material];
-      mats.forEach((m) => m.dispose());
+      gridHelper.material.dispose();
     }
     gridHelper = new THREE.GridHelper(
       220,
@@ -363,11 +362,8 @@ export function createShield3DViewer(container: HTMLElement, onContextLost?: () 
       cachedBaseTex = null;
       for (const mt of cachedModTex.values()) mt?.dispose();
       cachedModTex.clear();
-      if (gridHelper) {
-        gridHelper.geometry.dispose();
-        const mats = Array.isArray(gridHelper.material) ? gridHelper.material : [gridHelper.material];
-        mats.forEach((m) => m.dispose());
-      }
+      gridHelper?.geometry.dispose();
+      gridHelper?.material.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === container) {
         container.removeChild(renderer.domElement);

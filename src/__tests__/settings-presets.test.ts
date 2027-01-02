@@ -214,7 +214,7 @@ describe('Base Preset + Overrides: one extra switch never changes the experience
     // Round trip: a customized Beginner is stored with its base level
     settingsStore.applyPreset('beginner');
     settingsStore.setFeature('plotterFft', true);
-    expect(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}').basePreset).toBe('beginner');
+    expect(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}')).toHaveProperty('basePreset', 'beginner');
     settingsStore.reset();
     settingsStore.init();
     expect(settingsStore.getBasePreset()).toBe('beginner');

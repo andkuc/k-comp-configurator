@@ -6,14 +6,12 @@ import type { CodeProfileId } from './codegen';
 import type { CircuitDocument } from './circuit';
 import type { ShieldDocument } from './shield';
 
-/** Read-only all the way down; `any` stays `any`. */
-export type DeepReadonly<T> = 0 extends 1 & T
-  ? T
-  : T extends ReadonlyArray<infer Item>
-    ? ReadonlyArray<DeepReadonly<Item>>
-    : T extends object
-      ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
-      : T;
+/** Read-only all the way down */
+export type DeepReadonly<T> = T extends ReadonlyArray<infer Item>
+  ? ReadonlyArray<DeepReadonly<Item>>
+  : T extends object
+    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    : T;
 
 /** A placed module inside of `changeProject()`; all other code gets it as `ActiveComponentInstance`. */
 export interface EditableInstance {

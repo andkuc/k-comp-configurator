@@ -7,7 +7,7 @@
 // The real module in jsdom.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
-import { SHIELD_GRID_STORAGE_KEY, type ShieldUnit } from '../core/shield';
+import { SHIELD_GRID_STORAGE_KEY, type ShieldGridConfig, type ShieldUnit } from '../core/shield';
 import { settingsStore } from '../store';
 import type { DerivedWorkspace } from '../types';
 import { closeSheet } from '../ui/layout/sheet';
@@ -62,7 +62,8 @@ function open(level: Level, stored: ShieldUnit | null, width = 1440): void {
   mod.onViewportChange!({ size: width < 1024 ? 'medium' : 'expanded' });
   document.querySelector<HTMLElement>('[data-shield-cli-autotype].active')?.click(); // letters choose a tool
 }
-const storedUnit = (): unknown => JSON.parse(localStorage.getItem(SHIELD_GRID_STORAGE_KEY) ?? '{}').unit;
+const storedGrid = (): Partial<ShieldGridConfig> => JSON.parse(localStorage.getItem(SHIELD_GRID_STORAGE_KEY) ?? '{}') as Partial<ShieldGridConfig>;
+const storedUnit = (): unknown => storedGrid().unit;
 
 const key = (name: string): void => {
   (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
@@ -258,7 +259,7 @@ describe('#142 nothing changes for the higher levels', () => {
     click('[data-grid-unit="mm"]');
     expect([q(SIZE).value, q(ALT).value, storedUnit()]).toEqual(['1.27', '0.254', 'mm']);
     expect([type(SIZE, '0.5'), type(ALT, '0.1')]).toEqual(['0.5', '0.1']);
-    expect(JSON.parse(localStorage.getItem(SHIELD_GRID_STORAGE_KEY)!)).toMatchObject({ sizeUm: 500, altSizeUm: 100, unit: 'mm' });
+    expect(storedGrid()).toMatchObject({ sizeUm: 500, altSizeUm: 100, unit: 'mm' });
     click('[data-grid-unit="mil"]');
     expect([q(SIZE).value, storedUnit()]).toEqual(['19.7', 'mil']);
   });
@@ -386,7 +387,7 @@ describe('#142 the level changes while the Shield is open', () => {
     expect([text('[data-toggle-popover="grid"]'), storedUnit()]).toEqual(['⊞ 1.27 mm', 'mil']);
     setLevel('professional');
     expect([q('[data-grid-size-input]').value, type('[data-grid-size-input]', '20')]).toEqual(['50', '20']);
-    expect(JSON.parse(localStorage.getItem(SHIELD_GRID_STORAGE_KEY)!).sizeUm).toBe(508);
+    expect(storedGrid().sizeUm).toBe(508);
   });
 });
 

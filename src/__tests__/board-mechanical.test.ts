@@ -112,9 +112,10 @@ describe('Board Mechanical CAD Geometry & Shield Presets (Pre-v0.5.0-a)', () => 
   });
 
   it('rejects invalid mechanical preset references in validateBoardJson()', () => {
-    const clone = JSON.parse(JSON.stringify(BOARDS['kcomp-v2']));
-    clone.mechanical.shieldPresets[0].includeHeaderIds.push('NON_EXISTENT_HDR');
-    const res = validateBoardJson(clone);
+    const board = BOARDS['kcomp-v2'];
+    const [preset, ...others] = board.mechanical!.shieldPresets!;
+    const shieldPresets = [{ ...preset, includeHeaderIds: [...preset.includeHeaderIds, 'NON_EXISTENT_HDR'] }, ...others];
+    const res = validateBoardJson({ ...board, mechanical: { ...board.mechanical, shieldPresets } });
     expect(res.valid).toBe(false);
     expect(res.errors.some((e) => e.includes('NON_EXISTENT_HDR'))).toBe(true);
   });

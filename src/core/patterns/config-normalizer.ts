@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Single-Source-of-Truth Pattern Configuration Normalizer (driven strictly by PatternSpec.configSchema)
 import type {
+  CodeBlockConfig,
+  CodeBlockValue,
   PatternConfigField,
   PatternEvalContext,
   PatternSelectOption,
@@ -39,7 +41,7 @@ export function resolveFieldDefault(
   field: PatternConfigField,
   ctx?: PatternEvalContext,
   existingCount = 0
-): unknown {
+): CodeBlockValue | undefined {
   if (typeof field.defaultValue === 'function') {
     if (!ctx) return undefined;
     return field.defaultValue(ctx, existingCount);
@@ -47,71 +49,49 @@ export function resolveFieldDefault(
   return field.defaultValue;
 }
 
+/** A choice that is not in the list becomes the usual one, or the first. */
+function normalizeChoice(field: PatternConfigField, value: unknown, usual: CodeBlockValue | undefined, ctx?: PatternEvalContext): string {
+  const choices = resolveFieldOptions(field, ctx).map((option) => option.value);
+  const wanted = String(value ?? '');
+  if (!choices.length || choices.includes(wanted)) return wanted;
+  const fallback = String(usual ?? choices[0]);
+  return choices.includes(fallback) ? fallback : choices[0];
+}
+
+function normalizeText(field: PatternConfigField, value: unknown, usual: CodeBlockValue | undefined, ctx?: PatternEvalContext): string {
+  const { format, maxItems } = field;
+  if (format === 'ident') return cleanIdent(value, field.fallbackIdent || String(usual ?? 'item'));
+  if (format === 'upper_list') return parseUpperList(value, parseUpperList(usual, ['IDLE', 'ACTIVE', 'ERROR'], maxItems ?? 6), maxItems ?? 6).join(', ');
+  if (format === 'char_list') return parseCharList(value, parseCharList(usual, ['S', 'X', '1', '2'], maxItems ?? 8), maxItems ?? 8).join(', ');
+  if (format === 'int_list') {
+    const { min, max } = resolveFieldBounds(field, ctx);
+    return parseIntList(value, parseIntList(usual, [0, 16, 64, 144, 255], min, max, maxItems ?? 32), min, max, maxItems ?? 32).join(', ');
+  }
+  return String(value ?? '').trim();
+}
+
 function normalizeSingleField(
   field: PatternConfigField,
   rawVal: unknown,
   ctx?: PatternEvalContext,
   existingCount = 0
-): unknown {
-  const defVal = resolveFieldDefault(field, ctx, existingCount);
-  const val = rawVal === undefined || rawVal === null ? defVal : rawVal;
-
+): CodeBlockValue {
+  const usual = resolveFieldDefault(field, ctx, existingCount);
+  const value = rawVal ?? usual;
   if (field.type === 'number') {
     const { min, max } = resolveFieldBounds(field, ctx);
-    const fallback = typeof defVal === 'number' && Number.isFinite(defVal) ? defVal : min;
-    return clampInt(val, min, max, fallback);
+    return clampInt(value, min, max, typeof usual === 'number' && Number.isFinite(usual) ? usual : min);
   }
-
-  if (field.type === 'checkbox') {
-    if (typeof val === 'boolean') return val;
-    if (typeof val === 'string') return val !== 'false' && val !== '0' && val !== '';
-    return Boolean(defVal);
-  }
-
-  if (field.type === 'select') {
-    const opts = resolveFieldOptions(field, ctx);
-    const strVal = String(val ?? defVal ?? '');
-    if (opts.length > 0 && !opts.some((o) => o.value === strVal)) {
-      const defStr = String(defVal ?? opts[0].value);
-      return opts.some((o) => o.value === defStr) ? defStr : opts[0].value;
-    }
-    return strVal;
-  }
-
-  if (field.type === 'list' || field.format === 'upper_list' || field.format === 'char_list' || field.format === 'int_list') {
-    if (field.format === 'upper_list') {
-      const fallbackItems = parseUpperList(defVal, ['IDLE', 'ACTIVE', 'ERROR'], field.maxItems ?? 6);
-      const items = parseUpperList(val, fallbackItems, field.maxItems ?? 6);
-      return items.join(', ');
-    }
-    if (field.format === 'char_list') {
-      const fallbackItems = parseCharList(defVal, ['S', 'X', '1', '2'], field.maxItems ?? 8);
-      const items = parseCharList(val, fallbackItems, field.maxItems ?? 8);
-      return items.join(', ');
-    }
-    if (field.format === 'int_list') {
-      const { min, max } = resolveFieldBounds(field, ctx);
-      const fallbackItems = parseIntList(defVal, [0, 16, 64, 144, 255], min, max, field.maxItems ?? 32);
-      const items = parseIntList(val, fallbackItems, min, max, field.maxItems ?? 32);
-      return items.join(', ');
-    }
-    return String(val ?? defVal ?? '').trim();
-  }
-
-  // Default: 'text'
-  if (field.format === 'ident') {
-    const fallback = field.fallbackIdent || String(defVal ?? 'item');
-    return cleanIdent(val, fallback);
-  }
-  return String(val ?? defVal ?? '').trim();
+  if (field.type === 'checkbox') return typeof value === 'string' ? !['false', '0', ''].includes(value) : Boolean(typeof value === 'boolean' ? value : usual);
+  return field.type === 'select' ? normalizeChoice(field, value, usual, ctx) : normalizeText(field, value, usual, ctx);
 }
 
 export function resolveDefaultPatternConfig(
   spec: PatternSpec,
   ctx: PatternEvalContext,
   existingCount = 0
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
+): CodeBlockConfig {
+  const out: CodeBlockConfig = {};
   for (const field of spec.configSchema) {
     out[field.key] = normalizeSingleField(field, undefined, ctx, existingCount);
   }
@@ -123,9 +103,9 @@ export function normalizePatternConfig(
   rawConfig: Record<string, unknown> | null | undefined,
   ctx?: PatternEvalContext,
   existingCount = 0
-): Record<string, unknown> {
+): CodeBlockConfig {
   const src = rawConfig && typeof rawConfig === 'object' ? rawConfig : {};
-  const out: Record<string, unknown> = {};
+  const out: CodeBlockConfig = {};
   for (const field of spec.configSchema) {
     out[field.key] = normalizeSingleField(field, src[field.key], ctx, existingCount);
   }

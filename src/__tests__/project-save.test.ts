@@ -65,7 +65,7 @@ describe('Save Project Locally (save dialog with download fallback)', () => {
     expect(opts.suggestedName).toMatch(/\.kcomp\.json$/);
     expect(opts.types[0].accept).toEqual({ 'application/json': ['.json'] });
     expect(written).toHaveLength(1);
-    expect(JSON.parse(await readBlob(written[0])).schema).toBe(PROJECT_SCHEMA_ID);
+    expect(JSON.parse(await readBlob(written[0]))).toHaveProperty('schema', PROJECT_SCHEMA_ID);
     expect(downloads).toEqual([]);
     expect(toasts).toEqual(['Saved mein-projekt.kcomp.json']);
   });

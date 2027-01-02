@@ -107,8 +107,10 @@ type EventListener<T> = (payload: T) => void;
 type CommandHandler<Req, Res> = (req: Req) => Res;
 
 class TypedAppBus {
-  private listeners = new Map<keyof AppEventMap, Set<EventListener<any>>>();
-  private handlers = new Map<keyof AppCommandMap, CommandHandler<any, any>>();
+  // Which payload a function takes follows from its name here. A Map cannot say that, so for it they take `never`: it holds all of
+  // them, and only emit() and invoke(), which know the name, can call one.
+  private listeners = new Map<keyof AppEventMap, Set<EventListener<never>>>();
+  private handlers = new Map<keyof AppCommandMap, CommandHandler<never, unknown>>();
 
   on<K extends keyof AppEventMap>(event: K, fn: EventListener<AppEventMap[K]>): () => void {
     let set = this.listeners.get(event);
@@ -136,7 +138,7 @@ class TypedAppBus {
     const errors: unknown[] = [];
     for (const fn of Array.from(set)) {
       try {
-        fn(payload);
+        fn(payload as never);
       } catch (err) {
         errors.push(err);
       }
@@ -166,7 +168,7 @@ class TypedAppBus {
     const [cmd, req] = args as [K, AppCommandMap[K]['req']];
     const handler = this.handlers.get(cmd);
     if (!handler) return undefined;
-    return handler(req) as AppCommandMap[K]['res'];
+    return handler(req as never) as AppCommandMap[K]['res'];
   }
 
   reset(): void {

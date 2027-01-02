@@ -5,8 +5,8 @@
 // #87 Coarse pointers: tap tokens, one (pointer: coarse) block per partial, touch sizes at every width
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setLocaleAsync } from '../i18n';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { onLocaleChange, setLocaleAsync } from '../i18n';
 import { settingsStore } from '../store';
 import { appBus } from '../store/bus';
 import { uiSessionStore } from '../store/ui-session';
@@ -15,6 +15,7 @@ import { LAYOUT_STORAGE_KEY, loadLayoutPrefs, resetLayoutPrefs } from '../ui/chr
 import { bindHwHover, setMobileView, updateMobileNavIndicators } from '../ui/dom-utils';
 import { bindCompactTopbar } from '../ui/layout/compact-topbar';
 import { closeSheet } from '../ui/layout/sheet';
+import { showPageTexts } from '../ui/page-texts';
 import { WORKSPACES, activateWorkspace, getActiveWorkspace, initWorkspaceShell } from '../workspaces';
 import {
   beats, cascade, cssRules, declarations, element, readStyle, selectors, specificity, stylePartials, topLevelPreludes, valueAt,
@@ -68,6 +69,8 @@ async function pickWorkspace(id: string): Promise<void> {
     if (id !== 'hardware') expect(stage().querySelector('.shield-loading-msg')).toBeNull();
   });
 }
+beforeAll(() => onLocaleChange(showPageTexts)); // as main.ts does
+
 function startShell(): void {
   resetArchEnv('esp32-s3-devkit');
   settingsStore.applyPreset('professional', false);

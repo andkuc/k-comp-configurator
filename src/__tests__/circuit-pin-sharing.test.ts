@@ -9,6 +9,7 @@ import {
   activateOptionalPin, addComponent, openProject, planModulePlacement, reassignComponentPin, removeComponent, serializeProjectDocument
 } from '../store/project';
 import type { ActiveComponentInstance, BoardProfile, CircuitDocument, ComponentPinSpec } from '../types';
+import { viaJson } from './helpers/project-file';
 import { derive, state, useBoard } from './helpers/project-state';
 import { giveEveryModuleArt } from './helpers/component-art';
 
@@ -109,7 +110,7 @@ describe.each(CASES)('#191 pins of circuit parts on %s', (_, board) => {
     const module = await add('ds18b20');
     wire(board, 'led', { A: pinOf(module, 'DQ')! });
     const pinMap = { ...module.pinMap };
-    const doc = JSON.parse(JSON.stringify(serializeProjectDocument()));
+    const doc = viaJson(serializeProjectDocument());
     const claims = JSON.stringify(Object.keys(derive().pinClaims).sort());
     const warnings = derive().warnings.map((w) => w.text);
 

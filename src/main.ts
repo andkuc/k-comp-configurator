@@ -35,9 +35,10 @@ import { notifyHardwareCircuitLocaleChange } from './ui/circuit-bridge';
 import { bindUIEvents } from './ui/app-events';
 import { bindTitleTips } from './ui/input/title-tips';
 import { renderLanguageSwitcher } from './ui/language-switcher';
+import { showPageTexts } from './ui/page-texts';
 import { registerWebGlProbe } from './ui/webgl-probe';
 import { bindDeviceWakeLock } from './ui/wake-lock-binding';
-import { initI18nAsync, t, applyI18nToDom, onLocaleChange } from './i18n/index';
+import { initI18nAsync, t, onLocaleChange } from './i18n/index';
 import { activateWorkspace, initWorkspaceShell, renderWorkspaceSwitcher } from './workspaces';
 import { followProject, recomputeAndRender, wireApp } from './app-wiring';
 
@@ -45,7 +46,7 @@ watchForErrors();
 wireApp();
 
 function refreshLanguageUI(): void {
-  applyI18nToDom();
+  showPageTexts();
   syncProjectNameUI();
   syncWorkbenchToggles();
   applyPinLegendState();
@@ -82,7 +83,7 @@ async function init(): Promise<void> {
     syncCompilerProviderFromSettings();
     initTheme();
     registerWebGlProbe();
-    applyI18nToDom();
+    showPageTexts();
     bindShareLabels();
     bindCompactTopbar();
     // Before any workspace: a field that rises above the keyboard is measured without the bottom nav (#97).

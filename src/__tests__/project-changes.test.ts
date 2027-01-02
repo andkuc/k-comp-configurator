@@ -16,7 +16,7 @@ import * as projectApi from '../store/project';
 import type { ProjectDocument, ProjectState } from '../types';
 import { resetWireWaypoints } from '../ui/workbench/wire-layer';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
-import { projectFile } from './helpers/project-file';
+import { projectFile, viaJson } from './helpers/project-file';
 import { captureSnapshot, derive, state as writable } from './helpers/project-state';
 import { addTwoModules, blockId, circuitOf, expectOneStep, instanceId, modules, putCircuit, steps } from './helpers/project-steps';
 import { resetArchEnv } from './helpers/test-env';
@@ -126,7 +126,7 @@ const WITHOUT_EFFECT: ReadonlyArray<Action> = [
   { name: 'an unknown DIP switch', run: () => toggleDipSwitch(99) },
   { name: 'an unknown part of the board', run: () => toggleOnboardComponent('no-such-part') },
   { name: 'an unknown technique block', run: () => { addCodeBlock('no-such-block'); removeCodeBlock('blk_999'); } },
-  { name: 'the circuit as it is', prepare: () => putCircuit('resistor'), run: () => setCircuit(JSON.parse(JSON.stringify(state.circuit))) },
+  { name: 'the circuit as it is', prepare: () => putCircuit('resistor'), run: () => setCircuit(viaJson(state.circuit!)) },
   { name: 'reset wires that were never drawn', run: () => resetWireWaypoints(instanceId(), 'VRX') },
   { name: 'the board that is already there', run: () => switchProjectBoard('kcomp-v2') },
   { name: 'an unknown preset', run: () => loadPreset('no-such-preset') }

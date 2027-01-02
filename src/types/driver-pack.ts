@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Strict TypeScript Contract for Pluggable Driver Packs (kcomp-driver-pack/3 & kcomp-driver-pack-l10n/3)
 import type { McuArchitecture } from './board';
-import type { CodeProfileId, DriverCompat } from './codegen';
+import type { CodeProfileId, CodeTemplate, DriverCompat } from './codegen';
 
 export const DRIVER_PACK_CORE_SCHEMA = 'kcomp-driver-pack/3' as const;
 export const DRIVER_PACK_L10N_SCHEMA = 'kcomp-driver-pack-l10n/3' as const;
@@ -96,16 +96,6 @@ export interface DriverApiSpec {
   readonly functions: ReadonlyArray<DriverApiFunction>;
 }
 
-export interface DriverCodeTemplate {
-  readonly includes?: ReadonlyArray<string>;
-  readonly imports?: ReadonlyArray<string>;
-  readonly defines?: ReadonlyArray<string>;
-  readonly globals?: ReadonlyArray<string>;
-  readonly setup?: ReadonlyArray<string>;
-  readonly loop?: ReadonlyArray<string>;
-  readonly helpers?: ReadonlyArray<string>;
-}
-
 export interface DriverExampleSpec {
   readonly code: string;
   readonly sourceFile?: string;
@@ -135,7 +125,7 @@ export interface DriverSpec {
   readonly loopContract: DriverLoopContract;
   readonly depends: ReadonlyArray<string>;
   readonly api: DriverApiSpec;
-  readonly codeTemplates?: Readonly<Record<string, DriverCodeTemplate>>;
+  readonly codeTemplates?: Readonly<Record<string, CodeTemplate>>;
   readonly example?: DriverExampleSpec;
   readonly docRef?: DriverDocRef;
 }

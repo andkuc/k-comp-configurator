@@ -33,7 +33,7 @@
    - `npm run test:all`: runs all Vitest frontend suites (`src/__tests__/`), the zero-dependency Node 22 compile-service suite (`server/compile-service/server.test.mjs`), and the CLI tooling suites (`scripts/**/*.test.mjs`).
    - `npm run build`: `tsc --noEmit` (100% strict) + `vite build`.
 2. **Strict TypeScript & Modularity:**
-   - The entire repository compiles under `strict: true`, `noImplicitAny: true`, and `strictNullChecks: true` in `tsconfig.json` (0 non-strict exceptions), and under `noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noImplicitOverride` and `useUnknownInCatchVariables`. Fix a finding, do not switch its check off.
+   - The entire repository compiles under `strict: true`, `noImplicitAny: true`, and `strictNullChecks: true` in `tsconfig.json` (0 non-strict exceptions), and under `noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noImplicitOverride` and `useUnknownInCatchVariables`. Fix a finding, do not switch its check off. `any` and `@ts-ignore` are forbidden, in tests, too (`[ANY]` in `npm run check:arch`): say the type, or take `unknown` and check it.
    - Favor small, single-responsibility files (< 350–450 lines) with explicit typed contracts and declarative registries (`BoardProfile`, `HardwareConstraintRule`, `FlashStrategy`, `ResetStrategy`, `CompilerProvider`, `WorkspaceModule`, `boards.json`) instead of scattered board-specific `if/else` switches.
 3. **Headless Domain Core (100% DOM-Free):**
    - `src/types/`, `src/boards/`, `src/catalog/`, `src/store/`, `src/services/`, and `src/core/` must remain 100% free of `document.*` / DOM access and deterministically unit-testable.

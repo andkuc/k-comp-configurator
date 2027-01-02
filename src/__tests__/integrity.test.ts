@@ -198,7 +198,7 @@ describe('Board Profiles & Mechanical Geometry Integrity', () => {
       expect(b.electrical.baseCurrentMa).toBeGreaterThan(0);
       expect(Array.isArray(b.onboardPeripherals)).toBe(true);
       // Catalog itself stays 100% board-agnostic (no board-specific onboard array!)
-      expect((CATALOG as any).onboard).toBeUndefined();
+      expect(CATALOG).not.toHaveProperty('onboard');
 
       expect(b.mechanical, `Missing mechanical spec on ${b.id}`).toBeDefined();
       expect(b.mechanical!.widthMm).toBeGreaterThan(0);

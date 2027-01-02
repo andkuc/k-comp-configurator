@@ -16,6 +16,7 @@ import { createCanvasEnv, DESKTOP, type CanvasEnv, type Pt } from './helpers/can
 import { captureSnapshot, state } from './helpers/project-state';
 import { canvasSelection } from '../store/canvas-selection';
 import { setAutoSaveEnabled } from '../ui/chrome-prefs';
+import type { ProjectDocument } from '../types';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
 const AUTOSAVE_MS = 380;
@@ -30,9 +31,9 @@ const def = () => getCompDef(inst().compId)!;
 const card = (): SVGElement => document.querySelector(`#componentsLayer .comp-card-svg[data-inst-id="${inst().instanceId}"]`)!;
 const knob = (): SVGElement => card().querySelector('.comp-rotate-handle')!;
 
-type Layout = { position: { x: number; y: number } | null; rotation: number; wireWaypoints?: unknown };
-const layoutOf = (json: string): Layout[] =>
-  JSON.parse(json).nodes[0].modules.map((m: Layout) => ({ position: m.position, rotation: m.rotation, wireWaypoints: m.wireWaypoints ?? null }));
+const layoutOf = (json: string) =>
+  (JSON.parse(json) as ProjectDocument).nodes[0].modules.map((m) => ({ position: m.position, rotation: m.rotation, wireWaypoints: m.wireWaypoints ?? null }));
+type Layout = ReturnType<typeof layoutOf>[number];
 const layout = (): Layout[] => layoutOf(captureSnapshot());
 const draft = (): Layout[] | null => {
   const raw = localStorage.getItem(DRAFT_KEY);
@@ -299,7 +300,7 @@ describe('#127 the draft follows the cards', () => {
   });
 
   it('wire style and grid snap are saved with the switch', () => {
-    const prefs = () => JSON.parse(localStorage.getItem(DRAFT_KEY)!).uiPrefs;
+    const prefs = () => (JSON.parse(localStorage.getItem(DRAFT_KEY)!) as ProjectDocument).uiPrefs;
     document.getElementById('btnWireMode')!.click();
     vi.advanceTimersByTime(AUTOSAVE_MS);
     expect(prefs()).toMatchObject({ wireMode: 'curved', snapToGrid: true });

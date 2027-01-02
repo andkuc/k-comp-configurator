@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-import type { CodeProfileId } from './codegen';
+import type { CodeProfileId, CodeTemplate } from './codegen';
 import type { BoardMechanicalSpec } from './mechanical';
 import type { BoardPowerInput } from './power';
 
@@ -194,7 +194,7 @@ export interface BoardOnboardModeVariant {
   sramBytes: number;
   driverId?: string;
   isLowMemory?: boolean;
-  code?: Record<string, any>;
+  code?: CodeTemplate;
 }
 
 export interface BoardOnboardPeripheral {
@@ -219,7 +219,7 @@ export interface BoardOnboardPeripheral {
   isWirelessSlot?: boolean;
   modeVariants?: BoardOnboardModeVariant[];
   info?: BoardOnboardInfoSpec;
-  code?: Record<string, any>;
+  code?: CodeTemplate;
 }
 
 export interface BoardDeadmanPinSpec {
@@ -397,7 +397,7 @@ export interface BoardL10nBundle {
       modeVariants?: Record<string, { label?: string; shortLabel?: string }>;
     }
   >;
-  presets?: Record<string, { name?: string; desc?: string }>;
+  presets?: Record<string, { name?: string; description?: string }>;
 }
 
 export interface BoardProfile {

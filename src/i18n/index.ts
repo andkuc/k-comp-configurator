@@ -9,7 +9,7 @@ import en from './en';
 import { getBoardL10n, loadBoardL10n } from '../boards';
 import { getModuleGuide, loadModuleGuides } from '../catalog';
 import { readStored, readUrlParam, writeStored } from '../platform/browser';
-import type { BoardOnboardInfoSpec, BoardOnboardPeripheral, BoardProfile, DipSwitchSpec, LocaleDefinition, PresetDef } from '../types';
+import type { BoardOnboardInfoSpec, BoardOnboardPeripheral, BoardProfile, ComponentDef, DipSwitchSpec, LocaleDefinition, PresetDef } from '../types';
 
 const STORAGE_KEY = 'kcomp_lang';
 const FALLBACK_LOCALE = 'en';
@@ -146,7 +146,6 @@ export function setLocale(code: string, notify = true): boolean {
   currentCode = norm;
   writeStored(STORAGE_KEY, norm);
   syncDocumentLang();
-  applyI18nToDom();
   if (notify) {
     for (const fn of listeners) fn(currentCode, getLocaleDef());
   }
@@ -162,7 +161,6 @@ export async function setLocaleAsync(code: string, notify = true): Promise<boole
   currentCode = norm;
   writeStored(STORAGE_KEY, norm);
   syncDocumentLang();
-  applyI18nToDom();
   if (notify) {
     for (const fn of listeners) fn(currentCode, getLocaleDef());
   }
@@ -180,19 +178,6 @@ function pickNonEmptyString(...values: unknown[]): string | null {
   return null;
 }
 
-function mergeDefinedRecord(
-  target: Record<string, any>,
-  source: Record<string, any> | null | undefined
-): void {
-  if (!source || typeof source !== 'object') return;
-  for (const [k, v] of Object.entries(source)) {
-    if (v === undefined || v === null) continue;
-    if (typeof v === 'string' && v.trim().length === 0) continue;
-    if (Array.isArray(v) && v.length === 0) continue;
-    target[k] = v;
-  }
-}
-
 export function t(key: string, params: Record<string, unknown> | null = null): string {
   const active = getLocaleDef(currentCode);
   const fallback = getFallbackLocaleDef();
@@ -205,44 +190,11 @@ export function t(key: string, params: Record<string, unknown> | null = null): s
   return raw.replace(/\{(\w+)\}/g, (placeholder, name: string) => (name in params ? String(params[name] ?? '') : placeholder));
 }
 
-export function tComp(def: Record<string, any> | null | undefined, field: string): string {
-  if (!def) return '';
-  const active = getLocaleDef(currentCode);
-  const fallback = getFallbackLocaleDef();
-  const guide = typeof def.id === 'string' ? (getModuleGuide(def.id, currentCode) as Record<string, any> | null) : null;
-  return (
-    pickNonEmptyString(
-      def.i18n?.[currentCode]?.[field],
-      active?.components?.[def.id]?.[field],
-      guide?.[field],
-      def.i18n?.[FALLBACK_LOCALE]?.[field],
-      fallback?.components?.[def.id]?.[field],
-      def[field]
-    ) ?? ''
-  );
-}
+export type ModuleTextField = 'friendlyName' | 'subtitle' | 'maxReason' | 'shortWarn' | 'protoNote';
 
-export function tCompInfo(def: Record<string, any> | null | undefined): Record<string, any> {
-  if (!def) return {};
-  const active = getLocaleDef(currentCode);
-  const fallback = getFallbackLocaleDef();
-  const guide = typeof def.id === 'string' ? getModuleGuide(def.id, currentCode) : null;
-  const merged: Record<string, any> = {
-    ...(guide
-      ? {
-          whatItDoes: guide.summary,
-          ...(guide.howToConnect ? { howToConnect: guide.howToConnect } : {}),
-          ...(guide.ideas.length ? { ideas: [...guide.ideas] } : {}),
-          ...(guide.hardwarePitfalls.length ? { tips: guide.hardwarePitfalls.map((p) => p.text) } : {})
-        }
-      : {}),
-    ...(def.studentInfo || {})
-  };
-  mergeDefinedRecord(merged, fallback?.components?.[def.id]?.studentInfo);
-  mergeDefinedRecord(merged, def.i18n?.[FALLBACK_LOCALE]?.studentInfo);
-  mergeDefinedRecord(merged, active?.components?.[def.id]?.studentInfo);
-  mergeDefinedRecord(merged, def.i18n?.[currentCode]?.studentInfo);
-  return merged;
+/** A short text about a module out of its guide. What the guide in this language leaves out is in English. */
+export function tComp(def: Pick<ComponentDef, 'id' | ModuleTextField> | null | undefined, field: ModuleTextField): string {
+  return def ? pickNonEmptyString(getModuleGuide(def.id, currentCode)?.[field], def[field]) ?? '' : '';
 }
 
 export function tDipName(board: BoardProfile, dip: Pick<DipSwitchSpec, 'id' | 'name' | 'shortName'> | null | undefined, shortMode = false): string {
@@ -269,25 +221,10 @@ export function tBlockedPin(board: BoardProfile, bpId: string, longMode = false)
   return pickNonEmptyString(locPin?.short, pin?.blockedShort, locPin?.reason, pin?.blockedReason, pin?.reason) ?? bpId;
 }
 
-/** A text about a part of the board, or its name when there is none. */
-export function tOnboard(board: BoardProfile, ob: Record<string, any> | null | undefined, field: string): string {
-  if (!ob) return '';
-  const locOb = getBoardL10n(board.id, currentCode)?.onboard?.[ob.id] as Record<string, any> | undefined;
-  const direct = pickNonEmptyString(
-    ob.i18n?.[currentCode]?.[field],
-    locOb?.[field],
-    ob.i18n?.[FALLBACK_LOCALE]?.[field],
-    ob[field]
-  );
-  if (direct !== null) return direct;
-  return (
-    pickNonEmptyString(
-      ob.i18n?.[currentCode]?.name,
-      locOb?.name,
-      ob.i18n?.[FALLBACK_LOCALE]?.name,
-      ob.name
-    ) ?? ''
-  );
+/** The name of a part of the board. Without a short one it is the long one. */
+export function tOnboard(board: BoardProfile, ob: Pick<BoardOnboardPeripheral, 'id' | 'name' | 'shortName'>, field: 'name' | 'shortName'): string {
+  const local = getBoardL10n(board.id, currentCode)?.onboard?.[ob.id];
+  return pickNonEmptyString(local?.[field], ob[field], local?.name) ?? ob.name;
 }
 
 export function tOnboardInfo(board: BoardProfile, ob: BoardOnboardPeripheral): BoardOnboardInfoSpec {
@@ -303,7 +240,7 @@ export function tOnboardInfo(board: BoardProfile, ob: BoardOnboardPeripheral): B
 }
 
 export function tPreset(preset: PresetDef, field: 'name' | 'description' = 'name'): string {
-  const locPreset = getBoardL10n(preset.boardId, currentCode)?.presets?.[preset.id] as Record<string, unknown> | undefined;
+  const locPreset = getBoardL10n(preset.boardId, currentCode)?.presets?.[preset.id];
   return pickNonEmptyString(locPreset?.[field], preset[field]) ?? '';
 }
 
@@ -317,29 +254,4 @@ export function tCategory(rawName: string): string {
     return fallback.categories[rawName];
   }
   return rawName;
-}
-
-/** Without a page (Node) there is nothing to translate. */
-export function applyI18nToDom(root: Document | Element | undefined = globalThis.document): void {
-  if (!root) return;
-  root.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
-    const key = el.dataset.i18n;
-    if (key) el.textContent = t(key);
-  });
-  root.querySelectorAll<HTMLElement>('[data-i18n-html]').forEach((el) => {
-    const key = el.dataset.i18nHtml;
-    if (key) el.innerHTML = t(key);
-  });
-  root.querySelectorAll<HTMLElement>('[data-i18n-title]').forEach((el) => {
-    const key = el.dataset.i18nTitle;
-    if (key) el.setAttribute('title', t(key));
-  });
-  root.querySelectorAll<HTMLElement>('[data-i18n-placeholder]').forEach((el) => {
-    const key = el.dataset.i18nPlaceholder;
-    if (key) el.setAttribute('placeholder', t(key));
-  });
-  root.querySelectorAll<HTMLElement>('[data-i18n-aria]').forEach((el) => {
-    const key = el.dataset.i18nAria;
-    if (key) el.setAttribute('aria-label', t(key));
-  });
 }

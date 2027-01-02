@@ -5,7 +5,7 @@ import type { BoardProfile } from './board';
 import type { CodeLanguage, CodeProfileId, SketchLine } from './codegen';
 import type { DriverPackCore } from './driver-pack';
 import type { BatteryMonitor } from './power';
-import type { CodeBlockInstance } from './project';
+import type { CodeBlockInstance, CodeBlockValue } from './project';
 
 export const PATTERN_CATEGORIES = [
   'structure',
@@ -85,11 +85,9 @@ export interface PatternSelectOption {
   labelKey?: string;
 }
 
-export type PatternFieldPrimitive = string | number | boolean;
-
 export type PatternFieldDefaultValue =
-  | PatternFieldPrimitive
-  | ((ctx: PatternEvalContext, existingCount: number) => PatternFieldPrimitive);
+  | CodeBlockValue
+  | ((ctx: PatternEvalContext, existingCount: number) => CodeBlockValue);
 
 export interface PatternConfigField {
   readonly key: string;

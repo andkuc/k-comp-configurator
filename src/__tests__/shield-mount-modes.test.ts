@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATALOG, validateModuleJson } from '../catalog';
 import { syncHardwareAndCircuitToShield } from '../core/circuit';
 import { buildMechanicalAssemblyIR, createShieldFromBoard, getFootprintDef, getPartCourtyardBoundsUm, moduleMountModes, resolveMountMode } from '../core/shield';
-import type { EditableInstance, AssemblyCollisionIssue, BoardProfile, ComponentDef, PlacedShieldPart, PointUm, ShieldDocument, ShieldModuleMountMode } from '../types';
+import type { EditableInstance, AssemblyCollisionIssue, BoardProfile, ComponentDef, ModuleJsonSpec, PlacedShieldPart, PointUm, ShieldDocument, ShieldModuleMountMode } from '../types';
 import { bindShieldPanelEvents, renderShieldSelectionCardHtml } from '../workspaces/views/shield/panels';
 import { ShieldSessionStore } from '../workspaces/views/shield/session-store';
 import { getShieldSkillCapabilities } from '../workspaces/views/shield/skill-capabilities';
@@ -52,8 +52,8 @@ describe('#175 the list of a module', () => {
   });
 
   it('is checked in the module data and in its schema', () => {
-    const read = (path: string) => JSON.parse(readFileSync(resolve(process.cwd(), path), 'utf-8'));
-    const raw = read('catalog/modules/ch9329/module.json');
+    const read = (path: string): unknown => JSON.parse(readFileSync(resolve(process.cwd(), path), 'utf-8'));
+    const raw = read('catalog/modules/ch9329/module.json') as ModuleJsonSpec;
     const errorsOf = (shieldBridge: unknown): string => validateModuleJson({ ...raw, shieldBridge }, 'ch9329').errors.join(' ');
     for (const ok of [undefined, { defaultMode: CABLE }, { defaultMode: SOLDER, mountModes: [CABLE, SOLDER] }]) expect(errorsOf(ok)).toBe('');
     expect(errorsOf({ defaultMode: SOCKET })).toContain('socket-on-shield needs physicalMm.pins or mountModes');
@@ -61,8 +61,9 @@ describe('#175 the list of a module', () => {
     expect(errorsOf({ defaultMode: 'replace-with-discrete' })).toContain('shieldBridge.defaultMode: must be');
     for (const bad of [[], [CABLE, CABLE], ['glued'], CABLE]) expect(errorsOf({ defaultMode: CABLE, mountModes: bad }), String(bad)).toContain('shieldBridge.mountModes: must be');
 
-    const { properties, required } = read('docs/schemas/module-v1.schema.json').properties.shieldBridge;
-    expect([properties.defaultMode.enum, properties.mountModes.items.enum, required]).toEqual([ALL, ALL, ['defaultMode']]);
+    const schema = read('docs/schemas/module-v1.schema.json') as { properties: { shieldBridge: { properties: Record<string, object>; required: string[] } } };
+    const { properties, required } = schema.properties.shieldBridge;
+    expect([properties.defaultMode, properties.mountModes, required]).toMatchObject([{ enum: ALL }, { items: { enum: ALL } }, ['defaultMode']]);
     for (const { id, shieldBridge } of CATALOG.components) expect(Object.keys(properties), id).toEqual(expect.arrayContaining(Object.keys(shieldBridge ?? {})));
   });
 });

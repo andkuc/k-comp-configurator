@@ -102,7 +102,7 @@ describe('#71 project snapshot keeps the discrete circuit', () => {
     state.circuit = addDiscretePart(createEmptyCircuit('kcomp-v2'), 'resistor', { workbenchPos: { x: 1200, y: 160 } }).doc;
     const doc = buildProjectExportDocument();
     expect(doc.nodes[0].circuit?.parts.map((p) => p.refDes)).toEqual(['R1']);
-    expect(JSON.parse(captureSnapshot()).nodes[0].circuit.parts[0].workbenchPos).toEqual({ x: 1200, y: 160 });
+    expect((JSON.parse(captureSnapshot()) as typeof doc).nodes[0].circuit?.parts[0].workbenchPos).toEqual({ x: 1200, y: 160 });
   });
 });
 

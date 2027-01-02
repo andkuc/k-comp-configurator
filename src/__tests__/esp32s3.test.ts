@@ -8,7 +8,7 @@ import { initI18n } from '../i18n';
 import { buildSketchString } from '../core/codegen';
 import { CODE_PROFILES, getDriverCompat, getSupportedProfiles } from '../core/code-profiles';
 import { openPrintStopSheet } from '../ui/modals/labsheet';
-import { allocateCarrierBreadboardConnections, getCarrierPowerRailTargets, getCarrierRowHoleTargets } from '../core/carrier-breadboard';
+import { allocateCarrierBreadboardConnections, getCarrierPowerRailTargets, getCarrierRowHoleTargets, type CarrierWireJob } from '../core/carrier-breadboard';
 import { buildCarrierBreadboardLayer, renderCarrierActiveOverlay } from '../ui/workbench/carrier-breadboard-svg';
 import { addComponent, loadPreset, openProject, serializeProjectDocument } from '../store/project';
 import { derive, state, useBoard } from './helpers/project-state';
@@ -157,7 +157,7 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
     expect(geomOn.width).toBeGreaterThan(geomOff.width);
 
     // Allocate 3.3V, 5V, GND (left & right), and GPIO4 signal wires on carrier breadboard
-    const jobs: any[] = [
+    const jobs: CarrierWireJob[] = [
       { bpId: '3V3_L1', p: { id: 'VCC', color: '#fb923c' }, net: { id: 'NET_3V3' }, start: { x: 150, y: 200 }, end: { x: 540, y: 140 } },
       { bpId: '5V_L',   p: { id: '5V',  color: '#ef4444' }, net: { id: 'NET_5V' },  start: { x: 1120, y: 300 }, end: { x: 540, y: 500 } },
       { bpId: 'GND_L1', p: { id: 'GND', color: '#64748b' }, net: { id: 'NET_GND' }, start: { x: 150, y: 240 }, end: { x: 540, y: 520 } },
@@ -165,11 +165,9 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
       { bpId: 'GPIO4',  p: { id: 'OUT', color: '#22c55e' }, net: { id: 'GPIO4' },   start: { x: 150, y: 180 }, end: { x: 540, y: 180 } }
     ];
     const res = allocateCarrierBreadboardConnections(state, jobs);
-    expect(jobs[0].carrierHole?.railId).toBe('BB_L_3V3');
-    expect(jobs[1].carrierHole?.railId).toBe('BB_R_5V');
-    expect(jobs[2].carrierHole?.railId).toBe('BB_L_GND');
-    expect(jobs[3].carrierHole?.railId).toBe('BB_R_GND');
-    expect(jobs[4].carrierHole?.kind).toBe('row');
+    expect(jobs.map((job) => job.carrierHole)).toMatchObject([
+      { railId: 'BB_L_3V3' }, { railId: 'BB_R_5V' }, { railId: 'BB_L_GND' }, { railId: 'BB_R_GND' }, { kind: 'row' }
+    ]);
     expect(res.feeders).toHaveLength(4);
     expect(res.activeRailIds.size).toBe(4);
     expect(res.activeStrips.length).toBeGreaterThan(0);
@@ -213,17 +211,14 @@ describe('ESP32-S3 Hardware Constraint Rules', () => {
     expect(new Set(gndTargets.map((t) => t.carrierRailId))).toEqual(new Set(['BB_L_GND', 'BB_R_GND']));
 
     // Moving a 3.3V wire specifically onto hole 1b (typed carrier-row holeIndex: 2) or exact power rail hole (typed carrier-rail)
-    const manualJobs: any[] = [
+    const manualJobs: CarrierWireJob[] = [
       { bpId: '3V3_L1', p: { id: 'VCC', color: '#fb923c' }, net: getNetMeta(ESP32_S3_DEVKIT_BOARD, '3V3_L1'), start: { x: 150, y: 120 }, end: { x: 540, y: 140 }, attachment: { kind: 'carrier-row', holeIndex: 2 } },
       { bpId: 'GND_L1', p: { id: 'GND', color: '#64748b' }, net: getNetMeta(ESP32_S3_DEVKIT_BOARD, 'GND_L1'), start: { x: 150, y: 240 }, end: { x: 540, y: 520 }, attachment: { kind: 'carrier-rail', railId: 'BB_R_GND', holeIndex: 5 } }
     ];
     allocateCarrierBreadboardConnections(state, manualJobs);
-    expect(manualJobs[0].carrierHole?.kind).toBe('row');
-    expect(manualJobs[0].carrierHole?.label).toBe('1b');
-    expect(manualJobs[0].carrierHole?.holeIdx).toBe(2);
-    expect(manualJobs[1].carrierHole?.kind).toBe('rail');
-    expect(manualJobs[1].carrierHole?.railId).toBe('BB_R_GND');
-    expect(manualJobs[1].carrierHole?.holeIdx).toBe(5);
+    expect(manualJobs.map((job) => job.carrierHole)).toMatchObject([
+      { kind: 'row', label: '1b', holeIdx: 2 }, { kind: 'rail', railId: 'BB_R_GND', holeIdx: 5 }
+    ]);
   });
 
   it('blocks K-Comp V2 onboard wireless slot modules (HC-05 / ESP-01) on ESP32-S3', async () => {

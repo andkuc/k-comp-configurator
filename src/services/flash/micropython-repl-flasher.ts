@@ -172,7 +172,7 @@ class ReplStreamChannel {
           cleanup();
           resolve(res.done ? null : (res.value ?? new Uint8Array(0)));
         },
-        (err) => {
+        (err: unknown) => {
           if (this.inFlightRead === readPromise) {
             this.inFlightRead = null;
           }

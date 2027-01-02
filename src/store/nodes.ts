@@ -4,6 +4,8 @@
 import type { InterNodeLink, ProjectDocument, ProjectNode } from '../types';
 import { DEFAULT_BOARD_ID, getBoardById } from '../boards';
 
+const copyOf = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
 function cloneNode(node: ProjectNode): ProjectNode {
   return {
     id: node.id,
@@ -25,8 +27,8 @@ function cloneNode(node: ProjectNode): ProjectNode {
       config: { ...b.config }
     })),
     // The discrete circuit travels with its node like the shield (undo / redo, save, share link, auto-save; #71).
-    ...(node.circuit ? { circuit: JSON.parse(JSON.stringify(node.circuit)) } : {}),
-    ...(node.shield ? { shield: JSON.parse(JSON.stringify(node.shield)) } : {})
+    ...(node.circuit ? { circuit: copyOf(node.circuit) } : {}),
+    ...(node.shield ? { shield: copyOf(node.shield) } : {})
   };
 }
 

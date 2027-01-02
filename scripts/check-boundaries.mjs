@@ -4,6 +4,7 @@
 // (no dependencies but `typescript`, which complexity-rules.mjs and markup-rules.mjs parse with)
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { judgeAny } from './any-rules.mjs';
 import { BASELINES_FILE, RULES, formatList, judgeNumbers, lowered, parseList } from './baselines.mjs';
 import { checkBetter } from './better-rules.mjs';
 import { evaluateRatchets, extractRelativeImports, isEngineOutOfReach, judgeWaiting } from './boundary-rules.mjs';
@@ -207,6 +208,7 @@ for (const file of files) {
       `[LAZY-BOUNDARY] "${rel}" must not import "three" outside src/workspaces/views/shield/viewer3d/ (keep 0 KB overhead when 3D view is unused)`
     );
   }
+  errors.push(...judgeAny(rel, code)); // [ANY] (scripts/any-rules.mjs)
   if (layer !== 'test') {
     graph.set(rel, targets);
     runtimeFiles.push({ rel, path: file });

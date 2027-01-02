@@ -27,6 +27,17 @@ export interface CodeProfileMeta {
   deployMode?: CodeDeployMode;
 }
 
+/** What a driver, a part of the board or a module adds to the sketch, by the place where it belongs. */
+export interface CodeTemplate {
+  readonly includes?: ReadonlyArray<string>;
+  readonly imports?: ReadonlyArray<string>;
+  readonly defines?: ReadonlyArray<string>;
+  readonly globals?: ReadonlyArray<string>;
+  readonly setup?: ReadonlyArray<string>;
+  readonly loop?: ReadonlyArray<string>;
+  readonly helpers?: ReadonlyArray<string>;
+}
+
 export interface SketchLine {
   text: string;
   blockId: string | null;

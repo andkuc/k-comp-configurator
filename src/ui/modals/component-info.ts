@@ -47,7 +47,7 @@ function updateInfoModalDocLink(def: ComponentDef | null | undefined): void {
     docLink.title = t('info.docsOpenTitle', { file: packPdf.filename });
     docLink.className = 'btn btn-primary btn-sm';
   } else {
-    docLink.href = def.docUrl || 'https://github.com/andkuc/k-comp/tree/main/docs/ModuleDocumentation';
+    docLink.href = 'https://github.com/andkuc/k-comp/tree/main/docs/ModuleDocumentation';
     docLink.textContent = t('info.docsFolder');
     docLink.title = t('info.docsFolderTitle');
     docLink.className = 'btn btn-ghost btn-sm';

@@ -8,6 +8,7 @@ import { BOARDS, ESP32_S3_DEVKIT_BOARD, KCOMP_V2_BOARD, getActiveOnboardVariant,
 import {
   CATALOG,
   KCOMP_AVR_V2_PACK,
+  clearRuntimeModuleGuideOverrides,
   getCachedPhysicsGuide,
   getDriverForComponent,
   getDriverPackForProfile,
@@ -17,6 +18,7 @@ import {
   registerDriverPack,
   resetDriverPackRegistry,
   resolveDriverPdfLink,
+  setRuntimeModuleGuideOverride,
   validateDriverPackCore,
   validateDriverPackL10n
 } from '../catalog';
@@ -31,7 +33,6 @@ import {
   registerLocale,
   setLocale,
   tComp,
-  tCompInfo,
   tDipName,
   tOnboard,
   tPreset
@@ -40,6 +41,7 @@ import { addComponent, reassignComponentPin } from '../store/project';
 import {
   DRIVER_PACK_CORE_SCHEMA,
   DRIVER_PACK_L10N_SCHEMA,
+  type CodeProfileId,
   type DriverPackCore,
   type DriverPackL10n
 } from '../types';
@@ -612,10 +614,10 @@ describe('Driver-Pack v3 JSON Schemas & Multi-Pack Contract (#20)', () => {
   });
 });
 
-function setupLiveBoardEnv(boardId: 'kcomp-v2' | 'esp32-s3-devkit', codeProfile?: string) {
+function setupLiveBoardEnv(boardId: 'kcomp-v2' | 'esp32-s3-devkit', codeProfile?: CodeProfileId) {
   initI18n();
   const board = useBoard(boardId);
-  state.codeProfile = (codeProfile as any) || board.defaultCodeProfile;
+  state.codeProfile = codeProfile || board.defaultCodeProfile;
   state.active = [];
   state.codeBlocks = [];
   state.codeHints = true;
@@ -902,24 +904,9 @@ describe('Live DriverPackRegistry, Rules (#25), Codegen (#27) & Multi-Pack Proof
       code: 'fr',
       label: 'FR',
       nativeName: 'Français',
-      strings: {},
-      dipNames: {
-        2: { name: 'LED Rouge (~D5)' }
-      },
-      onboard: {
-        onboard_oled: { shortName: 'OLED FR' }
-      },
-      presets: {
-        env_station: { name: 'Station Météo' }
-      },
-      components: {
-        bmp280: {
-          friendlyName: 'Capteur Pression',
-          subtitle: '',
-          studentInfo: { whatItDoes: 'Mesure la pression.', ideas: [] }
-        }
-      }
+      strings: {}
     });
+    setRuntimeModuleGuideOverride('bmp280', 'fr', '---\nfriendlyName: Capteur Pression\nsubtitle:\n---\n');
 
     registerBoardL10n({
       boardId: 'kcomp-v2',
@@ -951,9 +938,6 @@ describe('Live DriverPackRegistry, Rules (#25), Codegen (#27) & Multi-Pack Proof
       expect(tComp(bmpDef, 'friendlyName')).toBe('Capteur Pression');
       expect(tComp(bmpDef, 'subtitle')).toBe(bmpDef.subtitle);
       expect(tComp(ahtDef, 'friendlyName')).toBe(ahtDef.friendlyName);
-      const bmpInfo = tCompInfo(bmpDef);
-      expect(bmpInfo.whatItDoes).toBe('Mesure la pression.');
-      expect(Array.isArray(bmpInfo.ideas) && bmpInfo.ideas.length > 0).toBe(true);
 
       // Board DIP, onboard & preset translation + EN fallback
       expect(tDipName(KCOMP_V2_BOARD, dip2, false)).toBe('LED Rouge (~D5)');
@@ -966,6 +950,7 @@ describe('Live DriverPackRegistry, Rules (#25), Codegen (#27) & Multi-Pack Proof
       expect(tPreset(envPreset, 'description')).toBe(envPreset.description);
       expect(tPreset(iotPreset)).toBe('IoT Sensor Node (BMI160 + AHT10 + GPS)');
     } finally {
+      clearRuntimeModuleGuideOverrides();
       setLocale('en', false);
     }
   });

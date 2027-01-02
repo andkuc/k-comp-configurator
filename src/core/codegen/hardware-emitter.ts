@@ -4,7 +4,7 @@
 import { getActiveOnboardVariant } from '../../boards';
 import { getDriverById, getDriverForComponent, getDriverPackForProfile } from '../../catalog';
 import { getDriverCompat, hasNoDriverYet } from '../code-profiles';
-import type { DriverCodeTemplate, DriverSpec } from '../../types';
+import type { CodeTemplate, DriverSpec } from '../../types';
 import { buildModuleScaffold } from './cpp-scaffold';
 import { fillDriverTemplate, pushTemplate, resolveDriverTemplate } from './driver-template';
 import { listSketchModules } from './module-pins';
@@ -99,25 +99,20 @@ export function emitHardwareInit(buf: SketchBuffers, ctx: SketchContext): void {
     if (inst.compId === 'tb6612fng') {
       if (motorEmitted) continue;
       motorEmitted = true;
-      const motorTpl = resolveDriverTemplate(activeDriver, inst.compId, motorShieldCount >= 2 ? 'dual' : undefined);
-      const fallbackCode = def.code || {};
-      const fallbackDual = Array.isArray(fallbackCode.setupDual) ? (fallbackCode.setupDual as string[]) : null;
-      const stLines: ReadonlyArray<string> = motorTpl
-        ? (motorTpl.setup || [])
-        : (motorShieldCount >= 2 && fallbackDual ? fallbackDual : fallbackCode.setup || []);
+      const template = resolveDriverTemplate(activeDriver, inst.compId, motorShieldCount >= 2 ? 'dual' : undefined) ?? def.code ?? {};
       const customMotorAddr =
         motorShieldCount === 1 && inst.i2cAddrOverride && inst.i2cAddrOverride !== def.i2cAddr
           ? inst.i2cAddrOverride
           : null;
-      const setup = customMotorAddr ? stLines.map((line) => line.replaceAll('0x30', customMotorAddr)) : stLines;
-      pushTemplate(buf, { ...(motorTpl || fallbackCode), setup }, hwId);
+      const setup = customMotorAddr ? template.setup?.map((line) => line.replaceAll('0x30', customMotorAddr)) : template.setup;
+      pushTemplate(buf, { ...template, setup }, hwId);
       applyDriverLoopContract(inst.compId, hwId);
       continue;
     }
 
     if (inst.compId === 'dc-motor' && motorShieldCount > 0) continue;
 
-    const template: DriverCodeTemplate = resolveDriverTemplate(activeDriver, inst.compId) || def.code || {};
+    const template: CodeTemplate = resolveDriverTemplate(activeDriver, inst.compId) || def.code || {};
 
     // Defense-in-depth: never emit silent broken duplicate init*() calls when an active DriverPack
     // limits this driver to fewer instances (e.g. singleton loaded from saved file or after profile switch).

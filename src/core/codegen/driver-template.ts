@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The code a driver, a board or a module brings along: picks the template, fills in pins and address, puts it into the sketch
-import type { BoardProfile, DriverCodeTemplate, DriverSpec } from '../../types';
+import type { BoardProfile, CodeTemplate, DriverSpec } from '../../types';
 import { CPP_PIN_MODE, cppPinValue } from './cpp-scaffold';
 import type { SketchModule } from './module-pins';
 import { makeLine, type SketchBuffers } from './types';
@@ -10,7 +10,7 @@ export function resolveDriverTemplate(
   driver: DriverSpec | null | undefined,
   compId: string,
   variantKey?: string
-): DriverCodeTemplate | null {
+): CodeTemplate | null {
   const templates = driver?.codeTemplates;
   if (!templates) return null;
   if (variantKey && templates[variantKey]) return templates[variantKey];
@@ -29,12 +29,12 @@ function resolveVars(text: string, board: BoardProfile, { inst, def, suffix }: S
 
 /** The template with the pins and the address of this module, and with a line for each of its optional pins. */
 export function fillDriverTemplate(
-  template: DriverCodeTemplate,
+  template: CodeTemplate,
   driver: DriverSpec | null | undefined,
   board: BoardProfile,
   module: SketchModule,
   servoSlot: number
-): DriverCodeTemplate {
+): CodeTemplate {
   const { inst, def, extras, constBase } = module;
   const { includes, defines = [], globals = [], helpers = [], setup = [], loop = [] } = template;
   const ownAddr = def.i2cAddr && inst.i2cAddrOverride !== def.i2cAddr ? inst.i2cAddrOverride : null;
@@ -64,7 +64,7 @@ export function fillDriverTemplate(
 }
 
 /** Puts each part of a template where it belongs in the sketch. Every line is marked with the hardware it comes from. */
-export function pushTemplate(buf: SketchBuffers, template: DriverCodeTemplate, hwId: string): void {
+export function pushTemplate(buf: SketchBuffers, template: CodeTemplate, hwId: string): void {
   const { includes = [], defines = [], globals = [], helpers = [], setup = [], loop = [] } = template;
   includes.forEach((line) => buf.pushInclude(line, null, hwId));
   defines.forEach((line) => buf.pushDefine(line, null, hwId));

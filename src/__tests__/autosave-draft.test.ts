@@ -10,9 +10,10 @@ import { resetArchEnv } from './helpers/test-env';
 import { state } from './helpers/project-state';
 import { setAutoSaveEnabled } from '../ui/chrome-prefs';
 import { showPage } from './helpers/page';
+import type { ProjectDocument } from '../types';
 
 const DRAFT_KEY = 'kcomp_autosave_v1';
-const draft = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
+const draft = (): ProjectDocument | null => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as ProjectDocument | null;
 
 beforeEach(() => {
   resetArchEnv('kcomp-v2');
@@ -40,7 +41,7 @@ describe('#129 autosave draft', () => {
     type('Station');
     expect(draft()).toBeNull(); // written once after typing, not per key
     vi.advanceTimersByTime(380);
-    expect(draft().name).toBe('Station');
+    expect(draft()?.name).toBe('Station');
     type('');
     vi.advanceTimersByTime(380);
     expect(draft()).toBeNull();
@@ -61,7 +62,7 @@ describe('#129 autosave draft', () => {
     state.circuit = createEmptyCircuit(state.boardId);
     state.projectName = 'x';
     writeDraft();
-    expect(draft().name).toBe('x');
+    expect(draft()?.name).toBe('x');
     state.projectName = '';
     writeDraft();
     expect(draft()).toBeNull();

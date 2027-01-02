@@ -1,38 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
+import type { CodeTemplate } from './codegen';
 import type { EnclosureFeatureHint } from './mechanical';
 import type { ModulePhysicalGeometrySpec } from './module-geometry';
 import type { MotorSpec, PinSupplySpec } from './power';
 import type { ShieldModuleMountMode } from './shield';
-
-export interface OnboardCodeSnippet {
-  includes?: string[];
-  defines?: string[];
-  globals?: string[];
-  setup?: string[];
-  loop?: string[];
-  helpers?: string[];
-}
-
-export interface OnboardDef {
-  id: string;
-  name: string;
-  shortName?: string;
-  pinInfo?: string;
-  defaultEnabled?: boolean;
-  hardwired?: boolean;
-  sram: number;
-  sramPaged?: number;
-  modeToggle?: boolean;
-  dip?: number | null;
-  accent?: string;
-  currentMa?: number;
-  code?: OnboardCodeSnippet;
-  codeFull?: OnboardCodeSnippet;
-  codePaged?: OnboardCodeSnippet;
-  [key: string]: any;
-}
 
 /** `supply`: a pin for a source of its own (motor supply). It stays open until the user connects one. */
 export type PinTier = 'required' | 'optional' | 'config' | 'unused' | 'supply';
@@ -61,17 +34,6 @@ export interface ComponentPinSpec {
   supply?: PinSupplySpec;
   /** Another pin of the module it is connected to on the module. */
   joinedWith?: string;
-  [key: string]: any;
-}
-
-export interface ComponentCodeSpec {
-  includes?: string[];
-  defines?: string[];
-  globals?: string[];
-  setup?: string[];
-  loop?: string[];
-  helpers?: string[];
-  [key: string]: any;
 }
 
 export const MODULE_SCHEMA_ID = 'kcomp-module/1' as const;
@@ -151,7 +113,7 @@ export interface ModuleJsonSpec {
   pins: ComponentPinSpec[];
   viewBox: [number, number];
   pinAnchors: Record<string, [number, number]>;
-  code?: ComponentCodeSpec;
+  code?: CodeTemplate;
   portableApi?: LibraryApiEntry;
   shieldBridge?: ModuleShieldBridgeSpec;
 }
@@ -185,16 +147,13 @@ export interface ComponentDef {
   shortWarn?: string;
   protoNote?: string;
   pins: ComponentPinSpec[];
-  code?: ComponentCodeSpec;
+  code?: CodeTemplate;
   portableApi?: LibraryApiEntry;
   shieldBridge?: ModuleShieldBridgeSpec;
   /** Resolved SVG asset URL from catalog/modules/<id>/module.svg (?url). */
   svgFile: string;
   viewBox?: [number, number] | number[];
   pinAnchors?: Record<string, [number, number] | { x: number; y: number }>;
-  docUrl?: string;
-  studentInfo?: Record<string, any>;
-  [key: string]: any;
 }
 
 export interface PresetExternalItem {
@@ -240,8 +199,4 @@ export interface LibraryApiEntry {
   macros?: string[];
   fields?: string[];
   functions: LibraryApiFunction[];
-}
-
-export interface ComponentGuideEntry {
-  [key: string]: any;
 }

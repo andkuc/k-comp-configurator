@@ -15,6 +15,7 @@ import { connectModuleToSource, disconnectModuleFromSource, getWouldBeLoad, supp
 import { computeSupplyStatuses, findSourceConnector, listModuleLoads, pickOwnSupply, type ModuleInstance } from '../core/power';
 import { addComponent, openProject, reassignComponentPin, serializeProjectDocument, setPowerRailMode } from '../store/project';
 import type { BoardProfile, CircuitDocument, CircuitPartInstance, SupplyFinding, SupplyLoad, SupplyStatus } from '../types';
+import { viaJson } from './helpers/project-file';
 import { resetArchEnv } from './helpers/test-env';
 import { derive, state } from './helpers/project-state';
 
@@ -289,7 +290,7 @@ describe('the board and its own supply are left alone', () => {
 
   it('is saved and opened again; without a circuit the servo is back on the board, a project without one has no such field', async () => {
     await design('kcomp-v2', ['motor']);
-    const saved = JSON.parse(JSON.stringify(serializeProjectDocument()));
+    const saved = viaJson(serializeProjectDocument());
     expect(saved.nodes[0].modules[0].supplyNets).toEqual({ '5V': 'NET_K1' });
     await openProject(saved);
     expect([state.active[0].supplyNets, derive().supplies[0].report!.consumers[0].instanceId]).toEqual([{ '5V': 'NET_K1' }, state.active[0].instanceId]);

@@ -8,7 +8,7 @@
 // where it was scrolled to. The real module in jsdom, with the events in the order Chrome sends them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBoardById } from '../boards';
-import { SHIELD_GRID_STORAGE_KEY } from '../core/shield';
+import { SHIELD_GRID_STORAGE_KEY, type ShieldGridConfig } from '../core/shield';
 import { settingsStore } from '../store';
 import type { DerivedWorkspace } from '../types';
 import { closeSheet } from '../ui/layout/sheet';
@@ -703,7 +703,7 @@ describe('#137 the arrow keys in the grid fields', () => {
   }
   /** What the field shows after each key, and the last size in µm. */
   const sizes = (sel: string, stored: 'sizeUm' | 'altSizeUm', from: string, keys: string): Array<string | number> =>
-    [...arrows(sel, from, keys), JSON.parse(localStorage.getItem(SHIELD_GRID_STORAGE_KEY)!)[stored]];
+    [...arrows(sel, from, keys), (JSON.parse(localStorage.getItem(SHIELD_GRID_STORAGE_KEY)!) as ShieldGridConfig)[stored]];
 
   it.each(CASES)('mil, $name in the $where: every key makes a step, and sizes stay whole µm', ({ width, button, sel, stored }) => {
     openGrid(width, button, 'mil');

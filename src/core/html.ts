@@ -24,9 +24,11 @@ export type { Html };
 /** What a template takes. `false`, `null` and `undefined` show nothing, so `${isOpen && html`…`}` works. */
 export type HtmlValue = Html | string | number | false | null | undefined | ReadonlyArray<HtmlValue>;
 
+const isList = (value: HtmlValue): value is ReadonlyArray<HtmlValue> => Array.isArray(value);
+
 function toMarkup(value: HtmlValue): string {
   if (value === false || value === null || value === undefined) return '';
-  if (Array.isArray(value)) return value.map(toMarkup).join('');
+  if (isList(value)) return value.map(toMarkup).join('');
   return value instanceof Html ? value.toString() : escapeHtml(value);
 }
 
