@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // #213: what used to go wrong without a word. A draft the browser does not keep, a draft that a drawing error prevented, a copy button
-// that said "copied", and a part of the app that stayed locked after it did not load once.
+// that said "copied", a part of the app that stayed locked after it did not load once, and a language that did not load.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { t } from '../i18n';
+import { getLocale, initI18nAsync, setLocaleAsync, t } from '../i18n';
 import { aiStore } from '../extensions/ai-assistant/ai-store';
 import { createAiDrawer } from '../extensions/ai-assistant/drawer-view';
 import { appBus } from '../store';
@@ -20,6 +20,13 @@ import { nextTask, until } from './helpers/waiting';
 vi.mock('../extensions/ai-assistant/http-client', () => ({
   streamAiChatCompletion: async () => ({ ok: true, content: '```cpp\nbmp280.read();\n```' })
 }));
+
+/** Albanian only loads with a connection. */
+const connection = vi.hoisted(() => ({ isThere: true }));
+vi.mock('../i18n/sq', async (original) => {
+  if (!connection.isThere) throw new TypeError('Failed to fetch');
+  return original();
+});
 
 const shownToast = (): string => {
   const toast = byId<HTMLElement>('statusToast');
@@ -193,5 +200,26 @@ describe('a part of the app that did not load', () => {
     expect(await Promise.all([guide.load(), guide.load()])).toEqual(['the guide', 'the guide']);
     expect(await guide.pending()).toBe('the guide');
     expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a language that did not load', () => {
+  afterEach(() => setLocaleAsync('en'));
+
+  it('is an error for whoever asked for it, the other one stays, and the next click tries again', async () => {
+    const atStart = (): Promise<string> => {
+      localStorage.setItem('kcomp_lang', 'sq');
+      return initI18nAsync();
+    };
+    connection.isThere = false;
+    await expect(setLocaleAsync('sq')).rejects.toThrow();
+    expect([getLocale(), localStorage.getItem('kcomp_lang')]).toEqual(['en', null]);
+    await expect(atStart()).rejects.toThrow();
+    expect([getLocale(), document.documentElement.lang, localStorage.getItem('kcomp_lang')]).toEqual(['en', 'en', 'sq']);
+
+    connection.isThere = true;
+    expect([await atStart(), document.documentElement.lang]).toEqual(['sq', 'sq']);
+    await setLocaleAsync('en');
+    expect([await setLocaleAsync('sq'), t('ws.hardware')]).toEqual([true, 'Hardueri']);
   });
 });

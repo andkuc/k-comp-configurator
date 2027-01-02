@@ -56,6 +56,7 @@ export function isSupportedLocale(code: string): boolean {
   return registry.has(norm) || localeCatalog.some((m) => m.code === norm);
 }
 
+/** Fails when the language does not load. The next call tries again. */
 export async function loadLocale(code: string): Promise<LocaleDefinition> {
   const norm = String(code || '').toLowerCase();
   const cached = registry.get(norm);
@@ -63,11 +64,10 @@ export async function loadLocale(code: string): Promise<LocaleDefinition> {
     await Promise.all([loadModuleGuides(norm), loadBoardL10n(norm)]);
     return cached;
   }
-  const fallback = registry.get(FALLBACK_LOCALE) || en;
   const meta = localeCatalog.find((m) => m.code === norm);
   if (!meta || !meta.loader) {
     await Promise.all([loadModuleGuides(norm), loadBoardL10n(norm)]);
-    return fallback;
+    return getFallbackLocaleDef();
   }
 
   const existing = pendingLoads.get(norm);
@@ -76,13 +76,8 @@ export async function loadLocale(code: string): Promise<LocaleDefinition> {
   const promise = Promise.all([meta.loader(), loadModuleGuides(norm), loadBoardL10n(norm)]).then(([mod]) => {
     const def = (mod && mod.default ? mod.default : mod) as LocaleDefinition;
     registerLocale(def);
-    pendingLoads.delete(norm);
     return def;
-  }).catch((err: unknown) => {
-    pendingLoads.delete(norm);
-    console.warn(`Failed to lazy-load locale "${norm}":`, err);
-    return fallback;
-  });
+  }).finally(() => { pendingLoads.delete(norm); });
 
   pendingLoads.set(norm, promise);
   return promise;
@@ -112,12 +107,11 @@ export function initI18n(): string {
   return currentCode;
 }
 
+/** The language of the last visit. Fails when it does not load: the app is in English then, and the next start tries again. */
 export async function initI18nAsync(): Promise<string> {
-  const target = detectInitialLocale();
-  await loadLocale(target);
-  currentCode = registry.has(target) ? target : FALLBACK_LOCALE;
-  syncDocumentLang();
-  return currentCode;
+  initI18n();
+  await loadLocale(detectInitialLocale());
+  return initI18n();
 }
 
 function syncDocumentLang(): void {
@@ -152,6 +146,7 @@ export function setLocale(code: string, notify = true): boolean {
   return true;
 }
 
+/** `false`: nothing to change. Fails when the language does not load, and the old one stays. */
 export async function setLocaleAsync(code: string, notify = true): Promise<boolean> {
   const norm = String(code || '').toLowerCase();
   if (!isSupportedLocale(norm)) return false;

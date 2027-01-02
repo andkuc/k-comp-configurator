@@ -159,11 +159,11 @@ test('browser-flows: a drag holds the button until the drop, a double click coun
 
 test('browser-flows: IDs, storage keys and waiting times are those of the app (drift guard)', () => {
   const ours = ['configurator.mjs', 'in-page.mjs', ...FLOWS.map((f) => `flows/${f.id}.mjs`)].map((f) => read(`scripts/browser-flows/${f}`)).join('\n');
-  // The page of the app with its box for errors, and the two pages it writes, which the flow `policy` opens
-  const pages = ['index.html', 'src/ui/error-box.ts', 'src/core/shield/export/paper-template.ts', 'src/core/shield/export/ibom.ts'].map(read).join('\n');
+  // The page of the app with its language menu and its box for errors, and the two pages it writes, which the flow `policy` opens
+  const pages = ['index.html', 'src/ui/language-switcher.ts', 'src/ui/error-box.ts', 'src/core/shield/export/paper-template.ts', 'src/core/shield/export/ibom.ts'].map(read).join('\n');
   const ids = new Set([...ours.matchAll(/(?:['"`\s]#|getElementById\(')([A-Za-z][\w-]*)/g)].map((m) => m[1]));
   assert.ok(ids.size >= 15, 'expected the IDs the flows use');
-  for (const id of ids) assert.ok(pages.includes(`id="${id}"`), `no page has #${id}`);
+  for (const id of ids) assert.ok(pages.includes(`id="${id}"`) || pages.includes(`.id = '${id}'`), `no page has #${id}`);
   assert.match(read('src/ui/draft.ts'), /DRAFT_KEY = 'kcomp_autosave_v1'/);
   assert.match(read('src/ui/chrome-prefs.ts'), /AUTOSAVE_PREF_KEY = 'kcomp_autosave_enabled'/);
   assert.match(read('src/store/settings-types.ts'), /SETTINGS_STORAGE_KEY = 'kcomp_settings_v1'/);

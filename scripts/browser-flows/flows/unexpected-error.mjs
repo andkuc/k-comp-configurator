@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 Andreas Kucher
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// What nobody expected (#213): an error in the app, a part that does not load and a start that fails. The box says so, the project
-// stays, and work goes on.
+// What nobody expected (#213): an error in the app, a language or another part that does not load and a start that fails. The box
+// says so, the project stays, and work goes on.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,6 +11,7 @@ import { expectSame } from '../expect.mjs';
 
 const WAIT_MS = 15000;
 const NOT_LOADED = /ERR_BLOCKED_BY_CLIENT|Failed to fetch/;
+const ALBANIAN = '*chunk-i18n-sq*';
 
 /** An error in a timer, where no code is around it. */
 const breakSomething = (message) => { setTimeout(() => { throw new Error(message); }); };
@@ -23,6 +24,11 @@ export default {
       const app = await open();
       const { user } = app;
       const untilBox = () => waitFor(app.page, `!document.getElementById('errorBox').classList.contains('hidden')`, WAIT_MS, 'the box');
+      const pickLanguage = async (code) => {
+        await user.click('#btnLangMenu');
+        await user.click(`[data-lang="${code}"]`);
+      };
+      const untilLanguage = (code) => waitFor(app.page, `document.documentElement.lang === '${code}'`, WAIT_MS, `the language ${code}`);
       let built;
 
       await step('without an error there is no box', async () => {
@@ -59,6 +65,36 @@ export default {
         await app.untilIdle();
         app.expectReported(/made by the flow/);
         assert.equal(await app.errorBox(), null);
+      });
+
+      await step('a language that does not load is told, and the next click gets it', async () => {
+        await app.loseFiles([ALBANIAN]);
+        await pickLanguage('sq');
+        await untilBox();
+        app.expectReported(NOT_LOADED);
+        assert.equal((await app.errorBox()).title, 'A part of the app did not load');
+        await user.click('#btnErrorClose');
+        await app.loseFiles([]);
+        await pickLanguage('sq');
+        await untilLanguage('sq');
+        assert.equal(await app.errorBox(), null);
+      });
+
+      await step('without its language the app starts in English and says so, and the next start has it again', async () => {
+        await app.loseFiles([ALBANIAN]);
+        await app.reload();
+        app.expectReported(NOT_LOADED);
+        const { title, report } = await app.errorBox();
+        assert.equal(title, 'A part of the app did not load');
+        assert.equal(report.split('\n\n').length, 2, `one error and nothing else:\n${report}`);
+        await untilLanguage('en');
+        expectSame(await app.project(), built);
+        await app.loseFiles([]);
+        await app.reload();
+        await untilLanguage('sq');
+        assert.equal(await app.errorBox(), null);
+        await pickLanguage('en');
+        await untilLanguage('en');
       });
 
       await step('a part that does not load is told, and the next click gets it', async () => {

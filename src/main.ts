@@ -28,7 +28,7 @@ import { openShareLink } from './ui/share-link';
 import { showBoardOfProject } from './ui/board-switcher';
 import { updateHistoryButtons } from './ui/history';
 import { announceStartupProject, bindShareLabels, populatePresets } from './ui/project-actions';
-import { tellFailedStart, watchForErrors } from './ui/error-box';
+import { tellFailedStart, tellMissingPart, watchForErrors } from './ui/error-box';
 import { applyFeatureSettingsToDom, syncBoardHeaderUI, syncCompilerProviderFromSettings } from './ui/topbar-chrome';
 import { openLabSheetLazy, openProjectCharterLazy, refreshOpenBlockInfoSafe, refreshPrintSheet } from './ui/lazy-modals';
 import { notifyHardwareCircuitLocaleChange } from './ui/circuit-bridge';
@@ -77,7 +77,7 @@ function refreshLanguageUI(): void {
 
 async function init(): Promise<void> {
   try {
-    await initI18nAsync();
+    await initI18nAsync().catch(tellMissingPart);
     settingsStore.init();
     applyUiScaleToDom();
     syncCompilerProviderFromSettings();
