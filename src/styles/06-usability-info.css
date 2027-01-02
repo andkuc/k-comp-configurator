@@ -130,7 +130,10 @@ button.pin-group-head:hover {
 /* 4. Shortcuts Popover (docked in .zoom-hud-wrap) + Mini Progress Gauges */
 .shortcuts-popover {
   width: 296px;
+  min-height: 0;
   padding: 10px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 9px;
   background: rgba(15, 23, 42, 0.96);
   border: 1px solid var(--border-hi);
@@ -164,19 +167,16 @@ button.pin-group-head:hover {
   padding: 1px 6px;
   white-space: nowrap;
 }
-/* Touch gestures (#95), shown by script where there is a touch screen. With them the list can be taller than the canvas it
-   opens in, so it scrolls, and it lies above the floating stage chrome (compare the mobile rules below). */
+/* Touch gestures (#95), shown by script where there is a touch screen */
 #touchHelp {
   margin-bottom: 12px;
 }
-.zoom-hud-wrap:has(> .shortcuts-popover:not(.hidden) > #touchHelp:not(.hidden)) {
+/* The list can be taller than the canvas it opens in, so it ends at the upper edge and scrolls (#277). While it is open, its HUD
+   wrap (z 12) rises above the hints on the stage (wire banner 18, placement hint 19) and stays below
+   tooltips (25), the toast (30), the topbar (40) and the bottom nav (45). */
+.zoom-hud-wrap:has(> .shortcuts-popover:not(.hidden)) {
   z-index: 21;
   max-height: calc(100% - 20px);
-}
-.shortcuts-popover:has(> #touchHelp:not(.hidden)) {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 /* Integrated mini progress bar inside SRAM & 5V Current pills */
 .sram-pill.has-gauge {
@@ -388,7 +388,7 @@ html[data-theme="light"] .api-fn-row.is-copied .api-copy-tag {
     display: none !important;
   }
   /* #84 (MF-19): taller than any phone canvas, so it leaves the canvas: fixed on the right below the topbar, capped
-     above the bottom nav and scrolling inside. z-index 1 keeps it above the positioned HUD buttons that follow it in
+     above the bottom nav. z-index 1 keeps it above the positioned HUD buttons that follow it in
      .zoom-hud-wrap. */
   .shortcuts-popover {
     position: fixed;
@@ -398,13 +398,6 @@ html[data-theme="light"] .api-fn-row.is-copied .api-copy-tag {
     width: 260px;
     max-width: calc(100vw - 16px);
     max-height: var(--popover-max-h);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  /* While the help is open its HUD wrap (z 12) rises above the floating stage chrome (stage switch 16, wire banner 18,
-     guided panel 20) and stays below tooltips (25), the toast (30), the topbar (40) and the bottom nav (45). */
-  .zoom-hud-wrap:has(> .shortcuts-popover:not(.hidden)) {
-    z-index: 21;
   }
 }
 /* =========================================================================

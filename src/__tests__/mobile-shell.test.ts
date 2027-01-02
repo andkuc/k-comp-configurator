@@ -622,11 +622,14 @@ describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF
     expect(found, `${file} ${selector}`).toHaveLength(1);
     return declarations(found[0]);
   };
-  const zIndexOf = (file: string, selector: string, media: string[] = []): number => {
+  const ruleOf = (file: string, selector: string, media: string[] = []): Record<string, string> => {
     const r = cascade().find((x) => x.file === file && x.selector === selector && x.media.join() === media.join());
     expect(r, `${file} ${selector}`).toBeDefined();
-    return Number(declarations(r!)['z-index']);
+    return declarations(r!);
   };
+  const zIndexOf = (...rule: Parameters<typeof ruleOf>): number => Number(ruleOf(...rule)['z-index']);
+  const HELP = '.shortcuts-popover';
+  const HELP_OPEN = '.zoom-hud-wrap:has(> .shortcuts-popover:not(.hidden))';
 
   it('derives --popover-max-h from 100dvh, the topbar and nav heights and both safe areas, in the phone layout only', () => {
     const root = phoneRule('03-mobile.css', ':root');
@@ -641,8 +644,8 @@ describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF
   });
 
   it('caps both popovers: max-height, internal scroll, overscroll containment and width ≤ 100vw − 16px', () => {
-    for (const [file, selector] of [['03-mobile.css', '.topbar-actions'], ['06-usability-info.css', '.shortcuts-popover']]) {
-      const d = phoneRule(file, selector);
+    for (const [file, selector] of [['03-mobile.css', '.topbar-actions'], ['06-usability-info.css', HELP]]) {
+      const d: Record<string, string> = { ...(selector === HELP ? ruleOf(file, HELP) : {}), ...phoneRule(file, selector) };
       expect(d['max-height'], selector).toBe('var(--popover-max-h)');
       expect(d['overflow-y'], selector).toBe('auto');
       expect(d['overscroll-behavior'], selector).toBe('contain');
@@ -652,24 +655,30 @@ describe('#84 ⋯ and help popovers fit between topbar and bottom nav (MF-05, MF
     expect(phoneRule('03-mobile.css', '.topbar-actions > *')['flex-shrink']).toBe('0');
   });
 
-  it('lifts the help popover out of the canvas only in the phone layout, above the stage chrome and below the shell', () => {
-    const help = phoneRule('06-usability-info.css', '.shortcuts-popover');
+  it('the help ends at the upper edge of the canvas and scrolls, with a mouse too (#277)', () => {
+    expect(ruleOf('06-usability-info.css', HELP_OPEN)['max-height']).toBe('calc(100% - 20px)');
+    expect(ruleOf('06-usability-info.css', HELP)).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto', 'overscroll-behavior': 'contain' });
+  });
+
+  it('lifts the help popover out of the canvas only in the phone layout, above the hints on the stage and below the shell', () => {
+    const help = phoneRule('06-usability-info.css', HELP);
     expect(help.position).toBe('fixed');
     expect(help.top).toContain('var(--topbar-h)');
-    const lifted = Number(phoneRule('06-usability-info.css', '.zoom-hud-wrap:has(> .shortcuts-popover:not(.hidden))')['z-index']);
+    const lifted = zIndexOf('06-usability-info.css', HELP_OPEN);
     const stageChrome = [
       zIndexOf('06-usability-info.css', '.zoom-hud-wrap'),
-      zIndexOf('12-circuit.css', '.circuit-wire-banner')
+      zIndexOf('12-circuit.css', '.circuit-wire-banner'),
+      zIndexOf('04-workbench-themes.css', '.placement-hint')
     ];
     const shell = [zIndexOf('03-mobile.css', '.topbar', [PHONE_MEDIA]), zIndexOf('03-mobile.css', '.mobile-nav', [PHONE_MEDIA])];
     expect(lifted).toBeGreaterThan(Math.max(...stageChrome));
     expect(lifted).toBeLessThan(Math.min(...shell));
-    // ≥ 1024 px unchanged: no rule outside the phone block sizes, scrolls or moves either popover.
+    // From 1024 px on no rule sizes or moves either popover.
     const moved = cascade().filter(
       (r) =>
         r.media.join() !== PHONE_MEDIA &&
         selectors(r).some((s) => targets(s, '.shortcuts-popover') || targets(s, '.topbar-actions')) &&
-        ['position', 'max-height', 'max-width', 'overflow-y', 'overscroll-behavior'].some((p) => p in declarations(r))
+        ['position', 'max-height', 'max-width'].some((p) => p in declarations(r))
     );
     expect(moved.map((r) => `${r.file} ${r.selector}`)).toEqual([]);
   });
@@ -767,8 +776,9 @@ describe('#96 Shield below the desktop width: the canvas gets the room (MF-07, c
     `html body[data-workspace="shield"][data-ws-section="${section}"] section#workspaceStage.workspace-stage div.shield-ws-shell`;
   /** One element per part of the shell, inside a section of the bottom nav. */
   const at = (section: string, path = '') => element(`${pathIn(section)}${path && ` ${path}`}`);
-  const WRAP_PATH = 'div.shield-body div.shield-canvas-wrap.has-cli-open[data-shield-view="2d"]';
-  const HUD_PATH = `${WRAP_PATH} div.shield-hud-layer[data-shield-hud-slot] div.shield-canvas-hud`;
+  const WRAP_PATH = 'div.shield-body div.shield-canvas-wrap[data-shield-view="2d"]';
+  const PICTURE_PATH = `${WRAP_PATH} div.shield-picture`;
+  const HUD_PATH = `${PICTURE_PATH} div.shield-hud-layer[data-shield-hud-slot] div.shield-canvas-hud`;
   const PARTS = {
     header: 'div.shield-header-bar',
     bar: 'div.shield-mobile-slot[data-shield-mobile-slot]',
@@ -783,7 +793,7 @@ describe('#96 Shield below the desktop width: the canvas gets the room (MF-07, c
   const RAIL = at('board', 'div.shield-body div.shield-rail-slot[data-shield-rail-slot] nav.shield-tool-rail');
   const RAIL_BTN = at('board', 'div.shield-body div.shield-rail-slot[data-shield-rail-slot] nav.shield-tool-rail button.shield-rail-btn');
   const STEPPER = at('phases', 'div.shield-header-bar div[data-shield-header-slot] div.shield-header-top nav.shield-stepper');
-  const CANVAS = at('board', `${WRAP_PATH} canvas.shield-canvas`);
+  const CANVAS = at('board', `${PICTURE_PATH} canvas.shield-canvas`);
   const TOUCH_SLOT = at('board', `${WRAP_PATH} div.shield-touch-slot[data-shield-touch-slot]`);
   const ZOOM_IN = at('board', `${HUD_PATH} button.shield-hud-btn[data-act="zoom-in"]`);
   const FIT = at('board', `${HUD_PATH} button.shield-hud-btn[data-act="fit"]`);

@@ -363,7 +363,10 @@ describe('Shield v3 — Command Bar UI, QA Bug Regressions, Board Matrix & Previ
       t: tMock
     });
     expect(host.querySelector('[data-shield-cli-input]')).not.toBeNull();
-    expect(host.querySelector('.shield-canvas-wrap')?.classList.contains('has-cli-open')).toBe(true);
+    // What floats over the picture lies in it, so it cannot reach the command line and the status bar below (#277)
+    const parts = (path: string): string[] => [...host.querySelectorAll(path)].map((el) => Object.keys((el as HTMLElement).dataset)[0] ?? el.className);
+    expect(parts('.shield-picture > *')).toEqual(['shieldHudSlot', 'shield-canvas', 'shield-3dSlot', 'shieldSectionSlot', 'shieldPopoverSlot']);
+    expect(parts('.shield-canvas-wrap > *')).toEqual(['shield-picture', 'shieldCliSlot', 'shieldStatusSlot', 'shieldTouchSlot']);
 
     // ESP32-S3 DevKitC-1 -> wing-carrier board mounts cleanly with CLI
     mod.onProjectChange?.(deriveEmpty('esp32-s3-devkit'));

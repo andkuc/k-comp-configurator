@@ -457,7 +457,7 @@ With this contract, the Enclosure workspace (#80) registers its mobile behaviour
   - **Limits of the trial:** Playwright's WebKit is not iOS Safari. It says nothing about safe areas, the virtual keyboard, focus zoom or long-press, so the device checklist (§11) stays necessary either way.
   - **CI (#122, done 2026-12-23):** the existing audit runs on every pull request and before every deployment, as its own job next to `check`, once per theme. It compares with a small checked-in list of known violations (`scripts/mobile-audit/known-violations.json`, selectors only).
     - **Fails on:** a new violation, a listed one that no longer occurs (so the list only shrinks), a page error, a skipped scenario or a missing browser. A scenario that is not in the list has no known violations.
-    - **Not compared:** sizes and screenshots, because fonts differ between Linux and Windows. For the same reason the list comes from a Linux run: when it was recorded it had 60 violations where Windows had 64 (one only on Linux, three only on Windows, each in both themes). `#124` removed 40 of them, `#95` two more.
+    - **Not compared:** sizes and screenshots, because fonts differ between Linux and Windows. For the same reason the list comes from a Linux run: when it was recorded it had 60 violations where Windows had 64 (one only on Linux, three only on Windows, each in both themes). `#124` removed 40 of them, `#95` two more, and since `#277` the list is empty.
     - **On failure:** the report and the screenshots are uploaded as an artifact.
 
 ### 8.8 Anti-goals
@@ -503,7 +503,7 @@ Decided by the maintainer on 2026-12-22. All decisions follow the recommendation
   - the listed `npx vitest run …` suites;
   - `npm run build`;
   - `npm run check` before handover, for CI parity.
-- **UI gates, from #83 on:** `npm run audit:mobile -- --strict` across the §1 matrix. Desktop screenshots at 1024 and 1440 stay unchanged unless the ticket says otherwise. Until the last fix ticket lands, main still has known violations, so plain `--strict` fails. Instead, run the audit once before the change, copy `mobile-audit-report/report.json` to `mobile-audit-report/baseline.json`, and after the change run `npm run audit:mobile -- --baseline=mobile-audit-report/baseline.json --strict`. That run fails only on regressions; its diff lists the fixed violations and the changed screenshots. CI checks the same scenarios against `scripts/mobile-audit/known-violations.json` (§8.7): a ticket that fixes listed violations deletes them from that file in the same change.
+- **UI gates, from #83 on:** `npm run audit:mobile -- --strict` across the §1 matrix. Desktop screenshots at 1024 and 1440 stay unchanged unless the ticket says otherwise. Since `#277` main has no known violations, so plain `--strict` passes. To see what a change moves, run the audit once before it, copy `mobile-audit-report/report.json` to `mobile-audit-report/baseline.json`, and after the change run `npm run audit:mobile -- --baseline=mobile-audit-report/baseline.json --strict`. Its diff lists the fixed violations and the changed screenshots. CI checks the same scenarios against `scripts/mobile-audit/known-violations.json` (§8.7), which stays empty: a violation that has to be accepted for a while needs the maintainer.
 - **Conventions:** translations go through `node scripts/i18n-tool.mjs set … --en --de --sq`. New files get SPDX headers; new TS files stay within the LOC budget. No new dependencies.
 
 ### 9.2 Sequence and dependencies

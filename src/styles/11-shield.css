@@ -216,6 +216,15 @@ body[data-workspace="shield"] .workspace-stage {
   display: flex;
   flex-direction: column;
 }
+/* The picture, in each of the three views. What floats over it lies in here, too, so it ends where the command line and the status
+   bar begin, however high these are (#277). */
+.shield-picture {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .shield-canvas {
   display: block;
   width: 100%;
@@ -840,7 +849,7 @@ html[data-theme="light"] .shield-status-pill-badge {
 .shield-popover-anchor {
   position: absolute;
   left: 8px;
-  bottom: 34px;
+  bottom: 10px;
   z-index: 20;
   pointer-events: none;
 }
@@ -985,7 +994,7 @@ html[data-theme="light"] .shield-popover {
 /* Floating Canvas HUD, Layer Legend, Tooltip & Empty-State Banner */
 .shield-hud-layer {
   position: absolute;
-  inset: 0 0 24px 0;
+  inset: 0;
   pointer-events: none;
   z-index: 6;
 }
@@ -1256,12 +1265,6 @@ html[data-theme="light"] .shield-explode-wrap input[type="range"] {
 /* =========================================================================
    SHIELD PCB EDITOR — EAGLE-STYLE COMMAND LINE BAR (v3, Dark & Light Mode)
    ========================================================================= */
-.shield-canvas-wrap.has-cli-open .shield-hud-layer {
-  bottom: 58px;
-}
-.shield-canvas-wrap.has-cli-open .shield-popover-anchor {
-  bottom: 68px;
-}
 .shield-cli-bar {
   display: flex;
   flex-direction: column;
@@ -1738,9 +1741,6 @@ html[data-theme="light"] .shield-cli-feedback.is-error {
     min-height: 0;
     border: none;
     border-radius: 0;
-  }
-  .shield-canvas-wrap .shield-hud-layer {
-    bottom: 0;
   }
   /* The view sheet has these switches; 3D is a section of the nav, and the section view has its own way back */
   .shield-canvas-wrap[data-shield-view="2d"] .shield-canvas-hud,

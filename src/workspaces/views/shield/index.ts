@@ -178,9 +178,7 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
     const cliSlot = host.querySelector<HTMLElement>('[data-shield-cli-slot]');
     const stSlot = host.querySelector<HTMLElement>('[data-shield-status-slot]');
     const cliOpen = cliBar.isOpen(caps);
-    const wrap = host.querySelector<HTMLElement>('.shield-canvas-wrap');
-    wrap?.classList.toggle('has-cli-open', cliOpen);
-    if (wrap) wrap.dataset.shieldView = store.viewMode;
+    host.querySelector('.shield-canvas-wrap')?.setAttribute('data-shield-view', store.viewMode);
 
     if (hdrSlot && redraw.draw(hdrSlot, renderShieldHeaderHtml(store, derived, context.t))) {
       bindShieldHeaderEvents(hdrSlot, chromeHost);
@@ -348,11 +346,13 @@ export function createShieldWorkspaceModule(): WorkspaceModule {
           <div class="shield-rail-slot" data-shield-rail-slot></div>
           <aside class="shield-palette ${store.bomPanelOpen ? '' : 'hidden'}" aria-label="${t('mobile.parts')}"></aside>
           <div class="shield-canvas-wrap">
-            <div class="shield-hud-layer" data-shield-hud-slot></div>
-            <canvas class="shield-canvas" aria-label="Shield PCB Canvas"></canvas>
-            <div class="shield-3d-slot hidden" data-shield-3d-slot></div>
-            <section class="cut-slot hidden" data-shield-section-slot></section>
-            <div class="shield-popover-anchor" data-shield-popover-slot></div>
+            <div class="shield-picture">
+              <div class="shield-hud-layer" data-shield-hud-slot></div>
+              <canvas class="shield-canvas" aria-label="Shield PCB Canvas"></canvas>
+              <div class="shield-3d-slot hidden" data-shield-3d-slot></div>
+              <section class="cut-slot hidden" data-shield-section-slot></section>
+              <div class="shield-popover-anchor" data-shield-popover-slot></div>
+            </div>
             <div data-shield-cli-slot></div>
             <div data-shield-status-slot></div>
             <div class="shield-touch-slot" data-shield-touch-slot></div>
